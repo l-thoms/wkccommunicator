@@ -4,7 +4,7 @@
              x:Class="WkcCommunicator.Controls.DisconnectedSign"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
     <VerticalStackLayout Spacing="30">
-		<Image Source="{AppThemeBinding Light=bluetooth_disabled.png, Dark=bluetooth_disabled_dark.png}" Opacity="0.33" HeightRequest="120"/>
-		<Label Opacity="0.5" Text="{x:Static res:AppResources.DisconnectedSign_NoDeviceConnected}" HorizontalOptions="Center" FontSize="Medium"/>
+		<Image x:Name="DisconnectImage" Source="{AppThemeBinding Light=bluetooth_disabled.png, Dark=bluetooth_disabled_dark.png}" Opacity="0.33" HeightRequest="120"/>
+		<Label x:Name="DisconnectLabel" Opacity="0.5" Text="{x:Static res:AppResources.DisconnectedSign_NoDeviceConnected}" HorizontalOptions="Center" FontSize="Medium"/>
 	</VerticalStackLayout>
 </ContentView>

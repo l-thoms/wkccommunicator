@@ -30,6 +30,8 @@
     <color name="colorSurfaceContainerHigh">#F2E6DF</color>
     <color name="colorSurfaceVariant">#EEE0D7</color>
     <color name="colorOutlineVariant">#CFC4BE</color>
+    <!-- Resting stroke of outlined input fields (see drawable/outlined_editor_background.xml). -->
+    <color name="colorOutline">#7E7570</color>
 
     <color name="colorOnSurface">#201B17</color>
     <color name="colorOnSurfaceVariant">#4C4541</color>

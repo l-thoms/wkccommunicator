@@ -1,9 +1,11 @@
-﻿using System;
+﻿using Android.Preferences;
+using Newtonsoft.Json;
+using Plugin.BLE;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Plugin.BLE;
 
 namespace WkcCommunicator.Types
 {
@@ -31,6 +33,56 @@ namespace WkcCommunicator.Types
 		Unknown
 	}
 
+	public enum ChatStatus
+	{
+		Disabled,
+		Limited,
+		Open
+	}
+
+	public enum KeyType
+	{
+		None,
+		FullAccess,
+		ChatOnly
+	}
+
+	public enum DeviceLabelAppearance
+	{
+		Card, 
+		Classic
+	}
+
+	public enum CardTitle
+	{
+		DeviceName,
+		Owner,
+		Character
+	}
+
+	public enum CardElement
+	{
+		DeviceName,
+		Owner,
+		Character,
+		Manufacturer,
+		PersonalSignature
+	}
+
+	public enum CardStyle
+	{
+		Half,
+		Full,
+		ImageOnly,
+		Head
+	}
+
+	public class NonConnectableDeviceInfo
+	{
+		public byte[]? Address { get; set; }
+		public byte[]? MfgData{ get; set; }
+	}
+
 	public class WkcDeviceInfo
 	{
 		public string? Name { get; set; }
@@ -40,8 +92,45 @@ namespace WkcCommunicator.Types
 		public string? Manufacturer { get; set; }
 		public byte[]? ProtocolVersion { get; set; }
 		public string? Model { get; set; }
+		public string? PersonalSignature { get; set; }
+		public byte[]? MinimalSupportedVersion { get; set; }
+		public byte[]? BackgroundColor { get; set; }
+		public string? BackgroundImageUrl { get; set; }
 		public int Signal { get; set; } = 0;
+		public ChatStatus? ChatStatus { get; set; }
 		public byte[]? Key { get; set; }
+		public KeyType KeyType{ get; set; }
+		public bool Appended { get; set; }
+	}
+
+	public class AppPreference
+	{
+		private static AppPreference? _current = null;
+		public static AppPreference Current
+		{
+			get
+			{
+				if (_current == null)
+				{
+					var deserialized = JsonConvert.DeserializeObject<AppPreference>(Preferences.Get("AppPreference", "{}"));
+					if (deserialized != null) _current = deserialized;
+					else _current = new AppPreference();
+					if (_current.CardElements.Count > 2) _current.CardElements.RemoveRange(2, _current.CardElements.Count - 2);
+				}
+				return _current;
+			}
+		}
+
+		public void Save()
+		{
+			if (App.Current as App != null)
+				Preferences.Set("AppPreference", JsonConvert.SerializeObject(this));
+		}
+
+		public DeviceLabelAppearance Appearance { get; set; } = DeviceLabelAppearance.Card;
+		public CardTitle CardTitle { get; set; } = CardTitle.DeviceName;
+		public List<CardElement> CardElements { get; } = [CardElement.Owner, CardElement.PersonalSignature];
+		public CardStyle CardStyle { get; set; } = CardStyle.Half;
 	}
 
 	public class TableItem

@@ -3,8 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.DeviceSettingsPage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
-             Loaded="ContentPage_Loaded">
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
 	<Grid>
 		<VerticalStackLayout VerticalOptions="Center">
 			<controls:DisconnectedSign x:Name="DeviceSettingsDisconnectedSign" IsVisible="Visible"/>
@@ -18,7 +17,8 @@
 						<RoundRectangle CornerRadius="12"/>
 					</Border.StrokeShape>
 					<VerticalStackLayout Spacing="12">
-						<Label Text="{x:Static res:AppResources.DeviceSettingsPage_BasicInfo}" FontSize="Large" Margin="4"/>
+						<Label Text="{x:Static res:AppResources.DeviceSettingsPage_BasicInfo}" 
+						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
 						<Grid>
 							<Label Text="{x:Static res:AppResources.DeviceSettingsPage_DeviceName}" HorizontalOptions="Start" VerticalOptions="Center" FontSize="Medium"/>
 							<Grid HorizontalOptions="End" VerticalOptions="Center" WidthRequest="180">
@@ -51,7 +51,8 @@
 						<RoundRectangle CornerRadius="12"/>
 					</Border.StrokeShape>
 					<VerticalStackLayout Spacing="12">
-						<Label Text="{x:Static res:AppResources.DeviceSettingsPage_Connection}" FontSize="Large" Margin="4"/>
+						<Label Text="{x:Static res:AppResources.DeviceSettingsPage_Connection}"
+						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
 						<controls:UnaccentedButton Text="{x:Static res:AppResources.DeviceSettingsPage_Disconnect}" Clicked="DisconnectButton_Clicked"/>
 						<Button TextColor="White" BackgroundColor="#d92e24" Text="{x:Static res:AppResources.DeviceSettingsPage_DeleteDevice}" Clicked="DeleteDeviceButton_Clicked"/>
 					</VerticalStackLayout>

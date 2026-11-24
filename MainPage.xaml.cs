@@ -6,16 +6,14 @@ using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Maui.Views;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Maui.Devices;
-using Newtonsoft.Json;
 using Plugin.BLE.Abstractions;
 using Plugin.BLE.Abstractions.Contracts;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
-using WkcCommunicator.Connections;
+using WkcCommunicator.Utils;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
-using Xamarin.JSpecify.Annotations;
 
 namespace WkcCommunicator
 {
@@ -24,47 +22,79 @@ namespace WkcCommunicator
 		// 0x3b1e stands for 'WKC' (22*26^2+10*26+2=15134=0x3b1e)
 		readonly byte[] WKC_APPEARANCE = { 0x1e, 0x3b };
 
-		int count = 0;
-		AdapterManager Manager { get; set; } = new AdapterManager();
+		// The page of the activity that is running. Android can destroy and recreate the activity while
+		// the process keeps running, which builds a new MainPage; that page takes over the process wide
+		// manager (see AdapterManager.Current) and stops the previous page from acting on the UI that
+		// no longer exists.
+		private static MainPage? s_current;
+
 		public MainPage()
 		{
 			InitializeComponent();
-			WeakReferenceMessenger.Default.Register<object, string>(this, "AdapterManagerRequest", (r, m) =>
-			{
-				WeakReferenceMessenger.Default.Send(Manager, "AdapterManager");
-				Debug.WriteLine($"Send: {Manager == null}");
-			});
-			WeakReferenceMessenger.Default.Register<object, string>(this, "DeviceInfoUpdateRequest", (r, m) => ListSavedDevices());
+			var manager = AdapterManager.Current;
+
+			s_current?.DetachHandlers();
+			s_current = this;
+			manager.ResetUiState();
+
+			WeakReferenceMessenger.Default.Register<object, string>(this, "DeviceInfoUpdateRequest", (_, _) => ListSavedDevices());
 			var ble = Plugin.BLE.CrossBluetoothLE.Current;
 			var adapter = ble.Adapter;
 			adapter.DeviceDiscovered += Adapter_DeviceDiscovered;
+			adapter.DeviceAdvertised += Adapter_DeviceAdvertised;
 			adapter.DeviceDisconnected += Adapter_DeviceDisconnected;
 			adapter.ScanTimeoutElapsed += Adapter_ScanTimeoutElapsed;
 			adapter.DeviceConnectionLost += Adapter_DeviceConnectionLost;
-			Manager.ConnectedDeviceChanged += Manager_ConnectedDeviceChanged;
-			Manager.DeviceDeleted += Manager_DeviceDeleted;
+			manager.ConnectedDeviceChanged += Manager_ConnectedDeviceChanged;
+			manager.DeviceDeleted += Manager_DeviceDeleted;
 			NavigatedTo += MainPage_NavigatedTo;
+		}
+
+		/// <summary>
+		/// Stops this page from listening to the process wide events (Bluetooth adapter and manager).
+		/// Used when a recreated activity builds a new MainPage: the old page would otherwise keep
+		/// updating the views of a UI that no longer exists, and keep answering requests meant for the
+		/// page that is on screen.
+		/// </summary>
+		private void DetachHandlers()
+		{
+			var adapter = Plugin.BLE.CrossBluetoothLE.Current.Adapter;
+			var manager = AdapterManager.Current;
+			adapter.DeviceDiscovered -= Adapter_DeviceDiscovered;
+			adapter.DeviceAdvertised -= Adapter_DeviceAdvertised;
+			adapter.DeviceDisconnected -= Adapter_DeviceDisconnected;
+			adapter.ScanTimeoutElapsed -= Adapter_ScanTimeoutElapsed;
+			adapter.DeviceConnectionLost -= Adapter_DeviceConnectionLost;
+			manager.ConnectedDeviceChanged -= Manager_ConnectedDeviceChanged;
+			manager.DeviceDeleted -= Manager_DeviceDeleted;
+			NavigatedTo -= MainPage_NavigatedTo;
+			WeakReferenceMessenger.Default.UnregisterAll(this);
 		}
 
 		private void ListSavedDevices()
 		{
-			if (Manager.SavedDevices == null) throw new NullReferenceException("SavedDevice is null");
+			var manager = AdapterManager.Current;
+			if (manager.SavedDevices == null) throw new NullReferenceException("SavedDevice is null");
 			// Remove label
 			for (int i = MyDeviceLayout.Count - 1; i >= 0; i--)
 			{
 				if (MyDeviceLayout[i].GetType() != typeof(DeviceLabel)) MyDeviceLayout.RemoveAt(i);
 				bool isValid = false;
 				var deviceLabel = (DeviceLabel)MyDeviceLayout[i];
-				foreach(var device in Manager.SavedDevices)
+				foreach(var device in manager.SavedDevices)
 				{
 					if(AdapterManager.CompareAddress(device, deviceLabel.DeviceInfo))
 					{
 						isValid = true;
-						if (AdapterManager.CompareAddress(Manager.ConnectedDevice, deviceLabel.DeviceInfo))
+						if (AdapterManager.CompareAddress(manager.ConnectedDevice, deviceLabel.DeviceInfo))
 						{
-							deviceLabel.DeviceInfo = Manager.ConnectedDevice;
+							deviceLabel.DeviceInfo = manager.ConnectedDevice;
 							deviceLabel.Update();
 						}
+						// The connection belongs to the process wide manager and outlives this page (see
+						// AdapterManager.Current). When the app re-creates its UI no "connected device
+						// changed" event is raised, so the row takes its state from the manager here.
+						deviceLabel.IsConnected = AdapterManager.CompareAddress(manager.ConnectedDevice, deviceLabel.DeviceInfo);
 						break;
 					}
 				}
@@ -76,7 +106,7 @@ namespace WkcCommunicator
 				}
 			}
 			// Add label not listed
-			foreach(var device in Manager.SavedDevices)
+			foreach(var device in manager.SavedDevices)
 			{
 				bool isDeviceListed = false;
 				foreach(var control in MyDeviceLayout)
@@ -113,18 +143,20 @@ namespace WkcCommunicator
 		}
 		private void Manager_ConnectedDeviceChanged(object? sender, EventArgs e)
 		{
+			var manager = AdapterManager.Current;
 			foreach (var saved in MyDeviceLayout)
 			{
 				var deviceLabel = saved as DeviceLabel;
 				if (deviceLabel == null) continue;
 					deviceLabel.IsConnected = 
-						AdapterManager.CompareAddress(deviceLabel.DeviceInfo, Manager.ConnectedDevice);
+						AdapterManager.CompareAddress(deviceLabel.DeviceInfo, manager.ConnectedDevice);
 			}
 		}
 
 		private async Task ScanAsync()
 		{
-			bool isPermissionGranted = await Connections.AdapterManager.CheckPermissionAsync();
+			var manager = AdapterManager.Current;
+			bool isPermissionGranted = await AdapterManager.CheckPermissionAsync();
 			using var source = new CancellationTokenSource();
 			if (!isPermissionGranted)
 			{ 
@@ -135,7 +167,12 @@ namespace WkcCommunicator
 			var ble = Plugin.BLE.CrossBluetoothLE.Current;
 			var adapter = ble.Adapter;
 			if (adapter.IsScanning) await adapter.StopScanningForDevicesAsync();
-			Manager.ScanningDevices.Clear();
+			foreach (var scanned in manager.ScannedDevices)
+				scanned.Appended = false;
+			foreach (var saved in manager.SavedOrChatOnlyDevices)
+				saved.Appended = false;
+			manager.ScanningDevices.Clear();
+			manager.NonConnectableDevices.Clear();
 			try
 			{
 				adapter.ScanMode = ScanMode.Balanced;
@@ -148,18 +185,28 @@ namespace WkcCommunicator
 			}
 		}
 
-		private void ParseMfgData(byte[] data, WkcDeviceInfo deviceInfo)
+		// Main and Additional(headless) MFG data should be parsed twice
+		private void ParseMfgData(byte[]? data, WkcDeviceInfo deviceInfo, bool headless = false)
 		{
-			if (data.Length < 6)
+			int startPos = headless ? 2 : 6;
+			if (data == null || data.Length < startPos)
 				return;
-			deviceInfo.ProtocolVersion = new byte[4];
-			for (int v = 0; v < 4; v++)
-				deviceInfo.ProtocolVersion[v] = data[v + 2];
+			if (!headless)
+			{
+				deviceInfo.ProtocolVersion = new byte[4];
+				for (int v = 0; v < 4; v++)
+					deviceInfo.ProtocolVersion[v] = data[v + 2];
+			}
 
 			// Parse remaining data
-			if (data.Length > 6)
+			if (data.Length > startPos)
 			{
-				int readPos = 6;
+				WkcDeviceInfo parsed = new WkcDeviceInfo();
+
+				List<byte>? readMinimalSupportedVersion = null;
+				List<byte>? readBackgroundColor = null;
+
+				int readPos = startPos;
 				while (readPos < data.Length && data[readPos] != 0 && readPos + data[readPos] + 1 <= data.Length)
 				{
 					if (data[readPos] == 1)
@@ -171,67 +218,133 @@ namespace WkcCommunicator
 					string readData = Encoding.UTF8.GetString(readDataRaw);
 					switch (data[readPos + 1])
 					{
-						case 0: deviceInfo.Owner = readData; break;
-						case 1: deviceInfo.Character = readData; break;
-						case 2: deviceInfo.Manufacturer = readData; break;
-						case 3: deviceInfo.Model = readData; break;
+						case 0: parsed.Owner = (parsed.Owner ?? "") + readData; break;
+						case 1: parsed.Character = (parsed.Character ?? "") + readData; break;
+						case 2: parsed.Manufacturer = (parsed.Manufacturer ?? "") + readData; break;
+						case 3: parsed.Model = (parsed.Model ?? "") + readData; break;
+						case 4: parsed.PersonalSignature = (parsed.PersonalSignature ?? "") + readData; break;
+						case 5:
+							readMinimalSupportedVersion ??= new List<byte>();
+							readMinimalSupportedVersion.AddRange(readDataRaw);
+							break;
+						case 6:
+							readBackgroundColor ??= new List<byte>();
+							readBackgroundColor.AddRange(readDataRaw);
+							break;
+						case 7: parsed.BackgroundImageUrl = (parsed.BackgroundImageUrl ?? "") + readData; break;
+						case 8: parsed.ChatStatus ??= (ChatStatus)(readData.Length == 0 ? 0 : readData[0]); break;
 					}
 					readPos += data[readPos] + 1;
 				}
+
+				if (readMinimalSupportedVersion is { Count: < 4 }) readMinimalSupportedVersion.Clear();
+				if (readBackgroundColor is { Count: < 3 }) readBackgroundColor.Clear();
+
+				deviceInfo.Owner = parsed.Owner ?? deviceInfo.Owner;
+				deviceInfo.Character = parsed.Character ?? deviceInfo.Character;
+				deviceInfo.Manufacturer = parsed.Manufacturer ?? deviceInfo.Manufacturer;
+				deviceInfo.Model = parsed.Model ?? deviceInfo.Model;
+				deviceInfo.PersonalSignature = parsed.PersonalSignature ?? deviceInfo.PersonalSignature;
+				// A packet that does not carry these blocks must not erase what an earlier packet
+				// (or the saved device) already provided: only a complete block replaces the value.
+				if (readMinimalSupportedVersion is { Count: >= 4 })
+					deviceInfo.MinimalSupportedVersion = readMinimalSupportedVersion.ToArray();
+				if (readBackgroundColor is { Count: >= 3 })
+					deviceInfo.BackgroundColor = readBackgroundColor.ToArray();
+				deviceInfo.BackgroundImageUrl = parsed.BackgroundImageUrl ?? deviceInfo.BackgroundImageUrl;
 			}
 		}
 
-		private async void Adapter_DeviceDiscovered(object? sender, Plugin.BLE.Abstractions.EventArgs.DeviceEventArgs e)
+		// Main and Additional MFG data should be concated separatedly
+		private byte[] ConcatMfgData(byte[]?[] dataArray)
 		{
-			var ble = Plugin.BLE.CrossBluetoothLE.Current;
-			var adapter = ble.Adapter;
-			MainRefreshView.IsRefreshing = false;
-			bool isDeviceSkipped = true;
-
-			int scannedDeviceIndex = -1;
-			var device = e.Device;
-			WkcDeviceInfo deviceInfo = new WkcDeviceInfo();
-			deviceInfo.Address = device.Id.ToByteArray().TakeLast(6).ToArray();
-			deviceInfo.Name = device.Name;
-			int signal = device.Rssi + 120;
-			if (signal > 100) signal = 100;
-			deviceInfo.Signal = signal;
-			Manager.ScanningDevices.Add(deviceInfo);
-			foreach (var adv in device.AdvertisementRecords)
+			bool firstReached = false;
+			List<byte> mfgDataConcat = new List<byte>();
+			foreach (var data in dataArray)
 			{
-				// Filter devices by appearance
-				if (adv.Type == AdvertisementRecordType.Appearance)
+				if (data == null) continue;
+				else
 				{
-					Debug.WriteLine($"Appearance: {adv.Data.Length} {adv.Data[0].ToString("x2")} {adv.Data[1].ToString("x2")}");
-					if (adv.Data.SequenceEqual(WKC_APPEARANCE))
+					if (!firstReached)
 					{
-						isDeviceSkipped = false;
+						firstReached = true;
+						mfgDataConcat.AddRange(data);
+					}
+					else if (data.Length >= 2)
+					{
+						mfgDataConcat.AddRange(data.Skip(2));
 					}
 				}
+			}
+			return mfgDataConcat.ToArray();
+		}
+
+		// Only receive non-connectable data
+		private void Adapter_DeviceAdvertised(object? sender, Plugin.BLE.Abstractions.EventArgs.DeviceEventArgs e)
+		{
+			var manager = AdapterManager.Current;
+			var ble = Plugin.BLE.CrossBluetoothLE.Current;
+			var adapter = ble.Adapter;
+			var device = e.Device;
+
+			if (device.IsConnectable) return;
+			NonConnectableDeviceInfo nonConnectableDevice = new NonConnectableDeviceInfo();
+			nonConnectableDevice.Address = device.Id.ToByteArray().TakeLast(6).ToArray();
+			List<byte[]?> mfgData = new List<byte[]?>();
+
+			foreach (var adv in device.AdvertisementRecords)
+			{
 				if (adv.Type == AdvertisementRecordType.ManufacturerSpecificData)
 				{
-					ParseMfgData(adv.Data, deviceInfo);
-					break;
+					mfgData.Add(adv.Data);
 				}
 			}
-			if (isDeviceSkipped)
-			{
-				return;
-			}
-			for (int dev = 0; dev < Manager.ScannedDevices.Count; dev++)
-			{
-				if (AdapterManager.CompareAddress(Manager.ScannedDevices[dev], deviceInfo))
-				{
-					scannedDeviceIndex = dev;
-					break;
-				}
-			}
+			nonConnectableDevice.MfgData = ConcatMfgData(mfgData.ToArray());
 
+			// Check scanned devices
+			bool isScanned = false;
+			foreach (var saved in manager.SavedOrChatOnlyDevices)
+			{
+				if (AdapterManager.CompareAddress(saved.Address, nonConnectableDevice.Address))
+				{
+					if (!saved.Appended)
+					{
+						ParseMfgData(nonConnectableDevice.MfgData, saved, true);
+						saved.Appended = true;
+						manager.SaveDevicePreference();
+					}
+					isScanned = true;
+					break;
+				}
+			}
+			if (!isScanned)
+			{
+				foreach (var scanned in manager.ScannedDevices)
+				{
+					if (AdapterManager.CompareAddress(nonConnectableDevice.Address, scanned.Address))
+					{
+						if (!scanned.Appended)
+						{
+							ParseMfgData(nonConnectableDevice.MfgData, scanned, true);
+							scanned.Appended = true;
+						}
+						isScanned = true;
+						break;
+					}
+				}
+			}
+			if (!isScanned)
+				manager.NonConnectableDevices.Add(nonConnectableDevice);
+		}
+
+		// Ensure each device only has one info
+		private void UpdateUiFromDevice(WkcDeviceInfo deviceInfo)
+		{
+			var manager = AdapterManager.Current;
 			// Update UI
 			bool isDeviceSaved = false;
 			DeviceLabel? deviceLabel = null;
-			if (Manager.SavedDevices == null) throw new NullReferenceException("SavedDevice is null");
-			foreach (var saved in Manager.SavedDevices)
+			foreach (var saved in manager.SavedOrChatOnlyDevices)
 				if (AdapterManager.CompareAddress(saved, deviceInfo))
 				{
 					isDeviceSaved = true;
@@ -245,17 +358,6 @@ namespace WkcCommunicator
 					if (savedLabel == null) continue;
 					if (AdapterManager.CompareAddress(savedLabel.DeviceInfo, deviceInfo))
 					{
-						if (savedLabel.DeviceInfo != null)
-						{
-							savedLabel.DeviceInfo.Signal = deviceInfo.Signal;
-							savedLabel.DeviceInfo.Name = deviceInfo.Name;
-							savedLabel.DeviceInfo.ProtocolVersion = deviceInfo.ProtocolVersion;
-							savedLabel.DeviceInfo.Owner = deviceInfo.Owner;
-							savedLabel.DeviceInfo.Character = deviceInfo.Character;
-							savedLabel.DeviceInfo.Manufacturer = deviceInfo.Manufacturer;
-							savedLabel.Update();
-							Manager.SaveDevicePreference();
-						}
 						deviceLabel = savedLabel;
 						break;
 					}
@@ -281,25 +383,99 @@ namespace WkcCommunicator
 					NearbyDeviceLayout.Add(deviceLabel);
 				}
 			}
+			deviceLabel?.Update();
+		}
 
-			if(scannedDeviceIndex != -1)
+		private async void Adapter_DeviceDiscovered(object? sender, Plugin.BLE.Abstractions.EventArgs.DeviceEventArgs e)
+		{
+			var manager = AdapterManager.Current;
+			var ble = Plugin.BLE.CrossBluetoothLE.Current;
+			var adapter = ble.Adapter;
+			bool isDeviceSkipped = true;
+
+			var device = e.Device;
+			byte[] deviceAddress = device.Id.ToByteArray().TakeLast(6).ToArray();
+			WkcDeviceInfo deviceInfo = new WkcDeviceInfo();
+			bool isDeviceScanned = false;
+			bool isDeviceSaved = false;
+			List<byte[]?> mfgData = new List<byte[]?>();
+			foreach (var saved in manager.SavedOrChatOnlyDevices)
 			{
-				Manager.ScannedDevices[scannedDeviceIndex].Name = deviceInfo.Name;
-				Manager.ScannedDevices[scannedDeviceIndex].ProtocolVersion = deviceInfo.ProtocolVersion;
-				Manager.ScannedDevices[scannedDeviceIndex].Signal = deviceInfo.Signal;
+				if (AdapterManager.CompareAddress(saved.Address, deviceAddress))
+				{
+					deviceInfo = saved;
+					isDeviceScanned = true;
+					isDeviceSaved = true;
+					break;
+				}
 			}
+			if (!isDeviceScanned)
+			{
+				foreach (var scanned in manager.ScannedDevices)
+				{
+					if (AdapterManager.CompareAddress(scanned.Address, deviceAddress))
+					{
+						deviceInfo = scanned;
+						isDeviceScanned = true;
+						break;
+					}
+				}
+			}
+			foreach (var adv in device.AdvertisementRecords)
+			{
+				// Filter devices by appearance
+				if (adv.Type == AdvertisementRecordType.Appearance)
+				{
+					if (adv.Data.SequenceEqual(WKC_APPEARANCE))
+						isDeviceSkipped = false;
+				}
+				if (adv.Type == AdvertisementRecordType.ManufacturerSpecificData)
+					mfgData.Add(adv.Data);
+			}
+
+			if (isDeviceSkipped)
+				return;
+
+			ParseMfgData(ConcatMfgData(mfgData.ToArray()), deviceInfo);
+			for (int i = 0; i < manager.NonConnectableDevices.Count; i++)
+			{
+				if (AdapterManager.CompareAddress(manager.NonConnectableDevices[i].Address, deviceInfo.Address))
+				{
+					if (!deviceInfo.Appended)
+					{
+						ParseMfgData(manager.NonConnectableDevices[i].MfgData, deviceInfo, true);
+						deviceInfo.Appended = true;
+					}
+					Debug.WriteLine($"Scanned {deviceInfo.Name} with additional blocks");
+					manager.NonConnectableDevices.RemoveAt(i--);
+				}
+			}
+
+			deviceInfo.Name = device.Name;
+			int signal = device.Rssi + 120;
+			if (signal > 100) signal = 100;
+			deviceInfo.Signal = signal;
+			manager.ScanningDevices.Add(deviceInfo);
+			if (!isDeviceScanned)
+			{
+				deviceInfo.Address = deviceAddress;
+				manager.ScannedDevices.Add(deviceInfo);
+			}
+			if (isDeviceSaved) manager.SaveDevicePreference();
+			UpdateUiFromDevice(deviceInfo);
 		}
 
 		private async void Adapter_DeviceDisconnected(object? sender, Plugin.BLE.Abstractions.EventArgs.DeviceEventArgs e)
 		{
+			var manager = AdapterManager.Current;
 			Debug.WriteLine("Device disconnected");
-			if (AdapterManager.GetPhysicalDevice(Manager.ConnectedDevice) == null && Manager.ConnectedDevice != null)
+			if (AdapterManager.GetPhysicalDevice(manager.ConnectedDevice) == null && manager.ConnectedDevice != null)
 			{
 				foreach (var control in MyDeviceLayout)
 				{
 					var deviceLabel = control as DeviceLabel;
 					if (deviceLabel == null) continue;
-					if (AdapterManager.CompareAddress(deviceLabel.DeviceInfo, Manager.ConnectedDevice))
+					if (AdapterManager.CompareAddress(deviceLabel.DeviceInfo, manager.ConnectedDevice))
 					{
 						if(deviceLabel.DeviceInfo != null)
 							deviceLabel.DeviceInfo.Signal = -1;
@@ -307,19 +483,20 @@ namespace WkcCommunicator
 						break;
 					}
 				}
-				Manager.ConnectedDevice = null;
+				manager.ConnectedDevice = null;
 			}
 			await ScanAsync();
 		}
 
 		private void Adapter_DeviceConnectionLost(object? sender, Plugin.BLE.Abstractions.EventArgs.DeviceErrorEventArgs e)
 		{
+			var manager = AdapterManager.Current;
 			Debug.WriteLine("Connection lost");
-			if (Manager.ConnectedDevice != null)
+			if (manager.ConnectedDevice != null)
 			{
 				Dispatcher.Dispatch(async () =>
 				{
-					await Manager.DisconnectToDeviceForce(Manager.ConnectedDevice, true);
+					await manager.DisconnectToDeviceForce(manager.ConnectedDevice, true);
 				});
 			}
 		}
@@ -332,7 +509,11 @@ namespace WkcCommunicator
 
 		private DeviceLabel CreateDeviceLabel(WkcDeviceInfo deviceInfo)
 		{
+			var manager = AdapterManager.Current;
 			DeviceLabel deviceLabel = new DeviceLabel(deviceInfo);
+			// Rows built for an already connected device (for example after the app re-created its UI)
+			// have to show that connection instead of waiting for a "connected device changed" event.
+			deviceLabel.IsConnected = AdapterManager.CompareAddress(manager.ConnectedDevice, deviceInfo);
 			deviceLabel.Selected += async (s, e) =>
 			{
 				MyDeviceLayout.InputTransparent = NearbyDeviceLayout.InputTransparent = true;
@@ -340,9 +521,9 @@ namespace WkcCommunicator
 				MyDeviceLayout.InputTransparent = NearbyDeviceLayout.InputTransparent = false;
 			};
 			deviceLabel.DeviceDelete += async (s, e) =>
-				await Manager.ShowDeletePopupAsync(this, deviceInfo);
+				await manager.ShowDeletePopupAsync(this, deviceInfo);
 			deviceLabel.Disconnect += async (s, e) =>
-				await Manager.DisconnectToDeviceForce(deviceInfo);
+				await manager.DisconnectToDeviceForce(deviceInfo);
 			deviceLabel.Reauthorize += async (s, e) =>
 			{
 				MyDeviceLayout.InputTransparent = NearbyDeviceLayout.InputTransparent = true;
@@ -381,6 +562,7 @@ namespace WkcCommunicator
 
 		private async Task<(byte[]? Result, byte[]? AES, DateTime Timestamp)> GenerateVerifyMessageAsync(DeviceLabel deviceLabel, WkcDeviceInfo? savedDevice, bool reauthorize, byte[] publicKey)
 		{
+			var manager = AdapterManager.Current;
 			var deviceInfo = deviceLabel.DeviceInfo;
 			if (deviceInfo == null)
 				return (null, null, DateTime.Now);
@@ -391,7 +573,7 @@ namespace WkcCommunicator
 			bool legacy = AdapterManager.IsDeviceLegacy(deviceInfo);
 			if (savedDevice == null || reauthorize)
 			{
-				var pairingResult = await Manager.ShowPairingPopupAsync(this);
+				var pairingResult = await manager.ShowPairingPopupAsync(this);
 				if (!pairingResult.Confirmed)
 					return (null, null, DateTime.Now);
 				timestamp = DateTime.Now;
@@ -441,7 +623,8 @@ namespace WkcCommunicator
 
 		private async Task ConnectDeviceByLabel(DeviceLabel deviceLabel, bool reauthorize = false)
 		{
-			if (!await Manager.RequestQueue()) return;
+			var manager = AdapterManager.Current;
+			if (!await manager.RequestQueue()) return;
 			try
 			{
 				using var rsaService = RSA.Create();
@@ -452,7 +635,7 @@ namespace WkcCommunicator
 				var adapter = Plugin.BLE.CrossBluetoothLE.Current.Adapter;
 				async Task DisconnectNotify(string? notification)
 				{
-					await Manager.DisconnectToDeviceForce(deviceLabel.DeviceInfo, requestQueue: false);
+					await manager.DisconnectToDeviceForce(deviceLabel.DeviceInfo, requestQueue: false);
 					if (notification != null)
 					{
 						using var source = new CancellationTokenSource();
@@ -460,23 +643,23 @@ namespace WkcCommunicator
 					}
 				}
 				// Disconnect pervious device
-				if (Manager.ConnectedDevice != null)
+				if (manager.ConnectedDevice != null)
 				{
-					await Manager.DisconnectToDeviceForce(Manager.ConnectedDevice, requestQueue: false);
-					if (!await Manager.RequestQueue()) return;
-					Manager.ConnectedDevice = null;
+					await manager.DisconnectToDeviceForce(manager.ConnectedDevice, requestQueue: false);
+					if (!await manager.RequestQueue()) return;
+					manager.ConnectedDevice = null;
 				}
 
 				// Check if the device is saved
 				WkcDeviceInfo? savedDevice = null;
-				if (Manager.SavedDevices == null)
+				if (manager.SavedDevices == null)
 				{
 					await DisconnectNotify(AppResources.MainPage_FailedToReadVerificationData);
 					return;
 				}
 				else
 				{
-					foreach (var d in Manager.SavedDevices)
+					foreach (var d in manager.SavedDevices)
 					{
 						if (AdapterManager.CompareAddress(d, deviceLabel.DeviceInfo))
 						{
@@ -531,12 +714,12 @@ namespace WkcCommunicator
 					await DisconnectNotify(null);
 					return;
 				}
-				Manager.AES = generatedMessage.AES;
-				Manager.NotifyTimestamp = AdapterManager.InitTime();
-				Manager.ValueTimestamp = AdapterManager.InitTime();
+				manager.AES = generatedMessage.AES;
+				manager.NotifyTimestamp = AdapterManager.InitTime();
+				manager.ValueTimestamp = AdapterManager.InitTime();
 
 				await securityCharacteristic.WriteAsync(rsaService.Encrypt(generatedMessage.Result, RSAEncryptionPadding.OaepSHA256));
-				if (!Manager.VerifySecurity(deviceLabel.DeviceInfo, securityCharacteristic.Value))
+				if (!manager.VerifySecurity(deviceLabel.DeviceInfo, securityCharacteristic.Value))
 				{
 					await DisconnectNotify(AppResources.MainPage_FailedToVerify);
 					return;
@@ -545,21 +728,21 @@ namespace WkcCommunicator
 				if (savedDevice != null && reauthorize)
 				{
 					savedDevice.Key = deviceLabel.DeviceInfo.Key;
-					Manager.SaveDevicePreference();
+					manager.SaveDevicePreference();
 				}
 				if (savedDevice == null)
 				{
-					Manager.SavedDevices.Insert(0, deviceLabel.DeviceInfo);
+					manager.SavedDevices.Insert(0, deviceLabel.DeviceInfo);
 					savedDevice = deviceLabel.DeviceInfo;
 					deviceLabel.IsSaved = true;
-					Manager.SaveDevicePreference();
+					manager.SaveDevicePreference();
 					NearbyDeviceLayout.Remove(deviceLabel);
 					MyDeviceLayout.Add(deviceLabel);
 				}
 				else
 				{
-					if (Manager.SavedDevices.Remove(savedDevice))
-						Manager.SavedDevices.Insert(0, savedDevice);
+					if (manager.SavedDevices.Remove(savedDevice))
+						manager.SavedDevices.Insert(0, savedDevice);
 				}
 				var commandCharacteristics = await AdapterManager.GetCommandCharacteristicAsync(savedDevice);
 				if (commandCharacteristics != null && commandCharacteristics.CanUpdate)
@@ -573,22 +756,23 @@ namespace WkcCommunicator
 				if (AdapterManager.IsDeviceLegacy(savedDevice))
 					await SyncTime(savedDevice);
 				await Toast.Make(AppResources.MainPage_DeviceConnected).Show(source.Token);
-				Manager.ConnectedDevice = savedDevice;
+				manager.ConnectedDevice = savedDevice;
 				MyDeviceLayout.Remove(deviceLabel);
 				MyDeviceLayout.Insert(0, deviceLabel);
 			}
 			finally
 			{
-				Manager.ReleaseQueue();
+				manager.ReleaseQueue();
 			}
 		}
 
 		private void Adapter_ScanTimeoutElapsed(object? sender, EventArgs e)
 		{
-			foreach (var scanned in Manager.ScannedDevices)
+			var manager = AdapterManager.Current;
+			foreach (var scanned in manager.ScannedDevices)
 			{
 				bool isDeviceExists = false;
-				foreach (var scanning in Manager.ScanningDevices)
+				foreach (var scanning in manager.ScanningDevices)
 				{
 					if (AdapterManager.CompareAddress(scanning, scanned))
 					{
@@ -621,10 +805,28 @@ namespace WkcCommunicator
 			}
 		}
 
+		private void UpdateLayout()
+		{
+			List<IView> allViews = [.. MyDeviceLayout, .. ChatOnlyDeviceLayout, .. NearbyDeviceLayout];
+			foreach(var view in allViews)
+			{
+				var deviceLabel = view as DeviceLabel;
+				if (deviceLabel != null) deviceLabel.Update();
+			}
+		}
+
 		private async void ContentPage_Loaded(object sender, EventArgs e)
 		{
 			ListSavedDevices();
 			ResetSignal();
+			UpdateLayout();
+			var appShell = Shell.Current as AppShell;
+			if (appShell != null)
+			{
+				appShell.PreferencePage.ClearEvents();
+				// The shadow loading process will be appearantly observed after setting card style between half/full and image only if comment out this line
+				// appShell.PreferencePage.PreferenceChanged += (_, _) => UpdateLayout();
+			}
 			await ScanAsync();
 		}
 
@@ -637,6 +839,7 @@ namespace WkcCommunicator
 		private async void MainPage_NavigatedTo(object? sender, NavigatedToEventArgs e)
 		{
 			ListSavedDevices();
+			UpdateLayout();
 			await ScanAsync();
 		}
 	}

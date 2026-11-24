@@ -1,12 +1,17 @@
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Maui.Views;
+using WkcCommunicator.Types;
+using Newtonsoft.Json;
 
 namespace WkcCommunicator
 {
 	public partial class App : Application
 	{
-		public static string ProtocolVersion { get; } = "0.2.0.0";
+		public static byte[] ProtocolVersion { get; } = { 0, 2, 0, 0 };
+
+		/// <summary>Protocol version as shown in the UI, for example "0.2.0.0".</summary>
+		public static string ProtocolVersionString => string.Join(".", ProtocolVersion);
 
 		public App()
 		{

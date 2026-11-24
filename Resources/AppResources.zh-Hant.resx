@@ -157,22 +157,22 @@
     <value>附近設備</value>
   </data>
   <data name="DeviceLabel_Owner" xml:space="preserve">
-    <value>持有者: </value>
+    <value>持有者</value>
   </data>
   <data name="MainPage_PermissionNotEnabled" xml:space="preserve">
     <value>權限未開啟</value>
   </data>
   <data name="DeviceLabel_Character" xml:space="preserve">
-    <value>角色: </value>
+    <value>角色</value>
   </data>
   <data name="DeviceLabel_Manufacturer" xml:space="preserve">
-    <value>店家: </value>
+    <value>店家</value>
   </data>
   <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
-    <value>協議版本: </value>
+    <value>協議版本</value>
   </data>
   <data name="DeviceLabel_Model" xml:space="preserve">
-    <value>設備型號: </value>
+    <value>設備型號</value>
   </data>
   <data name="DeviceLabel_Cancel" xml:space="preserve">
     <value>取消</value>
@@ -201,9 +201,6 @@
   <data name="MyDevicePage_Keys" xml:space="preserve">
     <value>功能鍵</value>
   </data>
-  <data name="DeviceSettingsPage_Warning" xml:space="preserve">
-    <value>下一版協議將取消直接從廣播數據中讀取設置條目，改為從特徵值、中讀取設置列表。</value>
-  </data>
   <data name="DeviceSettingsPage_BasicInfo" xml:space="preserve">
     <value>舊版設定</value>
   </data>
@@ -211,7 +208,7 @@
     <value>設備名稱</value>
   </data>
   <data name="DeviceSettingsPage_Owner" xml:space="preserve">
-    <value>持有者</value>
+    <value>持有者/CN</value>
   </data>
   <data name="DeviceSettingsPage_Character" xml:space="preserve">
     <value>角色</value>
@@ -275,5 +272,80 @@
   </data>
   <data name="AppInfoView_OK" xml:space="preserve">
     <value>確認</value>
+  </data>
+  <data name="MainPage_ChatOnly" xml:space="preserve">
+    <value>僅對話</value>
+  </data>
+  <data name="AppShell_Chat" xml:space="preserve">
+    <value>快捷對話</value>
+  </data>
+  <data name="ChatPage_ChatWith" xml:space="preserve">
+    <value>和{0}對話:</value>
+  </data>
+  <data name="Application_PreferencePage" xml:space="preserve">
+    <value>偏好設定</value>
+  </data>
+  <data name="DeviceLabel_MacAddress" xml:space="preserve">
+    <value>MAC位址</value>
+  </data>
+  <data name="DeviceLabel_OwnerCn" xml:space="preserve">
+    <value>持有者/CN</value>
+  </data>
+  <data name="DeviceLabel_MinimalSupportedVersion" xml:space="preserve">
+    <value>最低支援協議版本</value>
+  </data>
+  <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
+    <value>個性簽名</value>
+  </data>
+  <data name="DeviceLabel_ChatStatus" xml:space="preserve">
+    <value>對話狀態</value>
+  </data>
+  <data name="DeviceLabel_Disabled" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="DeviceLabel_Limited" xml:space="preserve">
+    <value>僅認證過的設備</value>
+  </data>
+  <data name="DeviceLabel_Open" xml:space="preserve">
+    <value>开放</value>
+  </data>
+  <data name="PreferencePage_DeviceViewAppearance" xml:space="preserve">
+    <value>設備列表視圖</value>
+  </data>
+  <data name="PreferencePage_Classic" xml:space="preserve">
+    <value>經典</value>
+  </data>
+  <data name="PreferencePage_Card" xml:space="preserve">
+    <value>卡片</value>
+  </data>
+  <data name="PreferencePage_CardTitle" xml:space="preserve">
+    <value>卡片標題</value>
+  </data>
+  <data name="PreferencePage_CardInformation" xml:space="preserve">
+    <value>卡片元素</value>
+  </data>
+  <data name="DisconnectedSign_ChatDisabled" xml:space="preserve">
+    <value>未選擇對話設備</value>
+  </data>
+  <data name="DeviceLabel_DeviceName" xml:space="preserve">
+    <value>設備名稱</value>
+  </data>
+  <data name="PreferencePage_CardImageStyle" xml:space="preserve">
+    <value>卡片背景圖片様式</value>
+  </data>
+  <data name="PreferencePage_Half" xml:space="preserve">
+    <value>半張卡片</value>
+  </data>
+  <data name="PreferencePage_Full" xml:space="preserve">
+    <value>整張卡片</value>
+  </data>
+  <data name="PreferencePage_ImageOnly" xml:space="preserve">
+    <value>僅圖片</value>
+  </data>
+  <data name="PreferencePage_Head" xml:space="preserve">
+    <value>頭像</value>
+  </data>
+  <data name="PreferencePage_CardInformationExceed" xml:space="preserve">
+    <value>卡片元素最多只能選擇兩項</value>
   </data>
 </root>

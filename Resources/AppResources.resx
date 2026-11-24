@@ -157,7 +157,7 @@
     <value>Nearby Device</value>
   </data>
   <data name="DeviceLabel_Owner" xml:space="preserve">
-    <value>Owner: </value>
+    <value>Owner</value>
   </data>
   <data name="MainPage_PermissionNotEnabled" xml:space="preserve">
     <value>Permission not enabled</value>
@@ -166,13 +166,13 @@
     <value>Character: </value>
   </data>
   <data name="DeviceLabel_Manufacturer" xml:space="preserve">
-    <value>Manufacturer: </value>
+    <value>Manufacturer</value>
   </data>
   <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
-    <value>Protocol: </value>
+    <value>Protocol</value>
   </data>
   <data name="DeviceLabel_Model" xml:space="preserve">
-    <value>Model: </value>
+    <value>Model</value>
   </data>
   <data name="DeviceLabel_Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -200,9 +200,6 @@
   </data>
   <data name="MyDevicePage_Keys" xml:space="preserve">
     <value>Keys</value>
-  </data>
-  <data name="DeviceSettingsPage_Warning" xml:space="preserve">
-    <value>The next version of the protocol will stop reading settings entries directly from advertise data and will read the settings table from the characteristic instead.</value>
   </data>
   <data name="DeviceSettingsPage_BasicInfo" xml:space="preserve">
     <value>Legacy Settings</value>
@@ -275,5 +272,80 @@
   </data>
   <data name="AppInfoView_OK" xml:space="preserve">
     <value>OK</value>
+  </data>
+  <data name="MainPage_ChatOnly" xml:space="preserve">
+    <value>Chat Only</value>
+  </data>
+  <data name="AppShell_Chat" xml:space="preserve">
+    <value>Chat</value>
+  </data>
+  <data name="ChatPage_ChatWith" xml:space="preserve">
+    <value>Chat with {0}:</value>
+  </data>
+  <data name="Application_PreferencePage" xml:space="preserve">
+    <value>Preference</value>
+  </data>
+  <data name="DeviceLabel_MacAddress" xml:space="preserve">
+    <value>MAC Address</value>
+  </data>
+  <data name="DeviceLabel_OwnerCn" xml:space="preserve">
+    <value>Owner/CN</value>
+  </data>
+  <data name="DeviceLabel_MinimalSupportedVersion" xml:space="preserve">
+    <value>Minimal Supported Version</value>
+  </data>
+  <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
+    <value>Personal Signature</value>
+  </data>
+  <data name="DeviceLabel_ChatStatus" xml:space="preserve">
+    <value>Chat Status</value>
+  </data>
+  <data name="DeviceLabel_Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="DeviceLabel_Limited" xml:space="preserve">
+    <value>Limited</value>
+  </data>
+  <data name="DeviceLabel_Open" xml:space="preserve">
+    <value>Open Access</value>
+  </data>
+  <data name="PreferencePage_DeviceViewAppearance" xml:space="preserve">
+    <value>Device View Apperance</value>
+  </data>
+  <data name="PreferencePage_Classic" xml:space="preserve">
+    <value>Classic</value>
+  </data>
+  <data name="PreferencePage_Card" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="PreferencePage_CardTitle" xml:space="preserve">
+    <value>Card Title</value>
+  </data>
+  <data name="PreferencePage_CardInformation" xml:space="preserve">
+    <value>Card Information</value>
+  </data>
+  <data name="DisconnectedSign_ChatDisabled" xml:space="preserve">
+    <value>No device to chat with</value>
+  </data>
+  <data name="DeviceLabel_DeviceName" xml:space="preserve">
+    <value>Device Name</value>
+  </data>
+  <data name="PreferencePage_CardImageStyle" xml:space="preserve">
+    <value>Card Image Style</value>
+  </data>
+  <data name="PreferencePage_Half" xml:space="preserve">
+    <value>Half</value>
+  </data>
+  <data name="PreferencePage_Full" xml:space="preserve">
+    <value>Full</value>
+  </data>
+  <data name="PreferencePage_ImageOnly" xml:space="preserve">
+    <value>Image Only</value>
+  </data>
+  <data name="PreferencePage_Head" xml:space="preserve">
+    <value>Head</value>
+  </data>
+  <data name="PreferencePage_CardInformationExceed" xml:space="preserve">
+    <value>You can select a maximum of two card information.</value>
   </data>
 </root>

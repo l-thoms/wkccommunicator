@@ -8,9 +8,10 @@ public partial class AppInfoView : ContentView
 {
 	private Page? ParentPage{ get; set; }
 	
-	private AppInfoView()
+	public AppInfoView()
 	{
 		InitializeComponent();
+		this.BindingContext = this;
 	}
 
 	public AppInfoView(Page parent)

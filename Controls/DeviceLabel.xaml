@@ -1,17 +1,13 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.Controls.DeviceLabel"
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
 			 xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
-	<Grid>
-		<controls:UnaccentedButton CornerRadius="0" Background="Transparent" Clicked="UnaccentedButton_Clicked">
-			<controls:UnaccentedButton.Behaviors>
-				<toolkit:TouchBehavior LongPressDuration="400" LongPressCompleted="TouchBehavior_LongPressCompleted"/>
-			</controls:UnaccentedButton.Behaviors>
-		</controls:UnaccentedButton>
-		<Grid HeightRequest="120" RowDefinitions="*" ColumnDefinitions="90, *">
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
+			 x:Name="root">
+	<Grid Margin="24, 0, 24, 24" >
+		<Grid HeightRequest="120" RowDefinitions="*" ColumnDefinitions="90, *" IsVisible="{Binding IsClassic, Source={x:Reference root}}">
 			<Grid Grid.Column="0">
 				<Image x:Name="SignalBackground" Opacity="0.2" HeightRequest="60" WidthRequest="60"/>
 				<Image x:Name="SignalIndicator" Opacity="0.6" HeightRequest="60" WidthRequest="60"/>
@@ -51,5 +47,53 @@
 				</Grid>
 			</Grid>
 		</Grid>
+
+		<Border StrokeThickness="0" IsVisible="{Binding IsCard, Source={x:Reference root}}" x:Name="CardBorder"
+		BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+			<Border.StrokeShape>
+				<RoundRectangle CornerRadius="24"/>
+			</Border.StrokeShape>
+			<Grid>
+				<GraphicsView x:Name="CardImage" IsVisible="False"/>
+				<GraphicsView x:Name="CardShadowView" IsVisible="False" InputTransparent="True"/>
+				<Grid x:Name="CardImageOverlay" IsVisible="False"/>
+				<VerticalStackLayout x:Name="CardContent">
+					<Grid ColumnDefinitions="Auto, *" RowDefinitions="Auto, Auto, Auto" Margin="6, 0, 0, 0" RowSpacing="6" Padding="24, 24, 24, 12">
+						<Border StrokeThickness="2" StrokeShape="Ellipse" x:Name="HeadBorder" Grid.Column="0" Grid.Row="0" 
+						VerticalOptions="Center" Margin="0, 0, 24, 0" IsVisible="False">
+							<Border.Stroke>
+								<SolidColorBrush Color="{Binding TextColor, Source={x:Reference CardTitleLabel}}"/>
+							</Border.Stroke>
+							<Image x:Name="HeadImage" HeightRequest="60" WidthRequest="60" Aspect="AspectFill"/>
+						</Border>
+						<Label Grid.Column="1" Grid.Row="0" x:Name="CardTitleLabel" VerticalOptions="Center" FontSize="48"
+						FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation"/>
+						<Label TextColor="{Binding TextColor, Source={x:Reference CardTitleLabel}}" x:Name="CardElementsLabel1" Opacity="0.75"
+						LineBreakMode="TailTruncation" FontSize="Large" Grid.Row="1" Grid.Column="1"/>
+						<Label TextColor="{Binding TextColor, Source={x:Reference CardTitleLabel}}" x:Name="CardElementsLabel2" Opacity="0.75"
+						LineBreakMode="TailTruncation" FontSize="Large" Grid.Row="2" Grid.Column="1"/>
+						<Grid ColumnDefinitions="Auto, *">
+						</Grid>
+					</Grid>
+					<Grid ColumnDefinitions="Auto, *" Padding="18, 0, 18, 18">
+						<HorizontalStackLayout Grid.Column="0" Spacing="4" Opacity="0.75">
+							<Grid>
+								<Image WidthRequest="24" HeightRequest="24" x:Name="CardSignalBackground" Source="" Opacity="0.5"/>
+								<Image WidthRequest="24" HeightRequest="24" x:Name="CardSignalIndicator" Opacity="0.7"/>
+							</Grid>
+							<Image WidthRequest="24" HeightRequest="24" x:Name="CardChatStatusIndicator" Source="chat.png"/>
+						</HorizontalStackLayout>
+						<Label Grid.Column="1" VerticalOptions="Center" HorizontalOptions="End" Opacity="0.75" FontSize="Medium"
+						TextColor="{Binding TextColor, Source={x:Reference CardTitleLabel}}" x:Name="CardAddressLabel"/>
+					</Grid>
+				</VerticalStackLayout>
+			</Grid>
+		</Border>
+
+		<controls:UnaccentedButton CornerRadius="0" Background="Transparent" Clicked="UnaccentedButton_Clicked">
+			<controls:UnaccentedButton.Behaviors>
+				<toolkit:TouchBehavior LongPressDuration="400" LongPressCompleted="TouchBehavior_LongPressCompleted"/>
+			</controls:UnaccentedButton.Behaviors>
+		</controls:UnaccentedButton>
 	</Grid>
 </ContentView>

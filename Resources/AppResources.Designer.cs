@@ -115,6 +115,24 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Preference 的本地化字符串。
+        /// </summary>
+        internal static string Application_PreferencePage {
+            get {
+                return ResourceManager.GetString("Application_PreferencePage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Chat 的本地化字符串。
+        /// </summary>
+        internal static string AppShell_Chat {
+            get {
+                return ResourceManager.GetString("AppShell_Chat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Device Settings 的本地化字符串。
         /// </summary>
         internal static string AppShell_DeviceSettings {
@@ -138,6 +156,15 @@ namespace WkcCommunicator.Resources {
         internal static string AppShell_MyDevice {
             get {
                 return ResourceManager.GetString("AppShell_MyDevice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Chat with {0}: 的本地化字符串。
+        /// </summary>
+        internal static string ChatPage_ChatWith {
+            get {
+                return ResourceManager.GetString("ChatPage_ChatWith", resourceCulture);
             }
         }
         
@@ -187,11 +214,38 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Chat Status 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_ChatStatus {
+            get {
+                return ResourceManager.GetString("DeviceLabel_ChatStatus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Delete Device 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_DeleteDevice {
             get {
                 return ResourceManager.GetString("DeviceLabel_DeleteDevice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Device Name 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_DeviceName {
+            get {
+                return ResourceManager.GetString("DeviceLabel_DeviceName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Disabled 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_Disabled {
+            get {
+                return ResourceManager.GetString("DeviceLabel_Disabled", resourceCulture);
             }
         }
         
@@ -205,7 +259,25 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Manufacturer:  的本地化字符串。
+        ///   查找类似 Limited 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_Limited {
+            get {
+                return ResourceManager.GetString("DeviceLabel_Limited", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 MAC Address 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_MacAddress {
+            get {
+                return ResourceManager.GetString("DeviceLabel_MacAddress", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Manufacturer 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_Manufacturer {
             get {
@@ -214,7 +286,16 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Model:  的本地化字符串。
+        ///   查找类似 Minimal Supported Version 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_MinimalSupportedVersion {
+            get {
+                return ResourceManager.GetString("DeviceLabel_MinimalSupportedVersion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Model 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_Model {
             get {
@@ -223,7 +304,16 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Owner:  的本地化字符串。
+        ///   查找类似 Open Access 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_Open {
+            get {
+                return ResourceManager.GetString("DeviceLabel_Open", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Owner 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_Owner {
             get {
@@ -232,7 +322,25 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Protocol:  的本地化字符串。
+        ///   查找类似 Owner/CN 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_OwnerCn {
+            get {
+                return ResourceManager.GetString("DeviceLabel_OwnerCn", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Personal Signature 的本地化字符串。
+        /// </summary>
+        internal static string DeviceLabel_PersonalSignature {
+            get {
+                return ResourceManager.GetString("DeviceLabel_PersonalSignature", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Protocol 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_ProtocolVersion {
             get {
@@ -358,11 +466,11 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 The next version of the protocol will stop reading settings entries directly from advertise data and will read the settings table from the characteristic instead. 的本地化字符串。
+        ///   查找类似 No device to chat with 的本地化字符串。
         /// </summary>
-        internal static string DeviceSettingsPage_Warning {
+        internal static string DisconnectedSign_ChatDisabled {
             get {
-                return ResourceManager.GetString("DeviceSettingsPage_Warning", resourceCulture);
+                return ResourceManager.GetString("DisconnectedSign_ChatDisabled", resourceCulture);
             }
         }
         
@@ -372,6 +480,15 @@ namespace WkcCommunicator.Resources {
         internal static string DisconnectedSign_NoDeviceConnected {
             get {
                 return ResourceManager.GetString("DisconnectedSign_NoDeviceConnected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Chat Only 的本地化字符串。
+        /// </summary>
+        internal static string MainPage_ChatOnly {
+            get {
+                return ResourceManager.GetString("MainPage_ChatOnly", resourceCulture);
             }
         }
         
@@ -507,6 +624,105 @@ namespace WkcCommunicator.Resources {
         internal static string PairingView_InputPassKey {
             get {
                 return ResourceManager.GetString("PairingView_InputPassKey", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Card 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Card {
+            get {
+                return ResourceManager.GetString("PreferencePage_Card", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Card Image Style 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_CardImageStyle {
+            get {
+                return ResourceManager.GetString("PreferencePage_CardImageStyle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Card Information 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_CardInformation {
+            get {
+                return ResourceManager.GetString("PreferencePage_CardInformation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 You can select a maximum of two card information. 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_CardInformationExceed {
+            get {
+                return ResourceManager.GetString("PreferencePage_CardInformationExceed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Card Title 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_CardTitle {
+            get {
+                return ResourceManager.GetString("PreferencePage_CardTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Classic 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Classic {
+            get {
+                return ResourceManager.GetString("PreferencePage_Classic", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Device View Apperance 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_DeviceViewAppearance {
+            get {
+                return ResourceManager.GetString("PreferencePage_DeviceViewAppearance", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Full 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Full {
+            get {
+                return ResourceManager.GetString("PreferencePage_Full", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Half 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Half {
+            get {
+                return ResourceManager.GetString("PreferencePage_Half", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Head 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Head {
+            get {
+                return ResourceManager.GetString("PreferencePage_Head", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Image Only 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_ImageOnly {
+            get {
+                return ResourceManager.GetString("PreferencePage_ImageOnly", resourceCulture);
             }
         }
         

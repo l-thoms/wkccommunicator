@@ -103,6 +103,9 @@
 	  <Compile Update="Controls\DeleteView.xaml.cs">
 	    <DependentUpon>DeleteView.xaml</DependentUpon>
 	  </Compile>
+	  <Compile Update="Controls\CheckBoxWithText.xaml.cs">
+	    <DependentUpon>CheckBoxWithText.xaml</DependentUpon>
+	  </Compile>
 	  <Compile Update="Controls\PairingView.xaml.cs">
 	    <DependentUpon>PairingView.xaml</DependentUpon>
 	  </Compile>
@@ -121,6 +124,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <MauiXaml Update="ChatPage.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Controls\AppInfoView.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
@@ -133,6 +139,9 @@
 	  <MauiXaml Update="Controls\DeleteView.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
+	  <MauiXaml Update="Controls\CheckBoxWithText.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Controls\UnaccentedButton.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
@@ -143,6 +152,9 @@
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	  <MauiXaml Update="Controls\PairingView.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
+	  <MauiXaml Update="PreferencePage.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	</ItemGroup>

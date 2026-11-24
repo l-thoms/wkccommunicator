@@ -41,6 +41,8 @@
         <item name="colorSurfaceContainerHigh">@color/colorSurfaceContainerHigh</item>
         <item name="colorSurfaceVariant">@color/colorSurfaceVariant</item>
         <item name="colorOutlineVariant">@color/colorOutlineVariant</item>
+        <!-- Stroke of the native outlined input field background. -->
+        <item name="colorOutline">@color/colorOutline</item>
 
         <item name="alertDialogTheme">@style/AppAlertDialogTheme</item>
         <item name="materialAlertDialogTheme">@style/AppMaterialAlertDialogTheme</item>

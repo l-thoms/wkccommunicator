@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using WkcCommunicator.Connections;
+using WkcCommunicator.Utils;
 using WkcCommunicator.Types;
 
 namespace WkcCommunicator.Controls

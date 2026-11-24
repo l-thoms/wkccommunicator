@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
 
-namespace WkcCommunicator.Connections
+namespace WkcCommunicator.Utils
 {
 	internal class CheckPermissions : Permissions.BasePlatformPermission
 	{
@@ -53,9 +53,34 @@ namespace WkcCommunicator.Connections
 
 	public class AdapterManager
 	{
+		/// <summary>
+		/// The manager of this process.
+		///
+		/// The Bluetooth connection belongs to the process, not to a page. Android can destroy and
+		/// recreate the activity while the process (and with it the platform connection) keeps
+		/// running - for example after leaving the app while a navigation animation is running.
+		/// A page owned manager would then come back empty ("not connected") although the device is
+		/// still connected, and neither reconnecting nor disconnecting through that fresh manager
+		/// could work, while the real connection - and its encryption session - stayed alive.
+		/// Keeping one manager per process keeps the connection, the session key and the pending
+		/// operation state available to the recreated UI.
+		/// </summary>
+		public static AdapterManager Current { get; } = new AdapterManager();
+
 		public List<WkcDeviceInfo>? SavedDevices { get; private set; }
+		public List<WkcDeviceInfo>? ChatOnlyDevices { get; private set; }
+		public IReadOnlyList<WkcDeviceInfo> SavedOrChatOnlyDevices
+		{
+			get
+			{
+				List<WkcDeviceInfo> devices = [.. SavedDevices ?? new List<WkcDeviceInfo>(), .. ChatOnlyDevices ?? new List<WkcDeviceInfo>()];
+				return devices.AsReadOnly();
+			}
+		}
 		public List<WkcDeviceInfo> ScannedDevices { get; private set; } = new List<WkcDeviceInfo>();
 		public List<WkcDeviceInfo> ScanningDevices { get; private set; } = new List<WkcDeviceInfo>();
+		// Store MAC Address and MFG bytes before the main advertise set discovered
+		public List<NonConnectableDeviceInfo> NonConnectableDevices { get; private set; } = new List<NonConnectableDeviceInfo>();
 		private WkcDeviceInfo? _connectedDevice;
 		ConcurrentQueue<TaskCompletionSource<bool>> RequestTcs { get; set; } = new ConcurrentQueue<TaskCompletionSource<bool>>();
 		public bool AllowDisconnect { get; set; } = true;
@@ -102,6 +127,18 @@ namespace WkcCommunicator.Connections
 			foreach (var group in RegisteredGroups)
 				group.DisconnectHandlers();
 			RegisteredGroups.Clear();
+		}
+
+		/// <summary>
+		/// Drops the state that belonged to a UI which no longer exists (see <see cref="Current"/>):
+		/// the pending requests, which would otherwise block every later request, and the controls the
+		/// old page registered for update notifications.
+		/// </summary>
+		internal void ResetUiState()
+		{
+			ClearRequest();
+			NotifyTimestamp = InitTime();
+			ValueTimestamp = InitTime();
 		}
 
 		public event EventHandler? ConnectedDeviceChanged;
@@ -198,6 +235,11 @@ namespace WkcCommunicator.Connections
 		public static async Task<ICharacteristic?> GetCommandCharacteristicAsync(IDevice? device)
 			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA002);
 
+		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(WkcDeviceInfo? device)
+			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA003);
+		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(IDevice? device)
+			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA003);
+
 		public static async Task<bool> CheckPermissionAsync()
 		{
 #if ANDROID
@@ -249,12 +291,42 @@ namespace WkcCommunicator.Connections
 			{
 				Debug.WriteLine(AddressToString(d.Address));
 			}
+
+			// Saved devices keep their background images; register them before any card asks for one.
+			SyncBackgroundImages();
 		}
 
 		public void SaveDevicePreference()
 		{
 			string saved = JsonConvert.SerializeObject(SavedDevices);
 			Preferences.Set("SavedDevices", saved);
+			SyncBackgroundImages();
+		}
+
+		/// <summary>
+		/// Keeps the image cache in step with the saved devices: the background image of a saved
+		/// device becomes permanent (it has to survive restarts and cache cleanups) and images that no
+		/// saved device references any more are dropped again.
+		/// </summary>
+		public void SyncBackgroundImages()
+		{
+			var images = ImageResourcesManager.Current;
+			var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var device in SavedOrChatOnlyDevices)
+			{
+				if (device.BackgroundImageUrl is not { Length: > 0 } url)
+					continue;
+
+				byte[] hash = ImageResourcesManager.Hash(url);
+				images.AppendPernament(hash);
+				wanted.Add(Convert.ToHexString(hash));
+			}
+
+			foreach (byte[] hash in images.PernamentKeys.ToArray())
+			{
+				if (!wanted.Contains(Convert.ToHexString(hash)))
+					images.Remove(hash);
+			}
 		}
 
 		public async Task<bool> RequestQueue()
@@ -527,10 +599,12 @@ namespace WkcCommunicator.Connections
 				};
 				Label groupTitle = new Label()
 				{
-					Margin = new Thickness(4),
-					FontSize = Convert.ToDouble(new FontSizeConverter().ConvertFromString("Large")),
-					Text = group.DisplayName ?? Resources.AppResources.Table_UnnamedGroup,
+					FontSize = Convert.ToDouble(new FontSizeConverter().ConvertFromString("Medium")),
+					FontAttributes = FontAttributes.Bold,
+					Text = group.DisplayName ?? Resources.AppResources.Table_UnnamedGroup
 				};
+				if (Application.Current != null)
+					groupTitle.SetAppTheme(Label.TextColorProperty, Application.Current.Resources["Primary"], Application.Current.Resources["PrimaryDark"]);
 				groupLayout.Add(groupTitle);
 				if (group.Items != null)
 					foreach (var item in group.Items)

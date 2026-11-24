@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WkcCommunicator.ChatPage"
+             xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
+	<Grid>
+		<VerticalStackLayout VerticalOptions="Center">
+			<controls:DisconnectedSign x:Name="MyDeviceDisconnectedSign" IsVisible="Visible" IsChat="True"/>
+		</VerticalStackLayout>
+
+		<ScrollView x:Name="MyDeviceView">
+			<VerticalStackLayout Spacing="16">
+				<Border Margin="24, 0" Padding="12,12" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+					<Border.StrokeShape>
+						<RoundRectangle CornerRadius="12"/>
+					</Border.StrokeShape>
+					<VerticalStackLayout Spacing="12">
+						<Label Text="和...对话" 
+						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
+						<controls:OutlinedEditor AutoSize="TextChanges" x:Name="MessageEditor" MinimumHeightRequest="240"/>
+						<Grid HorizontalOptions="Fill" ColumnDefinitions="*, *" ColumnSpacing="8" MaximumWidthRequest="600">
+							<controls:UnaccentedButton Grid.Column="0" Text="退出对话"/>
+							<Button Text="发送" Grid.Column="1"/>
+						</Grid>
+					</VerticalStackLayout>
+				</Border>
+			</VerticalStackLayout>
+		</ScrollView>
+	</Grid>
+</ContentPage>

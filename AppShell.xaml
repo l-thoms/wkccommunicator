@@ -7,13 +7,17 @@
     xmlns:res="clr-namespace:WkcCommunicator.Resources"
     Title="WKC Communicator">
 	<Shell.ToolbarItems>
-		<ToolbarItem IconImageSource="{AppThemeBinding Dark=info_dark.png, Light=info.png}"  Clicked="ToolbarItem_Clicked"/>
+		<ToolbarItem IconImageSource="{AppThemeBinding Dark=preference_dark.png, Light=preference.png}"  Clicked="ToolbarItem_Clicked"/>
 	</Shell.ToolbarItems>
 	<TabBar>
 		<ShellContent
             Title="{x:Static res:AppResources.AppShell_Discovery}"
             Icon="search.png"
             ContentTemplate="{DataTemplate local:MainPage}" />
+		<ShellContent 
+            Title="{x:Static res:AppResources.AppShell_Chat}"
+            Icon="chat.png"
+            ContentTemplate="{DataTemplate local:ChatPage}" />
 		<ShellContent 
             Title="{x:Static res:AppResources.AppShell_MyDevice}"
             Icon="star.png"

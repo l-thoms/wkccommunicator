@@ -73,6 +73,8 @@
         <item name="colorSurfaceContainerHigh">@color/colorSurfaceContainerHigh</item>
         <item name="colorSurfaceVariant">@color/colorSurfaceVariant</item>
         <item name="colorOutlineVariant">@color/colorOutlineVariant</item>
+        <!-- Stroke of the native outlined input field background. -->
+        <item name="colorOutline">@color/colorOutline</item>
 
         <!-- Put the dialogs back on the Material 3 overlays: MAUI's Material 3 theme mixin
              replaces "alertDialogTheme" with its Material 2 based MauiAlertDialogTheme, which

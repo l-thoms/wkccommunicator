@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WkcCommunicator.Controls.CheckBoxWithText"
+             xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+			 x:Name="root">
+	<Grid>
+		<Button Clicked="Button_Clicked" Opacity="0"/>
+		<Grid ColumnDefinitions="Auto, *">
+			<CheckBox Grid.Column="0" x:Name="checkbox" VerticalOptions="Center" InputTransparent="True"/>
+			<Label Grid.Column="1" Text="{Binding Text, Source={x:Reference root}}" VerticalOptions="Center"/>
+		</Grid>
+	</Grid>
+</ContentView>

@@ -4,14 +4,16 @@
              x:Class="WkcCommunicator.MainPage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls" Loaded="ContentPage_Loaded"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
-             
-    <RefreshView Refreshing="RefreshView_Refreshing" x:Name="MainRefreshView">
+
+	<RefreshView Refreshing="RefreshView_Refreshing" x:Name="MainRefreshView" MaximumWidthRequest="800">
 		<ScrollView>
         <VerticalStackLayout
             Padding="0,0"
             Spacing="12">
 				<controls:DeviceSeparator Text="{x:Static res:AppResources.MainPage_MyDevice}"/>
 				<VerticalStackLayout x:Name="MyDeviceLayout"/>
+				<controls:DeviceSeparator Text="{x:Static res:AppResources.MainPage_ChatOnly}"/>
+				<VerticalStackLayout x:Name="ChatOnlyDeviceLayout"/>
 				<controls:DeviceSeparator Text="{x:Static res:AppResources.MainPage_NearbyDevice}"/>
 				<VerticalStackLayout x:Name="NearbyDeviceLayout"/>
 			</VerticalStackLayout>

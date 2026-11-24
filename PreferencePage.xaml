@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:res="clr-namespace:WkcCommunicator.Resources"
+             x:Class="WkcCommunicator.PreferencePage"
+             xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+             Shell.TabBarIsVisible="False"
+             Title="{x:Static res:AppResources.Application_PreferencePage}">
+	<ScrollView MaximumWidthRequest="800">
+		<VerticalStackLayout>
+			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
+			BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+				<Border.StrokeShape>
+					<RoundRectangle CornerRadius="12"/>
+				</Border.StrokeShape>
+				<VerticalStackLayout Spacing="12" x:Name="AppearanceLayout">
+					<Label Text="{x:Static res:AppResources.PreferencePage_DeviceViewAppearance}"
+						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
+					<RadioButton CheckedChanged="AppearanceChanged" x:Name="CardRadioButton" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Card}"/>
+					<RadioButton CheckedChanged="AppearanceChanged" x:Name="ClassicRadioButton" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Classic}"/>
+				</VerticalStackLayout>
+			</Border>
+			<VerticalStackLayout x:Name="CardRelatedLayout" BindingContext="CardRadioButton" IsVisible="{Binding IsChecked, Source={x:Reference CardRadioButton}}">
+				<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
+				BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+					<Border.StrokeShape>
+						<RoundRectangle CornerRadius="12"/>
+					</Border.StrokeShape>
+					<VerticalStackLayout Spacing="12" x:Name="CardTitleLayout">
+						<Label Text="{x:Static res:AppResources.PreferencePage_CardTitle}"
+							TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
+						<RadioButton CheckedChanged="CardTitleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.DeviceLabel_DeviceName}"/>
+						<RadioButton CheckedChanged="CardTitleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
+						<RadioButton CheckedChanged="CardTitleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.DeviceSettingsPage_Character}"/>
+					</VerticalStackLayout>
+				</Border>
+
+				<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
+				BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+					<Border.StrokeShape>
+						<RoundRectangle CornerRadius="12"/>
+					</Border.StrokeShape>
+					<VerticalStackLayout Spacing="0" x:Name="CardElementsLayout">
+						<Label Text="{x:Static res:AppResources.PreferencePage_CardInformation}"
+							TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
+						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_DeviceName}"/>
+						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
+						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Character}"/>
+						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Manufacturer}"/>
+						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_PersonalSignature}"/>
+					</VerticalStackLayout>
+				</Border>
+
+				<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
+				BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+					<Border.StrokeShape>
+						<RoundRectangle CornerRadius="12"/>
+					</Border.StrokeShape>
+					<VerticalStackLayout Spacing="12" x:Name="CardStyleLayout">
+						<Label Text="{x:Static res:AppResources.PreferencePage_CardImageStyle}"
+							TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
+						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Half}"/>
+						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Full}"/>
+						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_ImageOnly}"/>
+						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Head}"/>
+					</VerticalStackLayout>
+				</Border>
+			</VerticalStackLayout>
+			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
+			BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+				<Border.StrokeShape>
+					<RoundRectangle CornerRadius="12"/>
+				</Border.StrokeShape>
+				<VerticalStackLayout Spacing="12">
+					<Label Text="{x:Static res:AppResources.AppInfoView_Title}"
+						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
+					<controls:AppInfoView/>
+				</VerticalStackLayout>
+			</Border>
+		</VerticalStackLayout>
+	</ScrollView>
+</ContentPage>

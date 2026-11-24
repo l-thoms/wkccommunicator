@@ -5,23 +5,19 @@
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
 			 xmlns:app="clr-namespace:WkcCommunicator"
 			 xmlns:applicationModel="clr-namespace:Microsoft.Maui.ApplicationModel;assembly=Microsoft.Maui.Essentials">
-	<Grid Padding="24,18,24,18" Background="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
-		<VerticalStackLayout Spacing="12">
-			<Label Text="{x:Static res:AppResources.AppInfoView_Title}" FontSize="Large" Margin="0,2,0,0"/>
-			<Grid RowDefinitions="Auto, Auto, Auto" ColumnDefinitions="Auto, *" RowSpacing="6">
-				<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_Version}" Grid.Row="0" Grid.Column="0"/>
-				<Label Style="{StaticResource LabelLighter}" Text="{x:Static applicationModel:AppInfo.VersionString}" Grid.Row="0" Grid.Column="1"/>
-				<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_ProtocolVersion}" Grid.Row="1" Grid.Column="0"/>
-				<Label Style="{StaticResource LabelLighter}" Text="{x:Static app:App.ProtocolVersion}" Grid.Row="1" Grid.Column="1"/>
-				<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_License}" Grid.Row="2" Grid.Column="0"/>
-				<Label Style="{StaticResource LabelLighter}" Text="GNU GPL-3.0 License" Grid.Row="2" Grid.Column="1"/>
-			</Grid>
-			<Grid ColumnDefinitions="*,*">
-				<Button Padding="0" BackgroundColor="Transparent" TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}"
-				Text="{x:Static res:AppResources.AppInfoView_ProjectRepository}" Grid.Row="0" Grid.Column="0" HorizontalOptions="Start" Clicked="ButtonRepo_Clicked"/>
-				<Button Padding="0" BackgroundColor="Transparent" TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}"
-				Text="{x:Static res:AppResources.AppInfoView_OK}" Grid.Row="0" Grid.Column="1" HorizontalOptions="End" Clicked="ButtonOk_Clicked"/>
-			</Grid>
-		</VerticalStackLayout>
-	</Grid>
+	<VerticalStackLayout Spacing="12">
+		<Image Source="icon.png" MaximumWidthRequest="80"/>
+		<Label HorizontalOptions="Center" FontSize="Medium" FontAttributes="Bold" Text="WKC Communicator" 
+		TextColor="{AppThemeBinding Dark={StaticResource Gray200}, Light={StaticResource Gray600}}"/>
+		<Grid RowDefinitions="Auto, Auto, Auto" ColumnDefinitions="Auto, *" RowSpacing="12" HorizontalOptions="Center">
+			<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_Version}" Grid.Row="0" Grid.Column="0"/>
+			<Label Style="{StaticResource LabelLighter}" Text="{x:Static applicationModel:AppInfo.VersionString}" Grid.Row="0" Grid.Column="1"/>
+			<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_ProtocolVersion}" Grid.Row="1" Grid.Column="0"/>
+			<Label Style="{StaticResource LabelLighter}" Text="{x:Static app:App.ProtocolVersionString}" Grid.Row="1" Grid.Column="1"/>
+			<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_License}" Grid.Row="2" Grid.Column="0"/>
+			<Label Style="{StaticResource LabelLighter}" Text="GNU GPL-3.0 License" Grid.Row="2" Grid.Column="1"/>
+		</Grid>
+		<Button Grid.Row="0" Grid.Column="0" Padding="0" MaximumWidthRequest="400" Margin="0, 12, 0, 0"
+		Text="{x:Static res:AppResources.AppInfoView_ProjectRepository}" HorizontalOptions="Fill" Clicked="ButtonRepo_Clicked"/>
+	</VerticalStackLayout>
 </ContentView>
