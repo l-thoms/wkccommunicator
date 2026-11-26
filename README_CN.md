@@ -18,3 +18,4 @@
 本项目采用 **GNU GPL v3.0** 许可。第三方组件保留原始许可。
 * [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json)，采用 **MIT** 许可。
 * [Plugin.BLE](https://github.com/dotnet-bluetooth-le/dotnet-bluetooth-le)，采用 **Apache License Version 2.0** 许可。
+* [Material Symbols](https://github.com/google/material-design-icons/tree/master)，采用 **Apache License Version 2.0** 许可。

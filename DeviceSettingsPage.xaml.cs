@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.Messaging;
+﻿using CommunityToolkit.Mvvm.Messaging;
 using Newtonsoft.Json;
 using System.Diagnostics;
 using System.Text;
@@ -62,6 +62,13 @@ public partial class DeviceSettingsPage : ContentPage
 
 	private async Task UpdateManagerAsync()
 	{
+		// Events can arrive from the bluetooth thread: all view updates have to run on the UI thread.
+		if (!MainThread.IsMainThread)
+		{
+			await MainThread.InvokeOnMainThreadAsync(UpdateManagerAsync);
+			return;
+		}
+
 		var manager = AdapterManager.Current;
 		if (manager.ConnectedDevice == null)
 		{
@@ -83,12 +90,13 @@ public partial class DeviceSettingsPage : ContentPage
 	public DeviceSettingsPage()
 	{
 		InitializeComponent();
+
+		// The manager lives for the whole process, so the page has to follow it: subscribe first (events can
+		// arrive at any time) and run the first load on the UI thread. Loading from a worker thread made
+		// every view update in here hit the wrong thread, so the settings table stayed empty.
 		var manager = AdapterManager.Current;
-		Task.Run(async () =>
-		{
-			manager.ConnectedDeviceChanged += async (s, e) => await UpdateManagerAsync();
-			await UpdateManagerAsync();
-		});
+		manager.ConnectedDeviceChanged += (_, _) => Dispatcher.Dispatch(async () => await UpdateManagerAsync());
+		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
 	}
 
 	private async Task UploadSettingsAsync<TVal>(string key, TVal value) where TVal : notnull

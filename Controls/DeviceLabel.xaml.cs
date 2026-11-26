@@ -681,7 +681,7 @@ public partial class DeviceLabel : ContentView
 			CardTitle.Character => DeviceInfo.Character,
 			_ => DeviceInfo.Name
 		};
-		CardTitleLabel.Opacity = DeviceInfo.Signal < 0 ? 0.4 : 1;
+		CardTitleLabel.Opacity = DeviceInfo.Signal < 0 && !IsConnected ? 0.4 : 1;
 
 		var elementsLabel = new Label[] { CardElementsLabel1, CardElementsLabel2 };
 		for (int i = 0; i < 2; i++)

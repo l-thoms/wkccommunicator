@@ -1,4 +1,4 @@
-using Android.App;
+﻿using Android.App;
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Maui.Core;
@@ -32,6 +32,7 @@ namespace WkcCommunicator
 		{
 			InitializeComponent();
 			var manager = AdapterManager.Current;
+
 
 			s_current?.DetachHandlers();
 			s_current = this;
@@ -211,6 +212,11 @@ namespace WkcCommunicator
 				{
 					if (data[readPos] == 1)
 					{
+						// A block with the length byte 1 carries the field id without any data, for example
+						// "the device has no custom background colour".
+						byte emptyFieldId = data[readPos + 1];
+						if (emptyFieldId == 6)
+							readBackgroundColor ??= new List<byte>();
 						readPos += 2;
 						continue;
 					}
@@ -238,7 +244,6 @@ namespace WkcCommunicator
 				}
 
 				if (readMinimalSupportedVersion is { Count: < 4 }) readMinimalSupportedVersion.Clear();
-				if (readBackgroundColor is { Count: < 3 }) readBackgroundColor.Clear();
 
 				deviceInfo.Owner = parsed.Owner ?? deviceInfo.Owner;
 				deviceInfo.Character = parsed.Character ?? deviceInfo.Character;
@@ -249,8 +254,11 @@ namespace WkcCommunicator
 				// (or the saved device) already provided: only a complete block replaces the value.
 				if (readMinimalSupportedVersion is { Count: >= 4 })
 					deviceInfo.MinimalSupportedVersion = readMinimalSupportedVersion.ToArray();
-				if (readBackgroundColor is { Count: >= 3 })
-					deviceInfo.BackgroundColor = readBackgroundColor.ToArray();
+				// The background colour block is tri state: three or more bytes define a colour, a present
+				// but shorter block means the device removed its custom colour (so the stored one is reset),
+				// and an absent block keeps whatever was saved before.
+				if (readBackgroundColor != null)
+					deviceInfo.BackgroundColor = readBackgroundColor.Count >= 3 ? readBackgroundColor.ToArray() : Array.Empty<byte>();
 				deviceInfo.BackgroundImageUrl = parsed.BackgroundImageUrl ?? deviceInfo.BackgroundImageUrl;
 			}
 		}

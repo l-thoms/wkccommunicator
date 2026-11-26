@@ -281,7 +281,7 @@ namespace WkcCommunicator.Utils
 			return device.ProtocolVersion == null || device.ProtocolVersion[0] == 0 && device.ProtocolVersion[1] <= 1;
 		}
 
-		public AdapterManager()
+		private AdapterManager()
 		{
 			string devicesPreference = Preferences.Get("SavedDevices", "[]");
 			Debug.WriteLine(devicesPreference);
