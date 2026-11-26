@@ -2,6 +2,14 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android;</TargetFrameworks>
+
+		<!-- Icons are rendered from the icon font while building (see tools/IconPack), so the app never
+		     renders an icon at run time. The generated images are packed like any other MauiImage. -->
+		<!-- Normalized so the paths work on Windows (local) and Linux (CI) alike. -->
+		<IconPackProject>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'tools', 'IconPack', 'IconPack.csproj'))</IconPackProject>
+		<IconFontFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'Resources', 'Fonts', 'MaterialSymbolsOutlined.ttf'))</IconFontFile>
+		<IconColorsFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'Resources', 'Styles', 'Colors.xaml'))</IconColorsFile>
+		<IconPackAssembly>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', 'tools', 'IconPack', 'bin', 'Release', 'net10.0', 'IconPack.dll'))</IconPackAssembly>
     <!--TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net9.0-windows10.0.19041.0</TargetFrameworks-->
 		<!-- Uncomment to also build the tizen app. You will need to install tizen by following this: https://github.com/Samsung/Tizen.NET -->
 		<!-- <TargetFrameworks>$(TargetFrameworks);net9.0-tizen</TargetFrameworks> -->
@@ -70,6 +78,11 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- The icon generator is a build tool, not part of the app. -->
+		<Compile Remove="tools\**\*.cs" />
+		<None Remove="tools\**" />
+	</ItemGroup>
+	<ItemGroup>
 		<!-- App Icon -->
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#f3ac70" />
 
@@ -82,7 +95,9 @@
 
 		<!-- The icon font is also embedded so IconsHelper can render glyphs without an image file per icon -->
 		<!-- Custom Fonts -->
-		<MauiFont Include="Resources\Fonts\*" />
+			  <!-- The icon font is only read by tools/IconPack while building: the app ships the rendered icons, not the font. -->
+	  <MauiFont Include="Resources\Fonts\*" />
+	  <MauiFont Remove="Resources\Fonts\MaterialSymbolsOutlined.ttf" />
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
@@ -163,5 +178,36 @@
 	<ItemGroup>
 	  <Using Include="WkcCommunicator.Resources" />
 	</ItemGroup>
+
+	<!--
+		Renders every icon the app uses from the icon font, so no icon has to be drawn while the app runs.
+		The tool scans the sources for usages, and the rendered files are added as MauiImage items whose
+		BaseSize is the device independent size encoded in the file name.
+	-->
+	<Target Name="GenerateIconResources"
+			BeforeTargets="PrepareForBuild"
+			Inputs="$(IconFontFile);$(IconColorsFile);$(IconPackProject);@(Compile);@(MauiXaml)"
+			Outputs="$(IntermediateOutputPath)icons/iconpack.stamp">
+		<PropertyGroup>
+			<IconGeneratedDirectory>$(IntermediateOutputPath)icons</IconGeneratedDirectory>
+		</PropertyGroup>
+		<!-- Build the generator with the same SDK, then run it. This works the same on Windows and Linux
+		     and does not spawn a nested command line build. -->
+		<MSBuild Projects="$(IconPackProject)"
+				 Targets="Restore;Build"
+				 Properties="Configuration=Release"
+				 RemoveProperties="TargetFramework;TargetFrameworks;TargetPlatformIdentifier;TargetPlatformVersion;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed;PublishSingleFile;OutputPath;OutDir;BaseOutputPath;BaseIntermediateOutputPath;IntermediateOutputPath" />
+		<Exec Command="dotnet &quot;$(IconPackAssembly)&quot; --project &quot;$(MSBuildProjectDirectory)&quot; --font &quot;$(IconFontFile)&quot; --colors &quot;$(IconColorsFile)&quot; --out &quot;$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IconGeneratedDirectory)'))&quot;" />
+		<Touch Files="$(IconGeneratedDirectory)/iconpack.stamp" AlwaysCreate="true" />
+	</Target>
+
+	<Target Name="IncludeGeneratedIcons" AfterTargets="GenerateIconResources" BeforeTargets="PrepareForBuild">
+		<ItemGroup>
+			<_GeneratedIcon Include="$(IconGeneratedDirectory)/*.png" />
+			<MauiImage Include="@(_GeneratedIcon)">
+				<BaseSize>$([System.Text.RegularExpressions.Regex]::Match('%(Filename)', '_(\d+)dp_').Groups[1].Value),$([System.Text.RegularExpressions.Regex]::Match('%(Filename)', '_(\d+)dp_').Groups[1].Value)</BaseSize>
+			</MauiImage>
+		</ItemGroup>
+	</Target>
 
 </Project>

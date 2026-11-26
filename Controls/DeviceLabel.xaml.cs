@@ -350,7 +350,7 @@ public partial class DeviceLabel : ContentView
 
 		// The texts and the status icons follow the same foreground theme, which for the image only
 		// style depends on the brightness of the now loaded image.
-		UpdateIconTheme(GetCardThemeColor(_cardColor));
+		UpdateIconTheme(GetCardIconColor(_cardColor));
 		RefreshCardShadow();
 		// The native layout of the new style follows this call; rebuild the silhouette right after it.
 		Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(32), InvalidateCardShadow);
@@ -666,7 +666,7 @@ public partial class DeviceLabel : ContentView
 		}
 		CardBorder.BackgroundColor = calculatedColor;
 
-		UpdateIconTheme(GetCardThemeColor(calculatedColor));
+		UpdateIconTheme(GetCardIconColor(calculatedColor));
 
 		// The card texts and the status icons share the foreground theme: the colour of the card, or
 		// the brightness of the background image when the card only shows the image.
@@ -712,77 +712,67 @@ public partial class DeviceLabel : ContentView
 	}
 
 	/// <summary>
-	/// Foreground theme colour of the card: the card colour, or the background image brightness when
-	/// the card only shows the image (the texts and the status icons then follow the image).
+	/// Colour of the status icons inside the card: black or white, whichever contrasts with the card
+	/// background (or with the background image when the card only shows the image).
 	/// </summary>
-	private Color GetCardThemeColor(Color calculatedColor)
+	private Color GetCardIconColor(Color calculatedColor)
 	{
-		if (AppPreference.Current.CardStyle == CardStyle.ImageOnly && _backgroundImageLuma is { } luma)
-			return luma > 0.5 ? Colors.White : Colors.Black;
-		return calculatedColor;
+		bool isBackgroundLight = AppPreference.Current.CardStyle == CardStyle.ImageOnly && _backgroundImageLuma is { } luma
+			? luma > 0.5
+			: calculatedColor.GetLuma() > 0.5;
+
+		return isBackgroundLight ? Colors.Black : Colors.White;
 	}
 
 	/// <summary>Applies the signal and chat status icons for the given card background.</summary>
 	private void UpdateIconTheme(Color themeColor)
 	{
 		if (DeviceInfo == null) return;
+
+		// The classic label sits on the page, so its icons follow the theme; the card icons are tinted with
+		// the colour that contrasts with the card background.
+		ImageSource? ClassicIcon(string name) => IconsHelper.GetIcon(name, size: 60, color: IconsHelper.ThemeIconColor);
+		ImageSource? CardIcon(string name) => IconsHelper.GetIcon(name, size: 24, color: themeColor);
+
 		if (IsConnected)
 		{
 			SignalIndicator.IsVisible = CardSignalIndicator.IsVisible = true;
-			SignalIndicator.SetAppTheme(Image.SourceProperty, "check_large.svg", "check_large_dark.svg");
-			SignalBackground.SetAppTheme(Image.SourceProperty, "check_large.svg", "check_large_dark.svg");
-			SetThemeByBackground(themeColor, CardSignalIndicator, Image.SourceProperty, "check.svg", "check_dark.svg");
-			SetThemeByBackground(themeColor, CardSignalBackground, Image.SourceProperty, "check.svg", "check_dark.svg");
+			SignalIndicator.Source = ClassicIcon("check");
+			SignalBackground.Source = ClassicIcon("check");
+			CardSignalIndicator.Source = CardIcon("check");
+			CardSignalBackground.Source = CardIcon("check");
 		}
 		else if (DeviceInfo.Signal < 0)
 		{
 			SignalIndicator.IsVisible = CardSignalIndicator.IsVisible = false;
-			SignalBackground.SetAppTheme(Image.SourceProperty, "signal_disconnected_large.png", "signal_disconnected_large_dark.png");
-			SetThemeByBackground(themeColor, CardSignalBackground, Image.SourceProperty, "signal_disconnected.png", "signal_disconnected_dark.png");
+			SignalBackground.Source = ClassicIcon("signal_disconnected");
+			CardSignalBackground.Source = CardIcon("signal_disconnected");
 		}
 		else
 		{
 			SignalIndicator.IsVisible = CardSignalIndicator.IsVisible = true;
-			SignalBackground.SetAppTheme(Image.SourceProperty, "signal_cellular_alt.png", "signal_cellular_alt_dark.png");
-			SetThemeByBackground(themeColor, CardSignalBackground, Image.SourceProperty, "signal_cellular_alt.png", "signal_cellular_alt_dark.png");
-			if (DeviceInfo.Signal < 10)
+			SignalBackground.Source = ClassicIcon("signal_cellular_alt");
+			CardSignalBackground.Source = CardIcon("signal_cellular_alt");
+
+			string indicator = DeviceInfo.Signal switch
 			{
-				SignalIndicator.Source = CardSignalIndicator.Source = null;
-			}
-			else if (DeviceInfo.Signal < 25)
-			{
-				SignalIndicator.SetAppTheme(Image.SourceProperty, "signal_cellular_alt_1.png", "signal_cellular_alt_1_dark.png");
-				SetThemeByBackground(themeColor, CardSignalIndicator, Image.SourceProperty, "signal_cellular_alt_1.png", "signal_cellular_alt_1_dark.png");
-			}
-			else if (DeviceInfo.Signal < 40)
-			{
-				SignalIndicator.SetAppTheme(Image.SourceProperty, "signal_cellular_alt_2.png", "signal_cellular_alt_2_dark.png");
-				SetThemeByBackground(themeColor, CardSignalIndicator, Image.SourceProperty, "signal_cellular_alt_2.png", "signal_cellular_alt_2_dark.png");
-			}
-			else
-			{
-				SignalIndicator.SetAppTheme(Image.SourceProperty, "signal_cellular_alt.png", "signal_cellular_alt_dark.png");
-				CardSignalIndicator.SetAppTheme(Image.SourceProperty, "signal_cellular_alt.png", "signal_cellular_alt_dark.png");
-				SetThemeByBackground(themeColor, CardSignalIndicator, Image.SourceProperty, "signal_cellular_alt.png", "signal_cellular_alt_dark.png");
-			}
+				< 10 => string.Empty,              // too weak to show a level
+				< 25 => "signal_cellular_alt_1_bar",
+				< 40 => "signal_cellular_alt_2_bar",
+				_ => "signal_cellular_alt",
+			};
+			SignalIndicator.Source = indicator.Length == 0 ? null : ClassicIcon(indicator);
+			CardSignalIndicator.Source = indicator.Length == 0 ? null : CardIcon(indicator);
 		}
 
 		CardChatStatusIndicator.Opacity = DeviceInfo.ChatStatus == null || DeviceInfo.ChatStatus == ChatStatus.Disabled ? 0.5 : 1;
-		switch (DeviceInfo.ChatStatus)
+		CardChatStatusIndicator.Source = CardIcon(DeviceInfo.ChatStatus switch
 		{
-			case null:
-			case ChatStatus.Disabled:
-				SetThemeByBackground(themeColor, CardChatStatusIndicator, Image.SourceProperty, "chat_error.png", "chat_error_dark.png");
-				break;
-			case ChatStatus.Limited:
-				SetThemeByBackground(themeColor, CardChatStatusIndicator, Image.SourceProperty, "chat_bubble.png", "chat_bubble_dark.png");
-				break;
-			case ChatStatus.Open:
-				SetThemeByBackground(themeColor, CardChatStatusIndicator, Image.SourceProperty, "chat_ok.png", "chat_ok_dark.png");
-				break;
-		}
+			ChatStatus.Limited => "chat_bubble",
+			ChatStatus.Open => "mark_chat_read",
+			_ => "chat_error",
+		});
 	}
-
 	private Page? GetParentPage()
 	{
 		Element? parent = this.Parent;

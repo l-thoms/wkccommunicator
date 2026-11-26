@@ -1,9 +1,10 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.MyDevicePage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils">
 	<Grid>
 		<VerticalStackLayout VerticalOptions="Center">
 			<controls:DisconnectedSign x:Name="MyDeviceDisconnectedSign" IsVisible="Visible"/>
@@ -21,33 +22,33 @@
 						<Grid ColumnDefinitions="80, 80, 80" RowDefinitions="80, 80, 80" RowSpacing="16" ColumnSpacing="16" HorizontalOptions="Center" Margin="0,0,0,12">
 							<Grid  Grid.Column="1" Grid.Row="0">
 								<controls:UnaccentedButton x:Name="KeyUpButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=keyboard_arrow_up.png, Dark=keyboard_arrow_up_dark.png}" HeightRequest="60"/>
+								<Image utils:IconImage.Name="keyboard_arrow_up" utils:IconImage.Size="60" HeightRequest="60"/>
 							</Grid>
 							<Grid  Grid.Column="0" Grid.Row="1">
 								<controls:UnaccentedButton x:Name="KeyLeftButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=keyboard_arrow_left.png, Dark=keyboard_arrow_left_dark.png}" HeightRequest="60"/>
+								<Image utils:IconImage.Name="keyboard_arrow_left" utils:IconImage.Size="60" HeightRequest="60"/>
 							</Grid>
 							<Grid  Grid.Column="2" Grid.Row="1">
 								<controls:UnaccentedButton x:Name="KeyRightButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=keyboard_arrow_right.png, Dark=keyboard_arrow_right_dark.png}" HeightRequest="60"/>
+								<Image utils:IconImage.Name="keyboard_arrow_right" utils:IconImage.Size="60" HeightRequest="60"/>
 							</Grid>
 							<Grid  Grid.Column="1" Grid.Row="2">
 								<controls:UnaccentedButton x:Name="KeyDownButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=keyboard_arrow_down.png, Dark=keyboard_arrow_down_dark.png}" HeightRequest="60"/>
+								<Image utils:IconImage.Name="keyboard_arrow_down" utils:IconImage.Size="60" HeightRequest="60"/>
 							</Grid>
 
 
 							<Grid  Grid.Column="1" Grid.Row="1">
 								<controls:UnaccentedButton x:Name="KeyOkButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=circle.png, Dark=circle_dark.png}" HeightRequest="40"/>
+								<Image utils:IconImage.Name="circle" utils:IconImage.Size="40" HeightRequest="40"/>
 							</Grid>
 							<Grid  Grid.Column="0" Grid.Row="2">
 								<controls:UnaccentedButton x:Name="KeyMenuButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=menu.png, Dark=menu_dark.png}" HeightRequest="40"/>
+								<Image utils:IconImage.Name="menu" utils:IconImage.Size="40" HeightRequest="40"/>
 							</Grid>
 							<Grid  Grid.Column="2" Grid.Row="2">
 								<controls:UnaccentedButton x:Name="KeyBackButton" Clicked="KeyButton_Clicked"/>
-								<Image Source="{AppThemeBinding Light=arrow_back.png, Dark=arrow_back_dark.png}" HeightRequest="40"/>
+								<Image utils:IconImage.Name="arrow_back" utils:IconImage.Size="40" HeightRequest="40"/>
 							</Grid>
 						</Grid>
 					</VerticalStackLayout>

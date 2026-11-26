@@ -1,30 +1,27 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <Shell
     x:Class="WkcCommunicator.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:WkcCommunicator"
     xmlns:res="clr-namespace:WkcCommunicator.Resources"
+    xmlns:utils="clr-namespace:WkcCommunicator.Utils"
     Title="WKC Communicator">
 	<Shell.ToolbarItems>
-		<ToolbarItem IconImageSource="{AppThemeBinding Dark=preference_dark.png, Light=preference.png}"  Clicked="ToolbarItem_Clicked"/>
+		<ToolbarItem x:Name="PreferenceToolbarItem" Clicked="ToolbarItem_Clicked"/>
 	</Shell.ToolbarItems>
 	<TabBar>
-		<ShellContent
+		<ShellContent x:Name="DiscoveryTab"
             Title="{x:Static res:AppResources.AppShell_Discovery}"
-            Icon="search.png"
             ContentTemplate="{DataTemplate local:MainPage}" />
-		<ShellContent 
+		<ShellContent x:Name="ChatTab"
             Title="{x:Static res:AppResources.AppShell_Chat}"
-            Icon="chat.png"
             ContentTemplate="{DataTemplate local:ChatPage}" />
-		<ShellContent 
+		<ShellContent x:Name="MyDeviceTab"
             Title="{x:Static res:AppResources.AppShell_MyDevice}"
-            Icon="star.png"
             ContentTemplate="{DataTemplate local:MyDevicePage}"/>
-		<ShellContent 
+		<ShellContent x:Name="SettingsTab"
             Title="{x:Static res:AppResources.AppShell_DeviceSettings}"
-            Icon="settings.png"
             ContentTemplate="{DataTemplate local:DeviceSettingsPage}"/>
 	</TabBar>
 

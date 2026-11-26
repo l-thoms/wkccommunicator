@@ -1,22 +1,15 @@
-using System.Collections.Generic;
-using Microsoft.Maui.Controls;
-using Microsoft.Maui.Controls.Xaml;
-using Microsoft.Maui.Graphics;
+using System.Runtime.CompilerServices;
 
 namespace WkcCommunicator.Utils
 {
 	/// <summary>
-	/// XAML entry point of <see cref="IconsHelper"/>:
-	/// <code>
-	/// xmlns:utils="clr-namespace:WkcCommunicator.Utils"
-	/// &lt;Image Source="{utils:Icon Name=wifi, Size=24}"/&gt;
-	/// &lt;Image Source="{utils:Icon Name=battery_5_bar, Size=32, Color=#F3AC70, Fill=True}"/&gt;
-	/// </code>
+	/// XAML support for the icons that are rendered at build time: <c>{utils:Icon Name=wifi, Size=24}</c>.
+	/// The value is an ordinary image resource, so nothing is rendered while the app runs.
 	/// </summary>
 	[ContentProperty(nameof(Name))]
 	public sealed class IconExtension : IMarkupExtension<ImageSource?>
 	{
-		/// <summary>Icon name, which is the font ligature (for example <c>wifi</c>).</summary>
+		/// <summary>Icon name, for example <c>wifi</c>.</summary>
 		public string Name { get; set; } = string.Empty;
 
 		/// <summary>Icon size in device independent units.</summary>
@@ -25,52 +18,36 @@ namespace WkcCommunicator.Utils
 		/// <summary>Tint of the glyph; the theme on-surface colour when omitted.</summary>
 		public Color? Color { get; set; }
 
-		/// <summary>Stroke weight, 100 to 700 (variable font only).</summary>
-		public int Weight { get; set; } = 400;
-
-		/// <summary>Emphasis, -25 to 200 (variable font only).</summary>
-		public int Grade { get; set; }
-
-		/// <summary>Optical size, 20 to 48 (variable font only).</summary>
-		public int OpticalSize { get; set; } = 24;
-
-		/// <summary>Renders the filled variant instead of the outlined one (variable font only).</summary>
+		/// <summary>Filled instead of outlined.</summary>
 		public bool Fill { get; set; }
 
 		public ImageSource? ProvideValue(IServiceProvider serviceProvider) =>
-			IconsHelper.GetIcon(Name, Weight, Grade, OpticalSize, Fill, Size, Color);
+			IconsHelper.GetIcon(Name, Size, Color, Fill);
 
 		object? IMarkupExtension.ProvideValue(IServiceProvider serviceProvider) => ProvideValue(serviceProvider);
 	}
 
 	/// <summary>
-	/// Attached properties that turn an <see cref="Image"/> into an icon view, so a page does not need an
-	/// image file per icon and does not need a <c>_dark</c> twin either: the glyph is re-rendered with the
-	/// theme colour when light or dark mode changes.
-	/// <code>
-	/// &lt;Image WidthRequest="24" HeightRequest="24" utils:IconImage.Name="wifi" utils:IconImage.Size="24"/&gt;
-	/// </code>
+	/// Attached properties that turn an <see cref="Image"/> into an icon:
+	/// <c>&lt;Image utils:IconImage.Name="wifi" utils:IconImage.Size="24" /&gt;</c>. The icon follows the
+	/// app theme, and <see cref="SetName"/> re-applies it, for example when a state changes.
 	/// </summary>
 	public static class IconImage
 	{
-		/// <summary>Icon name (the font ligature). Setting it assigns <see cref="Image.Source"/>.</summary>
 		public static readonly BindableProperty NameProperty = BindableProperty.CreateAttached(
-			"Name", typeof(string), typeof(IconImage), null, propertyChanged: OnIconChanged);
+			"Name", typeof(string), typeof(IconImage), null, propertyChanged: OnIconPropertyChanged);
 
-		/// <summary>Icon size in device independent units.</summary>
 		public static readonly BindableProperty SizeProperty = BindableProperty.CreateAttached(
-			"Size", typeof(double), typeof(IconImage), IconsHelper.DefaultSize, propertyChanged: OnIconChanged);
+			"Size", typeof(double), typeof(IconImage), IconsHelper.DefaultSize, propertyChanged: OnIconPropertyChanged);
 
-		/// <summary>Explicit tint; the theme on-surface colour is used when it is not set.</summary>
 		public static readonly BindableProperty ColorProperty = BindableProperty.CreateAttached(
-			"Color", typeof(Color), typeof(IconImage), null, propertyChanged: OnIconChanged);
+			"Color", typeof(Color), typeof(IconImage), null, propertyChanged: OnIconPropertyChanged);
 
-		/// <summary>Renders the filled variant instead of the outlined one.</summary>
 		public static readonly BindableProperty FillProperty = BindableProperty.CreateAttached(
-			"Fill", typeof(bool), typeof(IconImage), false, propertyChanged: OnIconChanged);
+			"Fill", typeof(bool), typeof(IconImage), false, propertyChanged: OnIconPropertyChanged);
 
-		private static readonly List<WeakReference<Image>> TrackedImages = new();
-		private static bool _themeHooked;
+		// Images that have an icon attached, so a theme change can re-apply it.
+		private static readonly ConditionalWeakTable<Image, object> Tracked = new();
 
 		public static string? GetName(BindableObject target) => (string?)target.GetValue(NameProperty);
 
@@ -88,40 +65,34 @@ namespace WkcCommunicator.Utils
 
 		public static void SetFill(BindableObject target, bool value) => target.SetValue(FillProperty, value);
 
-		private static void OnIconChanged(BindableObject bindable, object oldValue, object newValue)
+		private static void OnIconPropertyChanged(BindableObject bindable, object oldValue, object newValue)
 		{
 			if (bindable is not Image image)
 				return;
 
-			ApplyIcon(image);
-			Track(image);
+			if (!Tracked.TryGetValue(image, out _))
+			{
+				Tracked.Add(image, image);
+				if (Application.Current is { } application)
+					application.RequestedThemeChanged += OnRequestedThemeChanged;
+			}
+
+			Apply(image);
 		}
 
-		private static void ApplyIcon(Image image)
+		private static void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e)
+		{
+			foreach ((Image image, _) in Tracked)
+				Apply(image);
+		}
+
+		/// <summary>Draws the icon the attached properties describe onto the image.</summary>
+		private static void Apply(Image image)
 		{
 			string? name = GetName(image);
-			image.Source = IconsHelper.GetIcon(name ?? string.Empty, size: GetSize(image), color: GetColor(image), fill: GetFill(image));
-		}
-
-		private static void Track(Image image)
-		{
-			TrackedImages.RemoveAll(reference => !reference.TryGetTarget(out _));
-			if (!TrackedImages.Exists(reference => reference.TryGetTarget(out Image? tracked) && ReferenceEquals(tracked, image)))
-				TrackedImages.Add(new WeakReference<Image>(image));
-
-			if (_themeHooked || Application.Current == null)
-				return;
-
-			_themeHooked = true;
-			Application.Current.RequestedThemeChanged += (_, _) =>
-			{
-				TrackedImages.RemoveAll(reference => !reference.TryGetTarget(out _));
-				foreach (WeakReference<Image> reference in TrackedImages)
-				{
-					if (reference.TryGetTarget(out Image? tracked) && GetName(tracked) is { Length: > 0 })
-						ApplyIcon(tracked);
-				}
-			};
+			image.Source = string.IsNullOrWhiteSpace(name)
+				? null
+				: IconsHelper.GetIcon(name, GetSize(image), GetColor(image), GetFill(image));
 		}
 	}
 }

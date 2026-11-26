@@ -78,10 +78,10 @@
 					<Grid ColumnDefinitions="Auto, *" Padding="18, 0, 18, 18">
 						<HorizontalStackLayout Grid.Column="0" Spacing="4" Opacity="0.75">
 							<Grid>
-								<Image WidthRequest="24" HeightRequest="24" x:Name="CardSignalBackground" Source="" Opacity="0.5"/>
+								<Image WidthRequest="24" HeightRequest="24" x:Name="CardSignalBackground" Opacity="0.5"/>
 								<Image WidthRequest="24" HeightRequest="24" x:Name="CardSignalIndicator" Opacity="0.7"/>
 							</Grid>
-							<Image WidthRequest="24" HeightRequest="24" x:Name="CardChatStatusIndicator" Source="chat.png"/>
+							<Image WidthRequest="24" HeightRequest="24" x:Name="CardChatStatusIndicator"/>
 						</HorizontalStackLayout>
 						<Label Grid.Column="1" VerticalOptions="Center" HorizontalOptions="End" Opacity="0.75" FontSize="Medium"
 						TextColor="{Binding TextColor, Source={x:Reference CardTitleLabel}}" x:Name="CardAddressLabel"/>

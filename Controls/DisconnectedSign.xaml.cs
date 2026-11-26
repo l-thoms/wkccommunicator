@@ -1,3 +1,5 @@
+using WkcCommunicator.Utils;
+
 namespace WkcCommunicator.Controls;
 
 public partial class DisconnectedSign : ContentView
@@ -8,16 +10,9 @@ public partial class DisconnectedSign : ContentView
 		set
 		{
 			_isChat = value;
-			if (_isChat)
-			{
-				DisconnectImage.SetAppTheme(Image.SourceProperty, "chat_disabled.png", "bluetooth_disabled_dark.png");
-				DisconnectLabel.Text = AppResources.DisconnectedSign_ChatDisabled;
-			}
-			else
-			{
-				DisconnectImage.SetAppTheme(Image.SourceProperty, "bluetooth_disabled.png", "bluetooth_disabled_dark.png");
-				DisconnectLabel.Text = AppResources.DisconnectedSign_NoDeviceConnected;
-			}
+			// The attached property draws the icon and keeps it in sync with the app theme.
+			IconImage.SetName(DisconnectImage, _isChat ? "chat_bubble" : "bluetooth_disabled");
+			DisconnectLabel.Text = _isChat ? AppResources.DisconnectedSign_ChatDisabled : AppResources.DisconnectedSign_NoDeviceConnected;
 		}
 	}
 	public DisconnectedSign()
