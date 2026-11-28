@@ -51,6 +51,9 @@ namespace WkcCommunicator.Utils
 		// 0x3b1e stands for 'WKC' (22*26^2+10*26+2=15134=0x3b1e)
 		private static readonly byte[] WkcAppearance = { 0x1e, 0x3b };
 
+		/// <summary>How long the platform is given to establish the physical connection.</summary>
+		private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
+
 		private bool _adapterAttached;
 
 		/// <summary>True while the adapter is scanning for devices.</summary>
@@ -66,6 +69,26 @@ namespace WkcCommunicator.Utils
 		/// Indicate whether there is any device is connecting
 		/// </summary>
 		public bool IsConnecting { get; private set; } = false;
+
+		/// <summary>
+		/// The device a connection attempt is running for; <c>null</c> when no attempt is running. The
+		/// device rows show the ellipsis icon while their device is the one being connected.
+		/// </summary>
+		public WkcDeviceInfo? ConnectingDevice
+		{
+			get => _connectingDevice;
+			private set
+			{
+				if (ReferenceEquals(_connectingDevice, value)) return;
+				_connectingDevice = value;
+				Post(() => ConnectingChanged?.Invoke(this, EventArgs.Empty));
+			}
+		}
+
+		private WkcDeviceInfo? _connectingDevice;
+
+		/// <summary>Raised when <see cref="ConnectingDevice"/> started or ended.</summary>
+		public event EventHandler? ConnectingChanged;
 
 		private static IAdapter Adapter => Plugin.BLE.CrossBluetoothLE.Current.Adapter;
 
@@ -427,6 +450,9 @@ namespace WkcCommunicator.Utils
 
 				// Everything below works on the single instance of that address.
 				deviceInfo = ResolveDevice(deviceInfo);
+
+				// The row of this device shows the ellipsis until the attempt finished.
+				ConnectingDevice = deviceInfo;
 				if (!await RequestQueue())
 					return false;
 
@@ -445,15 +471,16 @@ namespace WkcCommunicator.Utils
 					ConnectedDevice = null;
 				}
 
-				WkcDeviceInfo? savedDevice = SavedOrChatOnlyDevices
-					.FirstOrDefault(saved => ReferenceEquals(saved, deviceInfo));
+				bool saved = SavedOrChatOnlyDevices.Contains(deviceInfo);
 
 				IDevice currentDevice;
 				ICharacteristic? securityCharacteristic;
 				byte[]? publicKey;
 				try
 				{
-					currentDevice = await Adapter.ConnectToKnownDeviceAsync(AddressToGuid(deviceInfo.Address));
+					// The platform call can wait forever when the adapter cannot reach the device (for example
+					// while Bluetooth is off), which would leave the row connecting indefinitely.
+					currentDevice = await Adapter.ConnectToKnownDeviceAsync(AddressToGuid(deviceInfo.Address)).WaitAsync(ConnectTimeout);
 					await currentDevice.RequestMtuAsync(240);
 					securityCharacteristic = await GetSecurityCharacteristicAsync(currentDevice);
 					if (securityCharacteristic == null)
@@ -487,7 +514,7 @@ namespace WkcCommunicator.Utils
 				}
 
 				(byte[]? Result, byte[]? AES, DateTime Timestamp) verifyMessage =
-					await GenerateVerifyMessageAsync(deviceInfo, savedDevice, reauthorize, publicKey);
+					await GenerateVerifyMessageAsync(deviceInfo, reauthorize, publicKey);
 				if (verifyMessage.Result == null)
 				{
 					await FailAsync(deviceInfo, null);
@@ -506,24 +533,22 @@ namespace WkcCommunicator.Utils
 				}
 				await securityCharacteristic.StopUpdatesAsync();
 
-				if (savedDevice != null && reauthorize)
+				if (saved && reauthorize)
 				{
-					savedDevice.Key = deviceInfo.Key;
 					SaveDevicePreference();
 				}
-				if (savedDevice == null)
+				if (!saved)
 				{
 					SavedDevices!.Insert(0, deviceInfo);
-					savedDevice = deviceInfo;
-					savedDevice.KeyType = KeyType.FullAccess;
+					deviceInfo.KeyType = KeyType.FullAccess;
 					SaveDevicePreference();
 				}
-				else if (SavedDevices!.Remove(savedDevice))
+				else if (SavedDevices!.Remove(deviceInfo))
 				{
-					SavedDevices.Insert(0, savedDevice);
+					SavedDevices.Insert(0, deviceInfo);
 				}
 
-				ICharacteristic? commandCharacteristic = await GetCommandCharacteristicAsync(savedDevice);
+				ICharacteristic? commandCharacteristic = await GetCommandCharacteristicAsync(deviceInfo);
 				if (commandCharacteristic == null || !commandCharacteristic.CanUpdate)
 				{
 					await FailAsync(deviceInfo, AppResources.MainPage_DeviceCommandUpdateNotSupported);
@@ -532,10 +557,10 @@ namespace WkcCommunicator.Utils
 				await commandCharacteristic.StartUpdatesAsync();
 
 				// Time sync via command characteristic is deprecated above v0.2+
-				if (IsDeviceLegacy(savedDevice))
-					await SyncTime(savedDevice);
+				if (IsDeviceLegacy(deviceInfo))
+					await SyncTime(deviceInfo);
 
-				ConnectedDevice = savedDevice;
+				ConnectedDevice = deviceInfo;
 				Post(() => Message?.Invoke(this, new ManagerMessageEventArgs(AppResources.MainPage_DeviceConnected)));
 				return true;
 			}
@@ -548,6 +573,7 @@ namespace WkcCommunicator.Utils
 			finally
 			{
 				ReleaseQueue();
+				ConnectingDevice = null;
 				IsConnecting = false;
 			}
 		}
@@ -586,15 +612,22 @@ namespace WkcCommunicator.Utils
 		}
 
 		private async Task<(byte[]? Result, byte[]? AES, DateTime Timestamp)> GenerateVerifyMessageAsync(
-			WkcDeviceInfo deviceInfo, WkcDeviceInfo? savedDevice, bool reauthorize, byte[] publicKey)
+			WkcDeviceInfo deviceInfo, bool reauthorize, byte[] publicKey)
 		{
 			List<byte> verifyMessage = new();
 			DateTime timestamp;
 			byte[] aes = new byte[32];
 			RandomNumberGenerator.Fill(aes);
 			bool legacy = IsDeviceLegacy(deviceInfo);
+			byte[] protocolVersionRequest = Array.Empty<byte>();
+			if (deviceInfo.ProtocolVersion?[1] >= 3)
+			{
+				if (CompareVersion(App.ProtocolVersion, deviceInfo.ProtocolVersion) > 0)
+					protocolVersionRequest = deviceInfo.ProtocolVersion;
+				protocolVersionRequest = App.ProtocolVersion;
+			}
 
-			if (savedDevice == null || reauthorize)
+			if (deviceInfo.KeyType != KeyType.FullAccess || reauthorize)
 			{
 				(bool Confirmed, int Key)? pairingResult = await RequestPairingAsync(deviceInfo);
 				if (pairingResult is not { Confirmed: true } pairing)
@@ -618,30 +651,31 @@ namespace WkcCommunicator.Utils
 					verifyMessage.AddRange(hash);
 					verifyMessage.AddRange(randomSequence);
 					verifyMessage.AddRange(aes);
+					verifyMessage.AddRange(protocolVersionRequest);
 					verifyMessage.AddRange(GetTimeBytes(timestamp));
 				}
 			}
 			else
 			{
-				if (savedDevice.Key == null)
+				if (deviceInfo.Key == null)
 					return (null, null, DateTime.Now);
 				verifyMessage.Add(1);
 				timestamp = DateTime.Now;
 				if (legacy)
 				{
-					verifyMessage.AddRange(savedDevice.Key);
+					verifyMessage.AddRange(deviceInfo.Key);
 				}
-				else // RSA(0x01, SHA(SHA(Public Key), SHA(Trust Key)), Temporary AES, Timestamp)
+				else // RSA(0x01, SHA(SHA(Public Key), SHA(Trust Key)), Temporary AES, protocol version (0.3+), Timestamp)
 				{
 					byte[] hash = SHA256.HashData([
 						.. SHA256.HashData(publicKey),
-						.. SHA256.HashData(savedDevice.Key)]);
+						.. SHA256.HashData(deviceInfo.Key)]);
 					verifyMessage.AddRange(hash);
 					verifyMessage.AddRange(aes);
+					verifyMessage.AddRange(protocolVersionRequest);
 					verifyMessage.AddRange(GetTimeBytes(timestamp));
 				}
 			}
-
 			return (verifyMessage.ToArray(), aes, timestamp);
 		}
 

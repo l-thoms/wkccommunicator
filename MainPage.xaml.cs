@@ -54,6 +54,7 @@ namespace WkcCommunicator
 			manager.DeviceDeleted += Manager_DeviceDeleted;
 			manager.Message += Manager_Message;
 			manager.PairingRequested += Manager_PairingRequested;
+		manager.ConnectingChanged += Manager_ConnectingChanged;
 			NavigatedTo += MainPage_NavigatedTo;
 		}
 
@@ -70,6 +71,7 @@ namespace WkcCommunicator
 			manager.DeviceDeleted -= Manager_DeviceDeleted;
 			manager.Message -= Manager_Message;
 			manager.PairingRequested -= Manager_PairingRequested;
+		manager.ConnectingChanged -= Manager_ConnectingChanged;
 			NavigatedTo -= MainPage_NavigatedTo;
 			WeakReferenceMessenger.Default.UnregisterAll(this);
 		}
@@ -156,8 +158,11 @@ namespace WkcCommunicator
 		{
 			foreach (IView view in AllViews)
 			{
-				if (view is DeviceLabel deviceLabel)
-					deviceLabel.IsConnected = ReferenceEquals(deviceLabel.DeviceInfo, manager.ConnectedDevice);
+				if (view is not DeviceLabel deviceLabel)
+					continue;
+
+				deviceLabel.IsConnected = ReferenceEquals(deviceLabel.DeviceInfo, manager.ConnectedDevice);
+				deviceLabel.IsConnecting = ReferenceEquals(deviceLabel.DeviceInfo, manager.ConnectingDevice);
 			}
 		}
 
@@ -168,6 +173,8 @@ namespace WkcCommunicator
 				// Rows built for an already connected device (for example after the app re-created its UI)
 				// have to show that connection instead of waiting for a connection event.
 				IsConnected = ReferenceEquals(manager.ConnectedDevice, deviceInfo),
+			// A row built while this device is being connected shows the ellipsis right away.
+			IsConnecting = ReferenceEquals(manager.ConnectingDevice, deviceInfo),
 			};
 
 			deviceLabel.Selected += DeviceLabel_Selected;
@@ -181,7 +188,17 @@ namespace WkcCommunicator
 
 		#region manager events
 
-		private void Manager_Connected(object? sender, DeviceInfoEventArgs e)
+		private void Manager_ConnectingChanged(object? sender, EventArgs e)
+	{
+		// The manager reports which device is being connected: only that row shows the ellipsis.
+		foreach (IView view in AllViews)
+		{
+			if (view is DeviceLabel deviceLabel)
+				deviceLabel.IsConnecting = ReferenceEquals(manager.ConnectingDevice, deviceLabel.DeviceInfo);
+		}
+	}
+
+	private void Manager_Connected(object? sender, DeviceInfoEventArgs e)
 		{
 			WkcDeviceInfo? deviceInfo = e.DeviceInfo;
 			if (deviceInfo != null)

@@ -12,8 +12,8 @@ namespace WkcCommunicator.Controls
 {
 	internal class TableItemControl : ContentView
 	{
-		AdapterManager? Manager{ get; set; }
 		TableItem? Item{ get; set; }
+		private AdapterManager Manager { get => AdapterManager.Current; }
 		public TableGroupType GroupType{ get; private set; }
 		public string? Name { get => Item == null ? null : Item.Name; }
 		IView? CurrentControl{ get; set; }
@@ -37,36 +37,71 @@ namespace WkcCommunicator.Controls
 		async Task Commit(JsonNode? data)
 		{
 			if (Item == null || Item.Name == null || Manager == null || FreezeUpdate) return;
-			bool lastOnTransmit = OnTransmit;
+
+			bool isQueued = OnTransmit;
 			OnTransmit = true;
-			if (lastOnTransmit)
+			if (isQueued)
 			{
 				TransmissionQueue.Enqueue(data);
 				return;
 			}
+
 			await Manager.RequestQueue();
-			byte[]? generated;
-			generated = GenerateCommit(data);
-			if (generated != null)
-				await Manager.SendCustomCommandAsync(generated);
-			while (TransmissionQueue.Count != 0)
+			try
 			{
-				int tCount = TransmissionQueue.Count;
-				JsonNode? outNode = null;
-				for (int i = 0; i < tCount; i++)
-					TransmissionQueue.TryDequeue(out outNode);
-				generated = GenerateCommit(outNode);
-				if (generated != null)
-					await Manager.SendCustomCommandAsync(generated);
+				await SendCommitAsync(data);
+				while (TransmissionQueue.Count != 0)
+				{
+					JsonNode? queued = null;
+					int count = TransmissionQueue.Count;
+					for (int i = 0; i < count; i++)
+						TransmissionQueue.TryDequeue(out queued);
+					await SendCommitAsync(queued);
+				}
 			}
-			Manager.ReleaseQueue();
-			OnTransmit = false;
+			finally
+			{
+				Manager.ReleaseQueue();
+				OnTransmit = false;
+			}
+		}
+
+		/// <summary>
+		/// Writes one value. The device answers a write with a status byte, and a write it does not accept is
+		/// reported instead of being dropped, so a row that keeps its old value can be diagnosed.
+		/// </summary>
+		async Task SendCommitAsync(JsonNode? data)
+		{
+			byte[]? generated = GenerateCommit(data);
+			if (generated == null)
+				return;
+
+			byte[]? writeResult = await Manager.SendCustomCommandAsync(generated);
+			if (writeResult == null || writeResult.Length < 1 || writeResult[0] != 0)
+				Debug.WriteLine($"Writing {Item?.Name} failed: {(writeResult == null ? "no response" : Convert.ToHexString(writeResult))}");
 		}
 
 		void UpdateActions()
 		{
 			var actionStackLayout = CurrentControl as HorizontalStackLayout;
 			if (Item == null || Item.Options == null || actionStackLayout == null) return;
+
+			// Rebuilding the buttons on every notification would make them flicker; only do it when the
+			// options the device reports actually differ from the ones that are shown.
+			if (actionStackLayout.Children.Count == Item.Options.Length)
+			{
+				bool isUnchanged = true;
+				for (int i = 0; i < Item.Options.Length; i++)
+				{
+					if ((actionStackLayout.Children[i] as Button)?.Text == Item.Options[i])
+						continue;
+
+					isUnchanged = false;
+					break;
+				}
+				if (isUnchanged) return;
+			}
+
 			foreach (var child in actionStackLayout.Children) child.DisconnectHandlers();
 			actionStackLayout.Clear();
 			for (int i = 0; i < Item.Options.Length; i++)
@@ -82,10 +117,25 @@ namespace WkcCommunicator.Controls
 			}
 		}
 
-		public TableItemControl(AdapterManager? manager, TableItem? item, TableGroupType type)
+		/// <summary>
+		/// Runs <paramref name="action"/> on the UI thread: item values are read on the Bluetooth thread, and
+		/// views may only be touched from the main thread (touching them from the read used to throw, and the
+		/// exception was swallowed, so the row kept showing the old value).
+		/// </summary>
+		private static void RunOnMainThread(Element element, Action action)
 		{
-			if (item == null || item.Name == null || manager == null) return;
-			this.Manager = manager;
+			if (Microsoft.Maui.ApplicationModel.MainThread.IsMainThread)
+			{
+				action();
+				return;
+			}
+
+			element.Dispatcher.DispatchAsync(action).Wait();
+		}
+
+		public TableItemControl(TableItem? item, TableGroupType type)
+		{
+			if (item == null || item.Name == null) return;
 			this.Item = item;
 			this.GroupType = type;
 			Grid itemGrid = new Grid()
@@ -333,7 +383,7 @@ namespace WkcCommunicator.Controls
 				switch (Item.Type)
 				{
 					case TableItemType.Action:
-						var currentLayout = CurrentControl as StackLayout;
+						var currentLayout = CurrentControl as HorizontalStackLayout;
 						if (currentLayout != null && optionsNode != null && optionsNode.GetValueKind() == JsonValueKind.Array)
 						{
 							List<string> optionsList = new List<string>();
@@ -348,7 +398,8 @@ namespace WkcCommunicator.Controls
 								optionsList.Add(arrayName);
 							}
 							Item.Options = optionsList.ToArray();
-							UpdateActions();
+							// The buttons are views: the rebuild has to happen on the UI thread.
+							RunOnMainThread(currentLayout, UpdateActions);
 						}
 						break;
 					case TableItemType.Switch:
@@ -357,7 +408,7 @@ namespace WkcCommunicator.Controls
 							valueNode.GetValueKind() == JsonValueKind.True || valueNode.GetValueKind() == JsonValueKind.False))
 						{
 							Item.BoolValue = valueNode.GetValue<bool>();
-							currentSwitch.Dispatcher.DispatchAsync(() => currentSwitch.IsToggled = Item.BoolValue).Wait();
+							RunOnMainThread(currentSwitch, () => currentSwitch.IsToggled = Item.BoolValue);
 						}
 						break;
 					case TableItemType.Integer:
@@ -368,13 +419,13 @@ namespace WkcCommunicator.Controls
 							Item.NumberValue = valueNode.GetValue<double>();
 							DoubleValue = Item.NumberValue;
 							IntValue = Convert.ToInt32(Item.NumberValue);
-							currentNumberEntry.Dispatcher.DispatchAsync(() =>
+							RunOnMainThread(currentNumberEntry, () =>
 							{
 								if (Item.Type == TableItemType.Integer)
 									currentNumberEntry.Text = IntValue.ToString();
 								else
 									currentNumberEntry.Text = DoubleValue.ToString("0.###");
-							}).Wait();
+							});
 						}
 						break;
 					case TableItemType.Picker:
@@ -382,7 +433,7 @@ namespace WkcCommunicator.Controls
 						if (currentPicker != null && valueNode != null && valueNode.GetValueKind() == JsonValueKind.Number)
 						{
 							Item.NumberValue = valueNode.GetValue<double>();
-							currentPicker.Dispatcher.DispatchAsync(() => currentPicker.SelectedIndex = Convert.ToInt32(Item.NumberValue)).Wait();
+							RunOnMainThread(currentPicker, () => currentPicker.SelectedIndex = Convert.ToInt32(Item.NumberValue));
 						}
 						break;
 					case TableItemType.String:
@@ -390,37 +441,47 @@ namespace WkcCommunicator.Controls
 						if (currentStringEntry != null && valueNode != null && valueNode.GetValueKind() == JsonValueKind.String)
 						{
 							Item.StringValue = valueNode.GetValue<string>();
-							currentStringEntry.Dispatcher.DispatchAsync(() => currentStringEntry.Text = Item.StringValue).Wait();
+							RunOnMainThread(currentStringEntry, () => currentStringEntry.Text = Item.StringValue);
 						}
 						break;
 				}
 			}
-			catch (Exception ex){ Debug.WriteLine(ex.Message); }
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Updating the item {Item?.Name} failed: {ex}");
+			}
 		}
+
 
 		public async Task UpdateAsync()
 		{
 			if (Item == null || Item.Name == null || Manager == null || Manager.ConnectedDevice == null) return;
-			if (!await Manager.RequestQueue()) return;
+			if (!await Manager.RequestQueue()) { Debug.WriteLine($"Reading the item {Item?.Name} is blocked by a pending request"); return; }
 			FreezeUpdate = true;
 			List<byte> commandList = [(byte)(GroupType == TableGroupType.Shortcut ? CommandType.ReadShortcutItem : CommandType.ReadSettingsItem)];
 			byte[] nameByte = Encoding.UTF8.GetBytes(Item.Name);
 			commandList.AddRange(nameByte);
-			byte[]? result = await Manager.SendCustomCommandAsync(commandList.ToArray());
-			if (result != null && result.Length >= 1 && result[0] == 0)
+			try
 			{
-				byte[]? fetchResult = await Manager.GetCommandOutputAsync();
-				
-				Manager.ReleaseQueue();
-				if (fetchResult != null)
+				byte[]? result = await Manager.SendCustomCommandAsync(commandList.ToArray());
+				if (result == null || result.Length < 1 || result[0] != 0)
+					Debug.WriteLine($"The device rejected reading {Item?.Name}: {(result == null ? "null" : Convert.ToHexString(result))}");
+				if (result != null && result.Length >= 1 && result[0] == 0)
 				{
-					string fetchString = Encoding.UTF8.GetString(fetchResult);
-					ParseItem(fetchString);
+					byte[]? fetchResult = await Manager.GetCommandOutputAsync();
+
+					if (fetchResult != null)
+					{
+						string fetchString = Encoding.UTF8.GetString(fetchResult);
+						ParseItem(fetchString);
+					}
 				}
 			}
-			else
+			finally
+			{
 				Manager.ReleaseQueue();
-			FreezeUpdate = false;
+				FreezeUpdate = false;
+			}
 		}
 	}
 }

@@ -18,6 +18,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
+using System.Threading.Tasks.Dataflow;
 
 namespace WkcCommunicator.Utils
 {
@@ -91,11 +92,46 @@ namespace WkcCommunicator.Utils
 		private readonly Dictionary<string, WkcDeviceInfo> DevicesByAddress = new(StringComparer.Ordinal);
 
 		private readonly object DevicesLock = new();
+
+		// One pending reload per table type (see RequestTableReload).
+		private readonly Dictionary<TableGroupType, CancellationTokenSource> ReloadDebounce = new();
+
+		private static readonly TimeSpan ReloadDebounceDelay = TimeSpan.FromMilliseconds(250);
 		private WkcDeviceInfo? _connectedDevice;
 		ConcurrentQueue<TaskCompletionSource<bool>> RequestTcs { get; set; } = new ConcurrentQueue<TaskCompletionSource<bool>>();
 		public bool AllowDisconnect { get; set; } = true;
-		private List<Border> RegisteredGroups { get; set; } = new List<Border>();
-		private List<TableItemControl> RegisteredControls { get; set; } = new List<TableItemControl>();
+		private List<TableGroupBorder> RegisteredShortcutGroups { get; } = new List<TableGroupBorder>();
+		private List<TableGroupBorder> RegisteredSettingsGroups { get; } = new List<TableGroupBorder>();
+		private IReadOnlyList<TableGroupBorder> RegisteredGroups
+		{
+			get => [.. RegisteredShortcutGroups, .. RegisteredSettingsGroups];
+		}
+
+		private IReadOnlyList<TableItemControl> RegisteredShortcutControls
+		{
+			get
+			{
+				List<TableItemControl> result = new List<TableItemControl>();
+				foreach (var group in RegisteredShortcutGroups)
+					result.AddRange(GetTableControlsFromGroup(group));
+				return result.AsReadOnly();
+			}
+		}
+		private IReadOnlyList<TableItemControl> RegisteredSettingsControls
+		{
+			get
+			{
+				List<TableItemControl> result = new List<TableItemControl>();
+				foreach (var group in RegisteredSettingsGroups)
+					result.AddRange(GetTableControlsFromGroup(group));
+				return result.AsReadOnly();
+			}
+		}
+		private IReadOnlyList<TableItemControl> RegisteredControls
+		{
+			get => [.. RegisteredShortcutControls, .. RegisteredSettingsControls];
+		}
+
 		public byte[]? AES { get; set; }
 		public DateTime NotifyTimestamp{ get; set; }
 		public DateTime ValueTimestamp{ get; set; }
@@ -106,6 +142,8 @@ namespace WkcCommunicator.Utils
 		public event DeviceInfoEventHandler? DeviceDiscovered;
 		public event DeviceInfoEventHandler? DeviceUndiscovered;
 		public event DeviceInfoEventHandler? DeviceDeleted;
+		public event EventHandler? ReloadShortcut;
+		public event EventHandler? ReloadSettings;
 
 		/// <summary>
 		/// The device the app is connected to. Changing it raises <see cref="Disconnected"/> for the device
@@ -145,25 +183,122 @@ namespace WkcCommunicator.Utils
 
 		private async void CommandCharacteristic_ValueUpdated(object? sender, Plugin.BLE.Abstractions.EventArgs.CharacteristicUpdatedEventArgs e)
 		{
-			string itemName;
+			if (ConnectedDevice == null) return;
 			byte[]? result = DecodeResult(ConnectedDevice, e.Characteristic.Value, true, false);
-			if (result == null || result.Length < 1 || result[0] != 0x10) return;
-			itemName = Encoding.UTF8.GetString(result.Skip(1).ToArray());
-			foreach (var control in RegisteredControls)
-				if (control.Name == itemName)
+			if (result == null || result.Length < 1 || ConnectedDevice.ProtocolVersion == null) return;
+			if (ConnectedDevice.ProtocolVersion[1] >= 2)
+			{
+				switch (result[0])
 				{
-					await control.UpdateAsync();
+					case 0x10:
+						if (ConnectedDevice.ProtocolVersion[1] >= 3 && result.Length < 2) return;
+						string itemName = Encoding.UTF8.GetString(result.Skip(ConnectedDevice.ProtocolVersion[1] >= 3 ? 2 : 1).ToArray());
+						IEnumerable<TableItemControl> registered = ConnectedDevice.ProtocolVersion[1] <= 2 ? RegisteredControls :
+												 result[1] == 0 ? RegisteredShortcutControls :
+												 result[1] == 1 ? RegisteredSettingsControls :
+												 Array.Empty<TableItemControl>();
+						foreach (var control in registered)
+							if (control.Name == itemName)
+							{
+								await control.UpdateAsync();
+							}
+						break;
+					case 0x11:
+						if (ConnectedDevice.ProtocolVersion[1] <= 2 || result.Length < 2) return;
+						string groupName = Encoding.UTF8.GetString(result.Skip(2).ToArray());
+						List<TableGroupBorder> groups = result[1] switch
+						{
+							0 => RegisteredShortcutGroups,
+							1 => RegisteredSettingsGroups,
+							_ => new List<TableGroupBorder>()
+						};
+						if (groupName == "")
+						{
+							// Reload all tables. A burst of these notifications (rapid language changes on the
+							// device) is coalesced into a single reload, and the table is cleared and reloaded on the
+							// UI thread because clearing disconnects the handlers of its views.
+							RequestTableReload(result[1] == 0 ? TableGroupType.Shortcut : TableGroupType.Settings);
+						}
+						else
+						{
+							// Reload a table
+							foreach (var group in groups)
+							{
+								if (groupName == group.Name)
+								{
+									await group.UpdateAsync();
+								}
+							}
+						}
+						break;
 				}
+			}
 		}
 
-		private void ClearControl()
+		/// <summary>
+		/// Coalesces whole table notifications into one reload. Pressing left and right on the device to change
+		/// the language sends a notification per key press, and one reload per notification made the page
+		/// append the table again while the previous load was still running.
+		/// </summary>
+		private void RequestTableReload(TableGroupType type)
 		{
-			foreach (var control in RegisteredControls)
-				control.DisconnectHandlers();
-			RegisteredControls.Clear();
-			foreach (var group in RegisteredGroups)
-				group.DisconnectHandlers();
-			RegisteredGroups.Clear();
+			CancellationTokenSource cts = new();
+			lock (ReloadDebounce)
+			{
+				if (ReloadDebounce.TryGetValue(type, out CancellationTokenSource? previous))
+					previous.Cancel();
+
+				ReloadDebounce[type] = cts;
+			}
+
+			_ = Task.Run(async () =>
+			{
+				try
+				{
+					await Task.Delay(ReloadDebounceDelay, cts.Token);
+				}
+				catch (OperationCanceledException)
+				{
+					return;
+				}
+
+				await MainThread.InvokeOnMainThreadAsync(() =>
+				{
+					lock (ReloadDebounce)
+					{
+						if (!ReloadDebounce.TryGetValue(type, out CancellationTokenSource? current) || !ReferenceEquals(current, cts))
+							return;
+
+						ReloadDebounce.Remove(type);
+					}
+
+					ClearGroup(type);
+					if (type == TableGroupType.Shortcut)
+						ReloadShortcut?.Invoke(this, new EventArgs());
+					else
+						ReloadSettings?.Invoke(this, new EventArgs());
+				});
+			});
+		}
+
+		private void ClearGroup(TableGroupType groupType)
+		{
+			// Only the registry is dropped here. The views belong to the page that shows them, and a view that
+			// is disconnected while it is still in a layout can no longer be removed from it (its MauiContext
+			// dies with the handler), so detaching and disconnecting is left to that page.
+			List<TableGroupBorder> groups = groupType switch
+			{
+				TableGroupType.Shortcut => RegisteredShortcutGroups,
+				TableGroupType.Settings => RegisteredSettingsGroups,
+				_ => new List<TableGroupBorder>()
+			};
+			groups.Clear();
+		}
+
+		private void ClearAllGroups()
+		{
+			ClearGroup(TableGroupType.Shortcut);
+			ClearGroup(TableGroupType.Settings);
 		}
 
 		/// <summary>
@@ -357,10 +492,10 @@ namespace WkcCommunicator.Utils
 			return result;
 		}
 
-		public static bool IsDeviceLegacy(WkcDeviceInfo ?device)
+		public static bool IsDeviceLegacy(WkcDeviceInfo? device)
 		{
 			if (device == null) return false;
-			return device.ProtocolVersion == null || device.ProtocolVersion[0] == 0 && device.ProtocolVersion[1] <= 1;
+			return device.ProtocolVersion == null || CompareVersion(device.ProtocolVersion, [0, 1, 0, 0]) <= 0;
 		}
 
 		private AdapterManager()
@@ -445,7 +580,7 @@ namespace WkcCommunicator.Utils
 				if (dequeue != null) dequeue.TrySetResult(false);
 				Debug.WriteLine($"Remove Tcs: {RequestTcs.Count}");
 			}
-			ClearControl();
+			ClearAllGroups();
 		}
 
 		public void ReleaseQueue()
@@ -514,6 +649,143 @@ namespace WkcCommunicator.Utils
 			return outputList.ToArray();
 		}
 
+		public TableGroup? ParseTableNode(JsonNode node)
+		{
+			JsonNode? groupNameNode = node["name"];
+			JsonNode? groupDisplayNameNode = node["display_name"];
+			string groupName, groupDisplayName;
+			if (groupNameNode == null || groupNameNode.GetValueKind() != JsonValueKind.String)
+			{
+				if (IsDeviceLegacy(ConnectedDevice))
+				{
+					groupName = AppResources.Table_UnnamedGroup;
+					groupDisplayName = groupName;
+				}
+				else return null;
+			}
+			else
+			{
+				groupName = groupNameNode.GetValue<string>();
+				if (IsDeviceLegacy(ConnectedDevice))
+					groupDisplayName = groupName;
+				else
+				{
+					if (groupDisplayNameNode == null || groupDisplayNameNode.GetValueKind() != JsonValueKind.String)
+						groupDisplayName = AppResources.Table_UnnamedGroup;
+					else
+						groupDisplayName = groupDisplayNameNode.GetValue<string>();
+				}
+			}
+			List<TableItem> items = new List<TableItem>();
+			JsonNode? itemsNode = node["items"];
+			JsonArray itemsArray;
+			if (itemsNode != null && itemsNode.GetValueKind() == JsonValueKind.Array)
+				itemsArray = itemsNode.AsArray();
+			else
+			{
+				return new TableGroup() { Name = groupName, DisplayName = groupDisplayName, Items = null };
+			}
+
+			foreach (var item in itemsArray)
+			{
+				try
+				{
+					if (item == null) continue;
+					JsonNode? typeNode = item["type"];
+					if (typeNode == null || typeNode.GetValueKind() != JsonValueKind.String) continue;
+					string typeString = typeNode.GetValue<string>();
+					TableItem tableItem = new TableItem();
+					JsonNode? itemNameNode = item["name"];
+					JsonNode? displayNameNode = item["display_name"];
+					JsonNode? optionsNode = item["options"];
+					JsonNode? valueNode = item["value"];
+					JsonNode? minNode = item["min"];
+					JsonNode? maxNode = item["max"];
+					JsonNode? lengthNode = item["length"];
+					if (itemNameNode == null || itemNameNode.GetValueKind() != JsonValueKind.String)
+						continue;
+					else
+						tableItem.Name = itemNameNode.GetValue<string>();
+					if (displayNameNode == null || displayNameNode.GetValueKind() != JsonValueKind.String)
+						tableItem.DisplayName = AppResources.Table_UnnamedProperty;
+					else
+						tableItem.DisplayName = displayNameNode.GetValue<string>();
+					tableItem.Type = typeString switch
+					{
+						"action" => TableItemType.Action,
+						"switch" => TableItemType.Switch,
+						"integer" => TableItemType.Integer,
+						"decimal" => TableItemType.Decimal,
+						"picker" => TableItemType.Picker,
+						"string" => TableItemType.String,
+						_ => TableItemType.Unknown
+					};
+					switch (tableItem.Type)
+					{
+						case TableItemType.Action:
+						case TableItemType.Picker:
+							if (optionsNode != null && optionsNode.GetValueKind() == JsonValueKind.Array)
+							{
+								List<string> optionsList = new List<string>();
+								JsonArray optionsArray = optionsNode.AsArray();
+								foreach (var option in optionsArray)
+								{
+									if (option == null || option.GetValueKind() != JsonValueKind.String)
+										optionsList.Add(AppResources.Table_UnnamedOption);
+									else
+										optionsList.Add(option.GetValue<string>());
+								}
+								tableItem.Options = optionsList.ToArray();
+							}
+							if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.Number)
+								tableItem.NumberValue = Convert.ToInt32(valueNode.GetValue<double>());
+							break;
+						case TableItemType.Switch:
+							if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.True)
+								tableItem.BoolValue = true;
+							break;
+						case TableItemType.Integer:
+						case TableItemType.Decimal:
+							if (minNode != null && minNode.GetValueKind() == JsonValueKind.Number)
+								tableItem.Min = tableItem.Type == TableItemType.Integer ? Convert.ToInt32(minNode.GetValue<double>()) : minNode.GetValue<double>();
+							else
+								tableItem.Min = tableItem.Type == TableItemType.Integer ? int.MinValue : double.MinValue;
+
+							if (maxNode != null && maxNode.GetValueKind() == JsonValueKind.Number)
+								tableItem.Max = tableItem.Type == TableItemType.Integer ? Convert.ToInt32(maxNode.GetValue<double>()) : maxNode.GetValue<double>();
+							else
+								tableItem.Max = tableItem.Type == TableItemType.Integer ? int.MaxValue : double.MaxValue;
+
+							if (tableItem.Min > tableItem.Max)
+								continue;
+							if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.Number)
+								tableItem.NumberValue = tableItem.Type == TableItemType.Integer ? Convert.ToInt32(valueNode.GetValue<double>()) : valueNode.GetValue<double>();
+							if (tableItem.NumberValue < tableItem.Min) tableItem.NumberValue = tableItem.Min;
+							if (tableItem.NumberValue > tableItem.Max) tableItem.NumberValue = tableItem.Max;
+							break;
+						case TableItemType.String:
+							if (lengthNode != null && lengthNode.GetValueKind() == JsonValueKind.Number)
+								tableItem.StringLength = Convert.ToInt32(lengthNode.GetValue<double>());
+							else
+								tableItem.StringLength = 30;
+							if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.String)
+								tableItem.StringValue = valueNode.GetValue<string>();
+							else
+								tableItem.StringValue = "";
+							break;
+						default:
+							continue;
+					}
+					items.Add(tableItem);
+				}
+				catch
+				{
+					continue;
+				}
+			}
+			return new TableGroup() { Name = groupName, DisplayName = groupDisplayName, Items = items.ToArray() };
+		}
+
 		public TableGroup[]? ParseTableGroups(string tableGroups)
 		{
 			if (ConnectedDevice == null) return null;
@@ -533,151 +805,78 @@ namespace WkcCommunicator.Utils
 			foreach (var group in array)
 			{
 				if (group == null) continue;
-				JsonNode? groupNameNode = group["name"];
-				JsonNode? groupDisplayNameNode = group["display_name"];
-				string groupName, groupDisplayName;
-				if (groupNameNode == null || groupNameNode.GetValueKind() != JsonValueKind.String)
-				{
-					if (IsDeviceLegacy(ConnectedDevice))
-					{
-						groupName = AppResources.Table_UnnamedGroup;
-						groupDisplayName = groupName;
-					}
-					else continue;
-				}
-				else
-				{
-					groupName = groupNameNode.GetValue<string>();
-					if (IsDeviceLegacy(ConnectedDevice))
-						groupDisplayName = groupName;
-					else
-					{
-						if (groupDisplayNameNode == null || groupDisplayNameNode.GetValueKind() != JsonValueKind.String)
-							groupDisplayName = AppResources.Table_UnnamedGroup;
-						else
-							groupDisplayName = groupDisplayNameNode.GetValue<string>();
-					}
-				}
-				List<TableItem> items = new List<TableItem>();
-				JsonNode? itemsNode = group["items"];
-				JsonArray itemsArray;
-				if (itemsNode != null && itemsNode.GetValueKind() == JsonValueKind.Array)
-					itemsArray = itemsNode.AsArray();
-				else
-				{
-					result.Add(new TableGroup() { Name = groupName, DisplayName = groupDisplayName, Items = null });
-					continue;
-				}
-
-				foreach (var item in itemsArray)
-				{
-					try
-					{
-						if (item == null) continue;
-						JsonNode? typeNode = item["type"];
-						if (typeNode == null || typeNode.GetValueKind() != JsonValueKind.String) continue;
-						string typeString = typeNode.GetValue<string>();
-						TableItem tableItem = new TableItem();
-						JsonNode? itemNameNode = item["name"];
-						JsonNode? displayNameNode = item["display_name"];
-						JsonNode? optionsNode = item["options"];
-						JsonNode? valueNode = item["value"];
-						JsonNode? minNode = item["min"];
-						JsonNode? maxNode = item["max"];
-						JsonNode? lengthNode = item["length"];
-						if (itemNameNode == null || itemNameNode.GetValueKind() != JsonValueKind.String)
-							continue;
-						else
-							tableItem.Name = itemNameNode.GetValue<string>();
-						if (displayNameNode == null || displayNameNode.GetValueKind() != JsonValueKind.String)
-							tableItem.DisplayName = AppResources.Table_UnnamedProperty;
-						else
-							tableItem.DisplayName = displayNameNode.GetValue<string>();
-						tableItem.Type = typeString switch
-						{
-							"action" => TableItemType.Action,
-							"switch" => TableItemType.Switch,
-							"integer" => TableItemType.Integer,
-							"decimal" => TableItemType.Decimal,
-							"picker" => TableItemType.Picker,
-							"string" => TableItemType.String,
-							_ => TableItemType.Unknown
-						};
-						switch (tableItem.Type)
-						{
-							case TableItemType.Action:
-							case TableItemType.Picker:
-								if (optionsNode != null && optionsNode.GetValueKind() == JsonValueKind.Array)
-								{
-									List<string> optionsList = new List<string>();
-									JsonArray optionsArray = optionsNode.AsArray();
-									foreach (var option in optionsArray)
-									{
-										if (option == null || option.GetValueKind() != JsonValueKind.String)
-											optionsList.Add(AppResources.Table_UnnamedOption);
-										else
-											optionsList.Add(option.GetValue<string>());
-									}
-									tableItem.Options = optionsList.ToArray();
-								}
-								if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.Number)
-									tableItem.NumberValue = Convert.ToInt32(valueNode.GetValue<double>());
-								break;
-							case TableItemType.Switch:
-								if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.True)
-									tableItem.BoolValue = true;
-								break;
-							case TableItemType.Integer:
-							case TableItemType.Decimal:
-								if (minNode != null && minNode.GetValueKind() == JsonValueKind.Number)
-									tableItem.Min = tableItem.Type == TableItemType.Integer ? Convert.ToInt32(minNode.GetValue<double>()) : minNode.GetValue<double>();
-								else
-									tableItem.Min = tableItem.Type == TableItemType.Integer ? int.MinValue : double.MinValue;
-
-								if (maxNode != null && maxNode.GetValueKind() == JsonValueKind.Number)
-									tableItem.Max = tableItem.Type == TableItemType.Integer ? Convert.ToInt32(maxNode.GetValue<double>()) : maxNode.GetValue<double>();
-								else
-									tableItem.Max = tableItem.Type == TableItemType.Integer ? int.MaxValue : double.MaxValue;
-
-								if (tableItem.Min > tableItem.Max)
-									continue;
-								if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.Number)
-									tableItem.NumberValue = tableItem.Type == TableItemType.Integer ? Convert.ToInt32(valueNode.GetValue<double>()) : valueNode.GetValue<double>();
-								if (tableItem.NumberValue < tableItem.Min) tableItem.NumberValue = tableItem.Min;
-								if (tableItem.NumberValue > tableItem.Max) tableItem.NumberValue = tableItem.Max;
-								break;
-							case TableItemType.String:
-								if (lengthNode != null && lengthNode.GetValueKind() == JsonValueKind.Number)
-									tableItem.StringLength = Convert.ToInt32(lengthNode.GetValue<double>());
-								else
-									tableItem.StringLength = 30;
-								if (valueNode != null && valueNode.GetValueKind() == JsonValueKind.String)
-									tableItem.StringValue = valueNode.GetValue<string>();
-								else
-									tableItem.StringValue = "";
-								break;
-							default:
-								continue;
-						}
-						items.Add(tableItem);
-					}
-					catch
-					{
-						continue;
-					}
-				}
-
-				result.Add(new TableGroup() { Name = groupName, DisplayName = groupDisplayName, Items = items.ToArray() });
+				var tableGroup = ParseTableNode(group);
+				if (tableGroup != null)
+					result.Add(tableGroup);
 			}
 			return result.ToArray();
+		}
+
+		public void ParseGroupToBorder(TableGroupBorder groupBorder, TableGroup group, TableGroupType type)
+		{
+			StackBase? stack = groupBorder.Content as StackBase;
+			if (stack != null)
+			{
+				foreach (var control in stack)
+					control.DisconnectHandlers();
+				stack.Clear();
+			}
+			else
+			{
+				groupBorder.Content?.DisconnectHandlers();
+				groupBorder.Content = stack = new VerticalStackLayout()
+				{
+					Spacing = 12
+				};
+			}
+
+
+			Label groupTitle = new Label()
+			{
+				FontSize = Convert.ToDouble(new FontSizeConverter().ConvertFromString("Medium")),
+				FontAttributes = FontAttributes.Bold,
+				Text = group.DisplayName ?? Resources.AppResources.Table_UnnamedGroup
+			};
+			if (Application.Current != null)
+				groupTitle.SetAppTheme(Label.TextColorProperty, Application.Current.Resources["Primary"], Application.Current.Resources["PrimaryDark"]);
+			stack.Add(groupTitle);
+			if (group.Items != null)
+				foreach (var item in group.Items)
+				{
+					if (item == null) continue;
+					TableItemControl control = new TableItemControl(item, type);
+					if (control.Name != null)
+					{
+						stack.Add(control);
+					}
+					else
+					{
+						control.DisconnectHandlers();
+					}
+				}
+			groupBorder.Content = stack;
 		}
 
 		public void InsetTableToLayout(TableGroup[]? groups, Layout layout, TableGroupType type)
 		{
 			if (groups == null) return;
+
+
+			// A reload that overlapped the clear can leave the previous table in the layout: drop it first so
+			// the same groups can never be appended twice.
+			for (int i = layout.Count - 1; i >= 0; i--)
+			{
+				if (layout[i] is not TableGroupBorder previousBorder || previousBorder.GroupType != type)
+					continue;
+
+				// Detach first: a disconnected view can no longer be removed from its layout (MAUI needs its
+				// MauiContext, which dies with the handler) and the removal would throw.
+				layout.RemoveAt(i);
+				previousBorder.DisconnectHandlers();
+			}
 			foreach (var group in groups)
 			{
-				Border groupBorder = new Border()
+				TableGroupBorder groupBorder = new TableGroupBorder(group.Name, type)
 				{
 					Margin = new Thickness(24, 0),
 					Padding = new Thickness(12),
@@ -685,44 +884,32 @@ namespace WkcCommunicator.Utils
 					StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle()
 					{
 						CornerRadius = 12
-					}
+					},
+
 				};
 				if (Application.Current != null)
 					groupBorder.SetAppTheme(VisualElement.BackgroundColorProperty, Application.Current.Resources["SurfaceContainerLight"],
 					Application.Current.Resources["SurfaceContainerDark"]);
 
-				VerticalStackLayout groupLayout = new VerticalStackLayout()
-				{
-					Spacing = 12
-				};
-				Label groupTitle = new Label()
-				{
-					FontSize = Convert.ToDouble(new FontSizeConverter().ConvertFromString("Medium")),
-					FontAttributes = FontAttributes.Bold,
-					Text = group.DisplayName ?? Resources.AppResources.Table_UnnamedGroup
-				};
-				if (Application.Current != null)
-					groupTitle.SetAppTheme(Label.TextColorProperty, Application.Current.Resources["Primary"], Application.Current.Resources["PrimaryDark"]);
-				groupLayout.Add(groupTitle);
-				if (group.Items != null)
-					foreach (var item in group.Items)
-					{
-						if (item == null) continue;
-						TableItemControl control = new TableItemControl(this, item, type);
-						if (control.Name != null)
-						{
-							RegisteredControls.Add(control);
-							groupLayout.Add(control);
-						}
-						else
-						{
-							control.DisconnectHandlers();
-						}
-					}
-				groupBorder.Content = groupLayout;
-				RegisteredGroups.Add(groupBorder);
+				ParseGroupToBorder(groupBorder, group, type);
+
+				(type == TableGroupType.Settings ? RegisteredSettingsGroups : RegisteredShortcutGroups).Add(groupBorder);
 				layout.Add(groupBorder);
 			}
+		}
+
+		private IReadOnlyList<TableItemControl> GetTableControlsFromGroup(TableGroupBorder group)
+		{
+			List<TableItemControl> result = new List<TableItemControl>();
+			if (group.Content is StackBase stack)
+			{
+				foreach(var control in stack)
+				{
+					if (control is TableItemControl item)
+						result.Add(item);
+				}
+			}
+			return result.AsReadOnly();
 		}
 
 		public async Task DisconnectToDeviceForce(WkcDeviceInfo? deviceInfo, bool connectionLost = false, bool requestQueue = true)
@@ -910,7 +1097,7 @@ namespace WkcCommunicator.Utils
 			for (int i = 2; i >= 0; i--)
 			{
 				if (v1[i] != v2[i])
-					return (i + 1) * (v1[i] > v2[i] ? -1 : 0);
+					return (3 - i) * (v1[i] > v2[i] ? 1 : -1);
 			}
 			return 0;
 		}

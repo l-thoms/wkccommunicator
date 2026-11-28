@@ -55,8 +55,8 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
-	  <ApplicationVersion>8</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.2.0.1</ApplicationDisplayVersion>
+	  <ApplicationVersion>9</ApplicationVersion>
+	  <ApplicationDisplayVersion>0.3.0.0</ApplicationDisplayVersion>
 	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <ApplicationId>com.lthoms.wkccomm</ApplicationId>
 	  <ApplicationTitle>WKC Communicator</ApplicationTitle>
@@ -65,8 +65,8 @@
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
 	  <AndroidPackageFormat>apk</AndroidPackageFormat>
 	  <EnableLLVM>True</EnableLLVM>
-	  <ApplicationVersion>8</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.2.0.1</ApplicationDisplayVersion>
+	  <ApplicationVersion>9</ApplicationVersion>
+	  <ApplicationDisplayVersion>0.3.0.0</ApplicationDisplayVersion>
 	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <PublishTrimmed>True</PublishTrimmed>
 	  <RunAOTCompilation>False</RunAOTCompilation>
@@ -184,19 +184,13 @@
 		The tool scans the sources for usages, and the rendered files are added as MauiImage items whose
 		BaseSize is the device independent size encoded in the file name.
 	-->
-	<Target Name="GenerateIconResources"
-			BeforeTargets="PrepareForBuild"
-			Inputs="$(IconFontFile);$(IconColorsFile);$(IconPackProject);@(Compile);@(MauiXaml)"
-			Outputs="$(IntermediateOutputPath)icons/iconpack.stamp">
+	<Target Name="GenerateIconResources" BeforeTargets="PrepareForBuild" Inputs="$(IconFontFile);$(IconColorsFile);$(IconPackProject);@(Compile);@(MauiXaml)" Outputs="$(IntermediateOutputPath)icons/iconpack.stamp">
 		<PropertyGroup>
 			<IconGeneratedDirectory>$(IntermediateOutputPath)icons</IconGeneratedDirectory>
 		</PropertyGroup>
 		<!-- Build the generator with the same SDK, then run it. This works the same on Windows and Linux
 		     and does not spawn a nested command line build. -->
-		<MSBuild Projects="$(IconPackProject)"
-				 Targets="Restore;Build"
-				 Properties="Configuration=Release"
-				 RemoveProperties="TargetFramework;TargetFrameworks;TargetPlatformIdentifier;TargetPlatformVersion;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed;PublishSingleFile;OutputPath;OutDir;BaseOutputPath;BaseIntermediateOutputPath;IntermediateOutputPath" />
+		<MSBuild Projects="$(IconPackProject)" Targets="Restore;Build" Properties="Configuration=Release" RemoveProperties="TargetFramework;TargetFrameworks;TargetPlatformIdentifier;TargetPlatformVersion;RuntimeIdentifier;RuntimeIdentifiers;SelfContained;PublishAot;PublishTrimmed;PublishSingleFile;OutputPath;OutDir;BaseOutputPath;BaseIntermediateOutputPath;IntermediateOutputPath" />
 		<Exec Command="dotnet &quot;$(IconPackAssembly)&quot; --project &quot;$(MSBuildProjectDirectory)&quot; --font &quot;$(IconFontFile)&quot; --colors &quot;$(IconColorsFile)&quot; --out &quot;$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IconGeneratedDirectory)'))&quot;" />
 		<Touch Files="$(IconGeneratedDirectory)/iconpack.stamp" AlwaysCreate="true" />
 	</Target>

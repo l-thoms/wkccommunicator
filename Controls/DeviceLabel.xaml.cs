@@ -45,6 +45,11 @@ public partial class DeviceLabel : ContentView
 	public static readonly BindableProperty DeviceInfoProperty =
 		BindableProperty.Create(nameof(DeviceInfo), typeof(WkcDeviceInfo), typeof(DeviceLabel), null);
 
+	public static readonly BindableProperty IsConnectingProperty =
+		BindableProperty.Create(nameof(IsConnecting), typeof(bool), typeof(DeviceLabel), false,
+			propertyChanged: OnIsConnectingChanged);
+
+
 	public static readonly BindableProperty IsConnectedProperty =
 		BindableProperty.Create(nameof(IsConnected), typeof(bool), typeof(DeviceLabel), false);
 
@@ -64,6 +69,7 @@ public partial class DeviceLabel : ContentView
 	private string? _backgroundImageUrl = null;
 	private double? _backgroundImageLuma = null;
 	private Color _cardColor = Colors.Transparent;
+	private Color _iconThemeColor = Colors.Black;
 	private readonly CardBackgroundDrawable _backgroundDrawable = new();
 
 	private const float CardShadowRadius = 4f;
@@ -552,6 +558,20 @@ public partial class DeviceLabel : ContentView
 			Update();
 		}
 	}
+	public bool IsConnecting
+	{
+		get => (bool)GetValue(IsConnectingProperty);
+		set => SetValue(IsConnectingProperty, value);
+	}
+
+	private static void OnIsConnectingChanged(BindableObject bindable, object oldValue, object newValue)
+	{
+		if (bindable is not DeviceLabel deviceLabel) return;
+
+		// Only the icon depends on the attempt, so the icons are refreshed with the theme colour that is
+		// already known instead of rebuilding the whole row.
+		deviceLabel.UpdateIconTheme(deviceLabel._iconThemeColor);
+	}
 
 	public bool IsClassic
 	{
@@ -646,7 +666,7 @@ public partial class DeviceLabel : ContentView
 			CardTitle.Character => DeviceInfo.Character,
 			_ => DeviceInfo.Name
 		};
-		CardTitleLabel.Opacity = DeviceInfo.Signal < 0 && !IsConnected ? 0.4 : 1;
+		CardTitleLabel.Opacity = DeviceInfo.Signal < 0 && !IsConnected && !IsConnecting ? 0.4 : 1;
 
 		var elementsLabel = new Label[] { CardElementsLabel1, CardElementsLabel2 };
 		for (int i = 0; i < 2; i++)
@@ -693,6 +713,7 @@ public partial class DeviceLabel : ContentView
 	private void UpdateIconTheme(Color themeColor)
 	{
 		if (DeviceInfo == null) return;
+		_iconThemeColor = themeColor;
 
 		// The classic label sits on the page, so its icons follow the theme; the card icons are tinted with
 		// the colour that contrasts with the card background.
@@ -706,6 +727,16 @@ public partial class DeviceLabel : ContentView
 			SignalBackground.Source = ClassicIcon("check");
 			CardSignalIndicator.Source = CardIcon("check");
 			CardSignalBackground.Source = CardIcon("check");
+		}
+		else if (IsConnecting)
+		{
+			// A connection attempt is running for this device: the row shows the ellipsis instead of a signal
+			// level, in the classic and in the card view, with the opacity the check mark has when connected.
+			SignalIndicator.IsVisible = CardSignalIndicator.IsVisible = true;
+			SignalIndicator.Source = ClassicIcon("more_horiz");
+			SignalBackground.Source = ClassicIcon("more_horiz");
+			CardSignalIndicator.Source = CardIcon("more_horiz");
+			CardSignalBackground.Source = CardIcon("more_horiz");
 		}
 		else if (DeviceInfo.Signal < 0)
 		{

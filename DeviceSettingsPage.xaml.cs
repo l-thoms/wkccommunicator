@@ -12,20 +12,30 @@ namespace WkcCommunicator;
 
 public partial class DeviceSettingsPage : ContentPage
 {
+	private static DeviceSettingsPage? _current = null;
+	private AdapterManager Manager { get => AdapterManager.Current; }
+
+	private void ClearSettingsControls()
+	{
+		// Detach the views first: a disconnected view can no longer be removed from its layout, because
+		// MAUI needs the MauiContext that dies with the handler.
+		List<IView> children = [.. SettingsTableLayout];
+		SettingsTableLayout.Clear();
+		foreach (var child in children)
+			child.DisconnectHandlers();
+	}
+
 	private async Task UpdateBasicInformation()
 	{
-		var manager = AdapterManager.Current;
-		foreach (var child in SettingsTableLayout)
-			child.DisconnectHandlers();
-		SettingsTableLayout.Clear();
-		if (manager.ConnectedDevice == null) return;
-		if (manager.ConnectedDevice.ProtocolVersion == null || manager.ConnectedDevice.ProtocolVersion[1] == 0)
+		ClearSettingsControls();
+		if (Manager.ConnectedDevice == null) return;
+		if (Manager.ConnectedDevice.ProtocolVersion == null || Manager.ConnectedDevice.ProtocolVersion[1] == 0)
 		{
 			LegacySettingsBorder.IsVisible = true;
-			DeviceNameEntry.Text = manager.ConnectedDevice.Name;
-			OwnerEntry.Text = manager.ConnectedDevice.Owner;
-			CharacterEntry.Text = manager.ConnectedDevice.Character;
-			ManufacturerEntry.Text = manager.ConnectedDevice.Manufacturer;
+			DeviceNameEntry.Text = Manager.ConnectedDevice.Name;
+			OwnerEntry.Text = Manager.ConnectedDevice.Owner;
+			CharacterEntry.Text = Manager.ConnectedDevice.Character;
+			ManufacturerEntry.Text = Manager.ConnectedDevice.Manufacturer;
 		}
 		else
 		{
@@ -36,26 +46,25 @@ public partial class DeviceSettingsPage : ContentPage
 
 	private async Task FetchSettingsAsync()
 	{
-		var manager = AdapterManager.Current;
-		if (!await manager.RequestQueue()) return;
-		byte[]? result = await manager.SendCustomCommandAsync([(byte)CommandType.ReadSettingsTable]);
+		if (!await Manager.RequestQueue()) return;
+		byte[]? result = await Manager.SendCustomCommandAsync([(byte)CommandType.ReadSettingsTable]);
 		if (result != null)
 		{
 			if (result.Length >= 1 && result[0] == 0)
 			{
-				byte[]? fetchResult = await manager.GetCommandOutputAsync();
-				manager.ReleaseQueue();
+				byte[]? fetchResult = await Manager.GetCommandOutputAsync();
+				Manager.ReleaseQueue();
 				if (fetchResult == null) return;
 				string fetchString = Encoding.UTF8.GetString(fetchResult);
-				TableGroup[]? groups = manager.ParseTableGroups(fetchString);
+				TableGroup[]? groups = Manager.ParseTableGroups(fetchString);
 				if (groups is null) return;
-				manager.InsetTableToLayout(groups, SettingsTableLayout, TableGroupType.Settings);
+				Dispatcher.Dispatch(() => Manager.InsetTableToLayout(groups, SettingsTableLayout, TableGroupType.Settings));
 			}
-			else manager.ReleaseQueue();
+			else Manager.ReleaseQueue();
 		}
 		else
 		{
-			manager.ReleaseQueue();
+			Manager.ReleaseQueue();
 			Debug.WriteLine("Failed to fetch settings");
 		}
 	}
@@ -69,8 +78,8 @@ public partial class DeviceSettingsPage : ContentPage
 			return;
 		}
 
-		var manager = AdapterManager.Current;
-		if (manager.ConnectedDevice == null)
+		
+		if (Manager.ConnectedDevice == null)
 		{
 			DeviceSettingsDisconnectedSign.IsVisible = true;
 			DeviceSettingsView.IsVisible = false;
@@ -80,31 +89,94 @@ public partial class DeviceSettingsPage : ContentPage
 			ManufacturerEntry.ClearValue(Entry.TextProperty);
 			return;
 		}
-		var physicalDevice = AdapterManager.GetPhysicalDevice(manager.ConnectedDevice);
+		var physicalDevice = AdapterManager.GetPhysicalDevice(Manager.ConnectedDevice);
 		if (physicalDevice == null) return;
 		DeviceSettingsDisconnectedSign.IsVisible = false;
 		DeviceSettingsView.IsVisible = true;
 		await UpdateBasicInformation();
 	}
 
+	private void Connected(object? sender, DeviceInfoEventArgs e)
+	{
+		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
+	}
+
+	private void Disconnected(object? sender, DeviceInfoEventArgs e)
+	{
+		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
+	}
+
+	private bool _isReloading;
+	private bool _isReloadPending;
+
+	private void ReloadSettings(object? sender, EventArgs e)
+	{
+		// The notifications can arrive from the bluetooth thread, but the table is a view tree.
+		if (!MainThread.IsMainThread)
+		{
+			Dispatcher.Dispatch(() => ReloadSettings(sender, e));
+			return;
+		}
+
+		if (_isReloading)
+		{
+			// One reload is running already: run once more after it, instead of starting a second,
+			// overlapping load that would append a second copy of every group.
+			_isReloadPending = true;
+			return;
+		}
+
+		Dispatcher.Dispatch(async () => await ReloadSettingsAsync());
+	}
+
+	private async Task ReloadSettingsAsync()
+	{
+		_isReloading = true;
+		try
+		{
+			do
+			{
+				_isReloadPending = false;
+				ClearSettingsControls();
+				await FetchSettingsAsync();
+			}
+			while (_isReloadPending);
+		}
+		finally
+		{
+			_isReloading = false;
+		}
+	}
+
+	private void DetachHandlers()
+	{
+		Manager.Connected -= Connected;
+		Manager.Disconnected -= Disconnected;
+		Manager.ReloadSettings -= ReloadSettings;
+	}
+
 	public DeviceSettingsPage()
 	{
 		InitializeComponent();
+		_current?.DetachHandlers();
+		_current = this;
 
-		// The manager lives for the whole process, so the page has to follow it: subscribe first (events can
+		// The Manager lives for the whole process, so the page has to follow it: subscribe first (events can
 		// arrive at any time) and run the first load on the UI thread. Loading from a worker thread made
 		// every view update in here hit the wrong thread, so the settings table stayed empty.
-		var manager = AdapterManager.Current;
-			// The manager reports both directions separately; the page refreshes for either of them.
-			manager.Connected += (_, _) => Dispatcher.Dispatch(async () => await UpdateManagerAsync());
-			manager.Disconnected += (_, _) => Dispatcher.Dispatch(async () => await UpdateManagerAsync());
+
+		// The Manager reports both directions separately; the page refreshes for either of them.
+		Manager.Connected += Connected;
+		Manager.Disconnected += Disconnected;
+		// A whole table update (for example after the language changed on the device) is reported with the
+		// reload event; without this subscription the table was only cleared and never loaded again.
+		Manager.ReloadSettings += ReloadSettings;
 		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
 	}
 
 	private async Task UploadSettingsAsync<TVal>(string key, TVal value) where TVal : notnull
 	{
-		var manager = AdapterManager.Current;
-		if (manager.ConnectedDevice == null) return;
+		if (Manager.ConnectedDevice == null) return;
 		JsonObject jObject = new JsonObject();
 		JsonValue? jValue = JsonValue.Create(value);
 		if (jValue == null) return;
@@ -113,56 +185,55 @@ public partial class DeviceSettingsPage : ContentPage
 		byte[] sendResult = new byte[Encoding.UTF8.GetByteCount(jsonResult) + 1];
 		sendResult[0] = (byte)CommandType.WriteSettings;
 		Buffer.BlockCopy(Encoding.UTF8.GetBytes(jsonResult), 0, sendResult, 1, sendResult.Length - 1);
-		if (!await manager.RequestQueue()) return;
-		byte[]? settingsResult = await manager.SendCustomCommandAsync(sendResult);
-		if (settingsResult == null) Debug.WriteLine("Failed to send settings");
-		manager.ReleaseQueue();
+		if (!await Manager.RequestQueue()) return;
+		if (await Manager.SendCustomCommandAsync(sendResult) == null)
+			Debug.WriteLine("Failed to send settings");
+		Manager.ReleaseQueue();
 	}
 
 	private async void LegacyTextChanged(object sender, TextChangedEventArgs e)
 	{
-		var manager = AdapterManager.Current;
-		if (manager.ConnectedDevice == null) return;
-		if (manager.ConnectedDevice.ProtocolVersion != null && manager.ConnectedDevice.ProtocolVersion[1] != 0) return;
-		string key = "", value = "";
-		var entry = sender as Entry;
-		if (entry != null) value = entry.Text;
-		if (entry == DeviceNameEntry) // Limit name to 30 bytes
+		if (Manager.ConnectedDevice == null) return;
+		if (Manager.ConnectedDevice.ProtocolVersion != null && Manager.ConnectedDevice.ProtocolVersion[1] != 0) return;
+		string key = "";
+		string value = "";
+		Entry? entry = sender as Entry;
+		if (entry != null)
+			value = entry.Text ?? "";
+		if (entry == DeviceNameEntry)
 		{
 			while (Encoding.UTF8.GetByteCount(value) > 30)
 				value = value.Substring(0, value.Length - 1);
 			key = "device_name";
-			manager.ConnectedDevice.Name = value;
+			Manager.ConnectedDevice.Name = value;
 		}
-		else if(entry == OwnerEntry)
+		else if (entry == OwnerEntry)
 		{
 			key = "owner";
-			manager.ConnectedDevice.Owner = value;
+			Manager.ConnectedDevice.Owner = value;
 		}
-		else if(entry == CharacterEntry)
+		else if (entry == CharacterEntry)
 		{
 			key = "character";
-			manager.ConnectedDevice.Character = value;
+			Manager.ConnectedDevice.Character = value;
 		}
-		else if(entry == ManufacturerEntry)
+		else if (entry == ManufacturerEntry)
 		{
 			key = "manufacturer";
-			manager.ConnectedDevice.Manufacturer = value;
+			Manager.ConnectedDevice.Manufacturer = value;
 		}
 		await UploadSettingsAsync(key, value);
-		manager.SaveDevicePreference();
+		Manager.SaveDevicePreference();
 	}
 
 	private async void DisconnectButton_Clicked(object sender, EventArgs e)
 	{
-		var manager = AdapterManager.Current;
-		await manager.DisconnectToDeviceForce(manager.ConnectedDevice);
+		await Manager.DisconnectToDeviceForce(Manager.ConnectedDevice);
 	}
 
 	private async void DeleteDeviceButton_Clicked(object sender, EventArgs e)
 	{
-		var manager = AdapterManager.Current;
-		if (manager.ConnectedDevice != null)
-			await manager.ShowDeletePopupAsync(this, manager.ConnectedDevice);
+		if (Manager.ConnectedDevice == null) return;
+		await Manager.ShowDeletePopupAsync(this, Manager.ConnectedDevice);
 	}
 }
