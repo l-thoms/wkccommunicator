@@ -7,7 +7,7 @@
 
 	<RefreshView Refreshing="RefreshView_Refreshing" x:Name="MainRefreshView" MaximumWidthRequest="800">
 		<ScrollView>
-        <VerticalStackLayout
+			<VerticalStackLayout
             Padding="0,0"
             Spacing="12">
 				<controls:DeviceSeparator Text="{x:Static res:AppResources.MainPage_MyDevice}"/>

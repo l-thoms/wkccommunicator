@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui.Core.Platform;
+﻿using CommunityToolkit.Maui.Core.Platform;
 using CommunityToolkit.Maui.Extensions;
 using System.Diagnostics;
 
@@ -33,7 +33,7 @@ public partial class DeleteView : ContentView
 	private async Task Close()
 	{
 		if(ParentPage != null)
-			await ParentPage.ClosePopupAsync();
+			await App.ClosePopupSafeAsync(ParentPage);
 	}
 
 	private async void CancelButton_Clicked(object sender, EventArgs e)

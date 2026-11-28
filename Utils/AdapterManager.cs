@@ -1,4 +1,4 @@
-using Android.OS.Strictmode;
+﻿using Android.OS.Strictmode;
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Behaviors;
 using CommunityToolkit.Maui.Extensions;
@@ -51,7 +51,7 @@ namespace WkcCommunicator.Utils
 #endif
 	}
 
-	public class AdapterManager
+	public partial class AdapterManager
 	{
 		/// <summary>
 		/// The manager of this process.
@@ -81,6 +81,16 @@ namespace WkcCommunicator.Utils
 		public List<WkcDeviceInfo> ScanningDevices { get; private set; } = new List<WkcDeviceInfo>();
 		// Store MAC Address and MFG bytes before the main advertise set discovered
 		public List<NonConnectableDeviceInfo> NonConnectableDevices { get; private set; } = new List<NonConnectableDeviceInfo>();
+
+		/// <summary>
+		/// The single instance of every device address. The saved list, the scan lists and the connection
+		/// all refer to that instance, so a consumer may compare devices by reference. Deleting a device
+		/// drops its instance (<see cref="ForgetDevice"/>), and the next advertisement of the same address
+		/// then creates a new one.
+		/// </summary>
+		private readonly Dictionary<string, WkcDeviceInfo> DevicesByAddress = new(StringComparer.Ordinal);
+
+		private readonly object DevicesLock = new();
 		private WkcDeviceInfo? _connectedDevice;
 		ConcurrentQueue<TaskCompletionSource<bool>> RequestTcs { get; set; } = new ConcurrentQueue<TaskCompletionSource<bool>>();
 		public bool AllowDisconnect { get; set; } = true;
@@ -90,16 +100,43 @@ namespace WkcCommunicator.Utils
 		public DateTime NotifyTimestamp{ get; set; }
 		public DateTime ValueTimestamp{ get; set; }
 
+		public event DeviceInfoEventHandler? Connected;
+		public event DeviceInfoEventHandler? Disconnected;
+		public event DeviceInfoEventHandler? ConnectFailed;
+		public event DeviceInfoEventHandler? DeviceDiscovered;
+		public event DeviceInfoEventHandler? DeviceUndiscovered;
+		public event DeviceInfoEventHandler? DeviceDeleted;
+
+		/// <summary>
+		/// The device the app is connected to. Changing it raises <see cref="Disconnected"/> for the device
+		/// that was connected before and <see cref="Connected"/> for the new one, so a view can follow both
+		/// directions instead of having to guess them from one "changed" notification.
+		/// </summary>
 		public WkcDeviceInfo? ConnectedDevice
 		{
 			get => _connectedDevice;
 			set
 			{
+				value = value == null ? null : ResolveDevice(value);
+				WkcDeviceInfo? previous = _connectedDevice;
+				if (ReferenceEquals(previous, value))
+					return;
+
 				_connectedDevice = value;
-				ConnectedDeviceChanged?.Invoke(this, new EventArgs());
+				Post(() =>
+				{
+					if (previous != null)
+						Disconnected?.Invoke(this, new DeviceInfoEventArgs(previous));
+					if (value != null)
+						Connected?.Invoke(this, new DeviceInfoEventArgs(value));
+				});
+
+				if (value == null)
+					return;
+
 				Task.Run(async () =>
 				{
-					var characteristic = await GetCommandCharacteristicAsync(value);
+					ICharacteristic? characteristic = await GetCommandCharacteristicAsync(value);
 					if (characteristic != null)
 						characteristic.ValueUpdated += CommandCharacteristic_ValueUpdated;
 				});
@@ -141,9 +178,6 @@ namespace WkcCommunicator.Utils
 			ValueTimestamp = InitTime();
 		}
 
-		public event EventHandler? ConnectedDeviceChanged;
-		public event EventHandler? DeviceDeleted;
-
 		public static string AddressToString(byte[]? addressBytes)
 		{
 			string result = "";
@@ -154,6 +188,7 @@ namespace WkcCommunicator.Utils
 					if (i < addressBytes.Length - 1)
 						result += ":";
 				}
+			else return AppResources.DeviceLabel_Unknown;
 			return result;
 		}
 
@@ -161,12 +196,6 @@ namespace WkcCommunicator.Utils
 		{
 			if (address1 == null || address2 == null) return false;
 			return AddressToString(address1) == AddressToString(address2);
-		}
-
-		public static bool CompareAddress(WkcDeviceInfo? device1, WkcDeviceInfo? device2)
-		{
-			if (device1 == null || device2 == null) return false;
-			return CompareAddress(device1.Address, device2.Address);
 		}
 
 		public static bool CompareAddress(Guid addressGuid, byte[]? addressByte)
@@ -178,6 +207,59 @@ namespace WkcCommunicator.Utils
 		{
 			if (physicalDevice == null || virtualDevice == null) return false;
 			return CompareAddress(physicalDevice.Id, virtualDevice.Address);
+		}
+
+		/// <summary>The single instance of an address; creates it when the address is still unknown.</summary>
+		public WkcDeviceInfo GetOrCreateDevice(byte[]? address)
+		{
+			string key = AddressToString(address);
+			lock (DevicesLock)
+			{
+				if (DevicesByAddress.TryGetValue(key, out WkcDeviceInfo? known))
+					return known;
+
+				var deviceInfo = new WkcDeviceInfo { Address = address?.ToArray() };
+				DevicesByAddress[key] = deviceInfo;
+				return deviceInfo;
+			}
+		}
+
+		/// <summary>Looks up the single instance of an address without creating one.</summary>
+		public bool TryGetDevice(byte[]? address, out WkcDeviceInfo? deviceInfo)
+		{
+			lock (DevicesLock)
+				return DevicesByAddress.TryGetValue(AddressToString(address), out deviceInfo);
+		}
+
+		/// <summary>
+		/// Maps an instance to the single instance of its address. The instance that is passed in is kept
+		/// when its address is not known yet, so a caller never loses the data it already parsed.
+		/// </summary>
+		public WkcDeviceInfo ResolveDevice(WkcDeviceInfo deviceInfo)
+		{
+			lock (DevicesLock)
+			{
+				string key = AddressToString(deviceInfo.Address);
+				if (DevicesByAddress.TryGetValue(key, out WkcDeviceInfo? known))
+					return known;
+
+				DevicesByAddress[key] = deviceInfo;
+				return deviceInfo;
+			}
+		}
+
+		/// <summary>
+		/// Drops the instance of a deleted device. The instance stays valid for whoever still holds it, but
+		/// the next advertisement of the same address produces a new instance.
+		/// </summary>
+		public void ForgetDevice(WkcDeviceInfo deviceInfo)
+		{
+			lock (DevicesLock)
+			{
+				string key = AddressToString(deviceInfo.Address);
+				if (DevicesByAddress.TryGetValue(key, out WkcDeviceInfo? known) && ReferenceEquals(known, deviceInfo))
+					DevicesByAddress.Remove(key);
+			}
 		}
 
 		public static IDevice? GetPhysicalDevice(WkcDeviceInfo? deviceInfo)
@@ -287,13 +369,29 @@ namespace WkcCommunicator.Utils
 			Debug.WriteLine(devicesPreference);
 			SavedDevices = JsonConvert.DeserializeObject<List<WkcDeviceInfo>>(devicesPreference);
 			if (SavedDevices == null) SavedDevices = new List<WkcDeviceInfo>();
-			foreach (var d in SavedDevices)
+
+			// Every address is one instance: an older preference file may still hold the same address twice,
+			// and those entries are collapsed here so the rest of the code can rely on that invariant.
+			var registeredAddresses = new HashSet<string>(StringComparer.Ordinal);
+			for (int i = SavedDevices.Count - 1; i >= 0; i--)
 			{
-				Debug.WriteLine(AddressToString(d.Address));
+				WkcDeviceInfo saved = SavedDevices[i];
+				string key = AddressToString(saved.Address);
+				if (!registeredAddresses.Add(key))
+				{
+					Debug.WriteLine($"Duplicate saved device {key} removed");
+					SavedDevices.RemoveAt(i);
+					continue;
+				}
+
+				DevicesByAddress[key] = saved;
 			}
 
 			// Saved devices keep their background images; register them before any card asks for one.
 			SyncBackgroundImages();
+
+			// The manager owns the adapter events; pages only listen to the manager.
+			AttachAdapter();
 		}
 
 		public void SaveDevicePreference()
@@ -629,6 +727,10 @@ namespace WkcCommunicator.Utils
 
 		public async Task DisconnectToDeviceForce(WkcDeviceInfo? deviceInfo, bool connectionLost = false, bool requestQueue = true)
 		{
+			// Work on the instance of that address when it is a known device (a stale copy compares unequal).
+			if (deviceInfo != null && TryGetDevice(deviceInfo.Address, out WkcDeviceInfo? known) && known != null)
+				deviceInfo = known;
+
 			if (requestQueue && !await RequestQueue()) return;
 			try
 			{
@@ -648,7 +750,7 @@ namespace WkcCommunicator.Utils
 					try
 					{
 						Debug.WriteLine("Try to disconnect");
-						if (CompareAddress(ConnectedDevice, deviceInfo))
+						if (ReferenceEquals(ConnectedDevice, deviceInfo))
 						{
 							try
 							{
@@ -758,28 +860,23 @@ namespace WkcCommunicator.Utils
 		public async Task DeleteDevice(WkcDeviceInfo deviceInfo)
 		{
 			if (!AllowDisconnect) return;
+
+			// The device of an address is one instance: delete that instance from every list and forget the
+			// address, so the next advertisement of the device creates a new instance.
+			deviceInfo = ResolveDevice(deviceInfo);
 			await DisconnectToDeviceForce(deviceInfo);
-			if (SavedDevices == null) throw new NullReferenceException("SavedDevice is null");
-			for (int i = SavedDevices.Count - 1; i >= 0; i--)
-			{
-				if (CompareAddress(SavedDevices[i], deviceInfo))
-				{
-					SavedDevices.RemoveAt(i);
-					SaveDevicePreference();
-					break;
-				}
-			}
 
-			for (int i = ScannedDevices.Count - 1; i >= 0; i--)
-			{
-				if (CompareAddress(ScannedDevices[i], deviceInfo))
-				{
-					ScannedDevices.RemoveAt(i);
-					break;
-				}
-			}
+			SavedDevices?.Remove(deviceInfo);
+			ChatOnlyDevices?.Remove(deviceInfo);
+			ScannedDevices.Remove(deviceInfo);
+			ScanningDevices.Remove(deviceInfo);
+			if (ReferenceEquals(ConnectedDevice, deviceInfo))
+				ConnectedDevice = null;
 
-			DeviceDeleted?.Invoke(this, new EventArgs());
+			ForgetDevice(deviceInfo);
+			SaveDevicePreference();
+
+			Post(() => DeviceDeleted?.Invoke(this, new DeviceInfoEventArgs(deviceInfo)));
 		}
 
 		public async Task<(bool Confirmed, int Key)> ShowPairingPopupAsync(Page parent)
@@ -788,11 +885,54 @@ namespace WkcCommunicator.Utils
 			await App.ShowCommonPopupAsync(parent, pairingView);
 			return (pairingView.Confirmed, pairingView.Key);
 		}
+
 		public async Task ShowDeletePopupAsync(Page parent, WkcDeviceInfo deviceInfo)
 		{
 			var deleteView = new DeleteView(parent);
 			await App.ShowCommonPopupAsync(parent, deleteView);
 			if (deleteView.Confirmed) await DeleteDevice(deviceInfo);
+		}
+
+		public static string VersionToString(byte[]? version)
+		{
+			if (version == null || version.Length < 4)
+				return AppResources.DeviceLabel_Unknown;
+			string result = "";
+			for (int i = 0; i < 4; i++)
+				result += $"{(i == 0 ? "" : ".")}{Convert.ToString(version[i])}";
+			return result;
+		}
+
+		public static int? CompareVersion(byte[]? v1, byte[]? v2)
+		{
+			if (v1 is null or { Length: < 4 } || v2 is null or { Length: < 4 })
+				return null;
+			for (int i = 2; i >= 0; i--)
+			{
+				if (v1[i] != v2[i])
+					return (i + 1) * (v1[i] > v2[i] ? -1 : 0);
+			}
+			return 0;
+		}
+
+		public static Color GetBackgroundColor(WkcDeviceInfo? deviceInfo)
+		{
+			if (deviceInfo == null) return Colors.Transparent;
+			byte[] calculatedColorBytes = Array.Empty<byte>();
+			if (deviceInfo.BackgroundColor == null || deviceInfo.BackgroundColor.Length < 3)
+			{
+				if (deviceInfo.Address != null)
+				{
+					calculatedColorBytes = SHA256.HashData(deviceInfo.Address).Take(3).ToArray();
+				}
+			}
+			else calculatedColorBytes = deviceInfo.BackgroundColor.Take(3).ToArray();
+
+			if (calculatedColorBytes.Length >= 3)
+			{
+				return new Color(calculatedColorBytes[0], calculatedColorBytes[1], calculatedColorBytes[2]);
+			}
+			else return Colors.Transparent;
 		}
 	}
 }

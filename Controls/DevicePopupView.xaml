@@ -2,55 +2,115 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.Controls.DevicePopupView"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
-	<VerticalStackLayout MinimumWidthRequest="300">
-		<Label FontSize="Title" FontAttributes="Bold" x:Name="DeviceNameLabel"/>
-		<Grid Grid.Row="7" Grid.Column="2" ColumnDefinitions="Auto, *">
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
+			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils"
+			 BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+	<VerticalStackLayout WidthRequest="420" Padding="0, 0, 0, 12">
+		<Grid x:Name="TitleGrid" Padding="24">
+			<Label FontSize="Title" FontAttributes="Bold" x:Name="DeviceNameLabel"/>
+		</Grid>
+		<Grid Row="7" Column="2" ColumnDefinitions="Auto, *" RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto, Auto"
+		RowSpacing="12" Margin="24, 18">
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="0">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="0" x:Name="OwnerLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="1">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_Character}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_Character}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="1" x:Name="CharacterLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="2">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_Manufacturer}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_Manufacturer}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="2" x:Name="ManufacturerLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="3">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_Model}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_Model}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="3" x:Name="ModelLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="4">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_PersonalSignature}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_PersonalSignature}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="4" x:Name="PersonalSignatureLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="5">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_ChatStatus}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_ChatStatus}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="5" x:Name="ChatStatusLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="6">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_ProtocolVersion}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_ProtocolVersion}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="6" x:Name="ProtocolVersionLabel"/>
-			<HorizontalStackLayout Grid.Column="0" Grid.Row="7">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_MinimalSupportedVersion}"/>
-				<Label Text=": "/>
+			<HorizontalStackLayout Grid.Column="0" Grid.Row="7" x:Name="MinimalSupportedVersionLayout">
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_MinimalSupportedVersion}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="7" x:Name="MinimalSupportedVersionLabel"/>
 			<HorizontalStackLayout Grid.Column="0" Grid.Row="8">
-				<Label Text="{x:Static res:AppResources.DeviceLabel_MacAddress}"/>
-				<Label Text=": "/>
+				<Label FontAttributes="Bold" Text="{x:Static res:AppResources.DeviceLabel_MacAddress}"/>
+				<Label FontAttributes="Bold" Text=": "/>
 			</HorizontalStackLayout>
 			<Label Grid.Column="1" Grid.Row="8" x:Name="MacAddressLabel"/>
+		</Grid>
+		<Border BackgroundColor="{AppThemeBinding Dark={StaticResource SecondaryDark}, Light={StaticResource Secondary}}" HorizontalOptions="Fill" Margin="48, 12"/>
+		<Grid Padding="12, 6" x:Name="WarningGrid" BackgroundColor="#ffea80" ColumnSpacing="12" HorizontalOptions="Fill" ColumnDefinitions="Auto, *">
+			<Image Grid.Column="0" utils:IconImage.Name="error" HeightRequest="24" utils:IconImage.Color="#998000" VerticalOptions="Center"/>
+			<Label x:Name="WarningLabel" Grid.Column="1" TextColor="#998000" VerticalOptions="Center" MaxLines="2" LineBreakMode="WordWrap" HorizontalOptions="Fill"/>
+		</Grid>
+		<Grid x:Name="ConnectGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="send" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_Connect}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="ConnectButton_Clicked"/>
+		</Grid>
+		<Grid x:Name="ReverifyGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="key" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_Reverify}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="ReverifyButton_Clicked"/>
+		</Grid>
+		<Grid x:Name="DisconnectGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="bluetooth_disabled" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_Disconnect}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="DisconnectButton_Clicked"/>
+		</Grid>
+		<Grid x:Name="ChatGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="chat" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_Chat}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="ChatButton_Clicked"/>
+		</Grid>
+		<Grid x:Name="ReverifyChatGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="mark_chat_read" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_ReverifyChat}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="ReverifyChatButton_Clicked"/>
+		</Grid>
+		<Grid x:Name="ElevateGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="key" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_Elevate}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="ElevateButton_Clicked"/>
+		</Grid>
+		<Grid x:Name="DeleteGrid">
+			<HorizontalStackLayout Spacing="12" Padding="18, 0">
+				<Image utils:IconImage.Name="delete" HeightRequest="24" VerticalOptions="Center"/>
+				<Label Text="{x:Static res:AppResources.DevicePopupView_DeleteDevice}" VerticalOptions="Center"/>
+			</HorizontalStackLayout>
+			<controls:UnaccentedButton BackgroundColor="Transparent" Clicked="DeleteButton_Clicked"/>
 		</Grid>
 	</VerticalStackLayout>
 </ContentView>

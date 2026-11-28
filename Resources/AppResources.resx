@@ -348,4 +348,34 @@
   <data name="PreferencePage_CardInformationExceed" xml:space="preserve">
     <value>You can select a maximum of two card information.</value>
   </data>
+  <data name="DevicePopupView_Connect" xml:space="preserve">
+    <value>Connect to device</value>
+  </data>
+  <data name="DevicePopupView_Elevate" xml:space="preserve">
+    <value>Request elevated access</value>
+  </data>
+  <data name="DevicePopupView_Chat" xml:space="preserve">
+    <value>Chat</value>
+  </data>
+  <data name="DevicePopupView_Reverify" xml:space="preserve">
+    <value>Re-verify</value>
+  </data>
+  <data name="DevicePopupView_DeleteDevice" xml:space="preserve">
+    <value>Delete device</value>
+  </data>
+  <data name="DevicePopupView_ReverifyChat" xml:space="preserve">
+    <value>Re-verify chat</value>
+  </data>
+  <data name="DevicePopupView_UnsupportedProtocolVersion" xml:space="preserve">
+    <value>Warning: Unsupported protocol version. Forcing the connection might be rejected or cause instability.</value>
+  </data>
+  <data name="DevicePopupView_HigherMinimalSupportedVersion" xml:space="preserve">
+    <value>Warning: The minimum supported protocol version is higher than the current protocol version of the device. If you encounter connection issues, please consult the device firmware developer.</value>
+  </data>
+  <data name="DevicePopupView_Disconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="DevicePopupView_None" xml:space="preserve">
+    <value>None</value>
+  </data>
 </root>

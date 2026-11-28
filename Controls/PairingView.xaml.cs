@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui.Core.Platform;
+﻿using CommunityToolkit.Maui.Core.Platform;
 using CommunityToolkit.Maui.Extensions;
 using System.Diagnostics;
 
@@ -34,7 +34,7 @@ public partial class PairingView : ContentView
 	private async Task Close()
 	{
 		if(ParentPage != null)
-			await ParentPage.ClosePopupAsync();
+			await App.ClosePopupSafeAsync(ParentPage);
 	}
 
 	private async void Entry_TextChanged(object sender, TextChangedEventArgs e)

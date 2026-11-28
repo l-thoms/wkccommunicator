@@ -292,7 +292,7 @@
     <value>持有者/CN</value>
   </data>
   <data name="DeviceLabel_MinimalSupportedVersion" xml:space="preserve">
-    <value>最低支援協議版本</value>
+    <value>最低協議版本</value>
   </data>
   <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
     <value>個性簽名</value>
@@ -347,5 +347,35 @@
   </data>
   <data name="PreferencePage_CardInformationExceed" xml:space="preserve">
     <value>卡片元素最多只能選擇兩項</value>
+  </data>
+  <data name="DevicePopupView_Connect" xml:space="preserve">
+    <value>連接设備</value>
+  </data>
+  <data name="DevicePopupView_Elevate" xml:space="preserve">
+    <value>申請完全權限</value>
+  </data>
+  <data name="DevicePopupView_Chat" xml:space="preserve">
+    <value>發起對話</value>
+  </data>
+  <data name="DevicePopupView_Reverify" xml:space="preserve">
+    <value>重新驗證</value>
+  </data>
+  <data name="DevicePopupView_DeleteDevice" xml:space="preserve">
+    <value>刪除設備</value>
+  </data>
+  <data name="DevicePopupView_ReverifyChat" xml:space="preserve">
+    <value>重新驗證對話</value>
+  </data>
+  <data name="DevicePopupView_UnsupportedProtocolVersion" xml:space="preserve">
+    <value>警告：不支援的協議版本。強制連接可能會被拒絕或導致不穩定。</value>
+  </data>
+  <data name="DevicePopupView_HigherMinimalSupportedVersion" xml:space="preserve">
+    <value>警告：最低支援協議版本高於設備當前協議版本。若遇到連接問題，請諮詢設備韌體開發者。</value>
+  </data>
+  <data name="DevicePopupView_Disconnect" xml:space="preserve">
+    <value>斷開連接</value>
+  </data>
+  <data name="DevicePopupView_None" xml:space="preserve">
+    <value>無</value>
   </data>
 </root>

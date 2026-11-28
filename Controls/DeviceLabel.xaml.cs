@@ -58,7 +58,6 @@ public partial class DeviceLabel : ContentView
 	public event EventHandler? Disconnect;
 	public event DeviceSelectedEventHandler? Reauthorize;
 	public event DeviceSelectedEventHandler? Selected;
-	private bool BypassClick{ get; set; } = false;
 	public bool IsSaved { get; set; } = false;
 
 	private ImageSource? _backgroundImage = null;
@@ -623,47 +622,13 @@ public partial class DeviceLabel : ContentView
 		LabelManufacturer.Text = FormatInfo(DeviceInfo.Manufacturer);
 		LabelModel.Text = FormatInfo(DeviceInfo.Model);
 
-		LabelProtocolVersion.Text = ": " + AppResources.DeviceLabel_Unknown;
-		if (DeviceInfo.ProtocolVersion != null)
-		{
-			LabelProtocolVersion.Text = ": ";
-			for (int i = 0; i < DeviceInfo.ProtocolVersion.Length; i++)
-				LabelProtocolVersion.Text += $"{(i == 0 ? "" : ".")}{Convert.ToString(DeviceInfo.ProtocolVersion[i])}";
-		}
-
-		if (DeviceInfo.Address != null)
-		{
-			LabelAddress.Text = "";
-			for (int i = 0; i < DeviceInfo.Address.Length; i++)
-			{
-				LabelAddress.Text += DeviceInfo.Address[i].ToString("X2");
-				if (i < DeviceInfo.Address.Length - 1)
-					LabelAddress.Text += ":";
-			}
-		}
-		else LabelAddress.Text = AppResources.DeviceLabel_Unknown;
-		CardAddressLabel.Text = LabelAddress.Text;
+		LabelProtocolVersion.Text = ": " + AdapterManager.VersionToString(DeviceInfo.ProtocolVersion);
+		LabelAddress.Text = CardAddressLabel.Text = AdapterManager.AddressToString(DeviceInfo.Address);
 
 		Debug.WriteLine($"Signal: {DeviceInfo.Signal}");
 
-		byte[] calculatedColorBytes = Array.Empty<byte>();
-		Color calculatedColor = Colors.Transparent;
-		if (DeviceInfo.BackgroundColor == null || DeviceInfo.BackgroundColor.Length < 3)
-		{
-			if (DeviceInfo.Address != null)
-			{
-				calculatedColorBytes = SHA256.HashData(DeviceInfo.Address).Take(3).ToArray();
-			}
-		}
-		else
-		{
-			calculatedColorBytes = DeviceInfo.BackgroundColor.Take(3).ToArray();
-		}
-
-		if (calculatedColorBytes.Length >= 3)
-		{
-			calculatedColor = new Color(calculatedColorBytes[0], calculatedColorBytes[1], calculatedColorBytes[2]);
-		}
+		Color calculatedColor = AdapterManager.GetBackgroundColor(DeviceInfo);
+	
 		CardBorder.BackgroundColor = calculatedColor;
 
 		UpdateIconTheme(GetCardIconColor(calculatedColor));
@@ -766,12 +731,19 @@ public partial class DeviceLabel : ContentView
 		}
 
 		CardChatStatusIndicator.Opacity = DeviceInfo.ChatStatus == null || DeviceInfo.ChatStatus == ChatStatus.Disabled ? 0.5 : 1;
-		CardChatStatusIndicator.Source = CardIcon(DeviceInfo.ChatStatus switch
+		if (DeviceInfo.ChatStatus != ChatStatus.Open)
 		{
-			ChatStatus.Limited => "chat_bubble",
-			ChatStatus.Open => "mark_chat_read",
-			_ => "chat_error",
-		});
+			CardChatStatusIndicator.Source = CardIcon(DeviceInfo.ChatStatus switch
+			{
+				ChatStatus.Limited => "chat_bubble",
+				_ => "chat_error",
+			});
+		}
+		else
+		{
+			// This icon is not provided in official material symbols
+			CardChatStatusIndicator.Source = themeColor.GetLuma() > 0.5 ? "chat_ok_dark.png" : "chat_ok,png";
+		}
 	}
 	private Page? GetParentPage()
 	{
@@ -783,44 +755,8 @@ public partial class DeviceLabel : ContentView
 		return parent as Page;
 	}
 
-	private async void TouchBehavior_LongPressCompleted(object sender, CommunityToolkit.Maui.Core.LongPressCompletedEventArgs e)
-	{
-		BypassClick = true;
-		string? action = null;
-		var page = this.GetParentPage();
-		string cancel = AppResources.DeviceLabel_Cancel;
-		string deleteDevice = AppResources.DeviceLabel_DeleteDevice;
-		string disconnect = AppResources.DeviceLabel_Disconnect;
-		string reauthorize = AppResources.DeviceLabel_Reverify;
-		List<string> options = new List<string>();
-		if (IsConnected) options.Add(disconnect);
-		if (!IsConnected && IsSaved) options.Add(reauthorize);
-		if (IsSaved) options.Add(deleteDevice);
-		if (page != null && DeviceInfo?.Key != null)
-		{
-			if (options.Count > 0)
-				action = await page.DisplayActionSheetAsync(null, cancel, null, options.ToArray());
-			if (IsEnabled)
-			{
-				if (action == deleteDevice)
-					DeviceDelete?.Invoke(this, new EventArgs());
-				else if (action == disconnect)
-					Disconnect?.Invoke(this, new EventArgs());
-				else if (action == reauthorize)
-					Reauthorize?.Invoke(this, new DeviceSelectedEventArgs(this.DeviceInfo));
-			}
-			else
-			{
-				using var source = new CancellationTokenSource();
-				await Toast.Make(AppResources.DeviceLabel_TryAgain).Show(source.Token);
-			}
-		}
-		BypassClick = false;
-	}
-
 	private void UnaccentedButton_Clicked(object sender, EventArgs e)
 	{
-		if (BypassClick || IsConnected) return;
 		Selected?.Invoke(this, new DeviceSelectedEventArgs(this.DeviceInfo));
 	}
 }

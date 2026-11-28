@@ -95,7 +95,9 @@ public partial class DeviceSettingsPage : ContentPage
 		// arrive at any time) and run the first load on the UI thread. Loading from a worker thread made
 		// every view update in here hit the wrong thread, so the settings table stayed empty.
 		var manager = AdapterManager.Current;
-		manager.ConnectedDeviceChanged += (_, _) => Dispatcher.Dispatch(async () => await UpdateManagerAsync());
+			// The manager reports both directions separately; the page refreshes for either of them.
+			manager.Connected += (_, _) => Dispatcher.Dispatch(async () => await UpdateManagerAsync());
+			manager.Disconnected += (_, _) => Dispatcher.Dispatch(async () => await UpdateManagerAsync());
 		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
 	}
 

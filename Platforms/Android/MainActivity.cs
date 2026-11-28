@@ -1,4 +1,4 @@
-using Android.App;
+﻿using Android.App;
 using Android.Content.PM;
 using Android.OS;
 using AndroidX.Core.View;
@@ -22,6 +22,11 @@ namespace WkcCommunicator
             SetTheme(Resource.Style.AppTheme_NoActionBar);
             base.OnCreate(savedInstanceState);
 
+            // A recreated activity builds a new window: the popup of the previous window is gone without
+            // reporting its dismissal, so its popup lease has to be dropped here, otherwise no popup
+            // could be opened again (see App.ResetPopupLease).
+            App.ResetPopupLease();
+
             // Every dialog and popup gets its own window, and the status bar appearance is taken
             // from whichever window is on top. Their themes default to dark status bar icons, and a
             // floating popup does not dim the status bar the way a full screen dialog does, so both
@@ -33,6 +38,17 @@ namespace WkcCommunicator
         /// Re-applies the status bar color of the running window. Called on every resume because
         /// popups and dialogs make Android re-resolve the window decorations.
         /// </summary>
+        /// <summary>
+        /// A popup cannot stay on screen while the app is in the background: Android dismisses its window
+        /// and it never reports a dismissal, which would keep the popup lease and block every later popup.
+        /// </summary>
+        protected override void OnPause()
+        {
+            base.OnPause();
+            App.ResetPopupLease();
+        }
+
+
         internal void RefreshStatusBar()
         {
             if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault() is MainWindow window)

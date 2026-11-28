@@ -385,6 +385,96 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Chat 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_Chat {
+            get {
+                return ResourceManager.GetString("DevicePopupView_Chat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Connect to device 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_Connect {
+            get {
+                return ResourceManager.GetString("DevicePopupView_Connect", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Delete device 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_DeleteDevice {
+            get {
+                return ResourceManager.GetString("DevicePopupView_DeleteDevice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Disconnect 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_Disconnect {
+            get {
+                return ResourceManager.GetString("DevicePopupView_Disconnect", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Request elevated access 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_Elevate {
+            get {
+                return ResourceManager.GetString("DevicePopupView_Elevate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Warning: The minimum supported protocol version is higher than the current protocol version of the device. If you encounter connection issues, please consult the device firmware developer. 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_HigherMinimalSupportedVersion {
+            get {
+                return ResourceManager.GetString("DevicePopupView_HigherMinimalSupportedVersion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 None 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_None {
+            get {
+                return ResourceManager.GetString("DevicePopupView_None", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Re-verify 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_Reverify {
+            get {
+                return ResourceManager.GetString("DevicePopupView_Reverify", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Re-verify chat 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_ReverifyChat {
+            get {
+                return ResourceManager.GetString("DevicePopupView_ReverifyChat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Warning: Unsupported protocol version. Forcing the connection might be rejected or cause instability. 的本地化字符串。
+        /// </summary>
+        internal static string DevicePopupView_UnsupportedProtocolVersion {
+            get {
+                return ResourceManager.GetString("DevicePopupView_UnsupportedProtocolVersion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Legacy Settings 的本地化字符串。
         /// </summary>
         internal static string DeviceSettingsPage_BasicInfo {

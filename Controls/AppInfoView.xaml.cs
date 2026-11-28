@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui;
+﻿using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Maui.Views;
 
@@ -24,7 +24,7 @@ public partial class AppInfoView : ContentView
 	private async Task Close()
 	{
 		if (ParentPage != null)
-			await ParentPage.ClosePopupAsync();
+			await App.ClosePopupSafeAsync(ParentPage);
 	}
 
 	private async void ButtonRepo_Clicked(object sender, EventArgs e)
