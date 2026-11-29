@@ -36,13 +36,34 @@ add other platforms are welcome as long as the Android build and the protocol be
 ## Protocol facts worth knowing
 
 * Commands are the `CommandType` enum (key code, read/write shortcut and settings items/tables).
-* Notifications: `0x10` = one item changed (`[0x10, category]` then a UTF-8 item name on v0.3),
+* Notifications: `0x10` = one item changed (`[0x10, category]` then a UTF-8 item name from 0.3 on),
   `0x11` = table changed (`[0x11, category]` then a UTF-8 group name; an empty name means the whole
   table must be reloaded).
 * Category `0` = shortcut table, `1` = settings table.
 * `App.ProtocolVersion` is the controller's own protocol version; the device reports its own in its
   advertisement and the app adapts to it.
 * One device at a time: the manager keeps a single `ConnectedDevice`.
+
+### Attribute sets
+
+A device serves two attribute sets and keeps the one that belongs to the client version the
+authentication reported. The set is chosen by the **characteristic the authentication is written
+to**, not by a message field:
+
+| | 0.2 and older (16-bit) | 0.3 and later (128-bit) |
+| --- | --- | --- |
+| Service | `0000a000-…-00805f9b34fb` | `d80a299e-97fe-4d47-b85d-f7cb232f57d7` |
+| Security (key read, auth write, response notify) | `0000a001-…` | `3aef5b0f-1638-471f-97f9-a898e94e8855` |
+| Command (commands, responses, updates) | `0000a002-…` | `0913290d-e7ba-4830-8252-b839386261d9` |
+| Chat | `0000a003-…` | `2b3ffd95-6555-4538-b2a1-515bf682b0ba` |
+| Response transport | notify | **indicate** |
+| Advertising marker | appearance `0x3b1e` | the service UUID (service data / 128-bit list) |
+
+`Utils/ProtocolUuids.cs` holds them. A device advertising the service UUID, or serving the 128-bit
+command characteristic, is handled as a 0.3 device (`WkcDeviceInfo.UsesUuid128`); everything else
+stays on the 0.2 path. Because the 0.3 command characteristic indicates, a write response arrives
+after `WriteAsync` returned — `AdapterManager.SendCustomCommandAsync` awaits it through
+`CommandResponse` instead of reading the last cached value.
 
 ## Codebase map
 

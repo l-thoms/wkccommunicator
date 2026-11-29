@@ -1,4 +1,4 @@
-﻿using Android.Preferences;
+using Android.Preferences;
 using Newtonsoft.Json;
 using Plugin.BLE;
 using System;
@@ -101,6 +101,13 @@ namespace WkcCommunicator.Types
 		public byte[]? Key { get; set; }
 		public KeyType KeyType{ get; set; }
 		public bool Appended { get; set; }
+
+		/// <summary>
+		/// True when the device advertises the 128-bit service UUID, which means it speaks protocol 0.3 or
+		/// later and serves the 128-bit attribute set. It is stored with the saved device so a reconnect uses
+		/// the same set before the next advertisement has been seen.
+		/// </summary>
+		public bool UsesUuid128 { get; set; }
 	}
 
 	public class AppPreference

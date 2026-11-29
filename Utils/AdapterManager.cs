@@ -185,6 +185,12 @@ namespace WkcCommunicator.Utils
 		{
 			if (ConnectedDevice == null) return;
 			byte[]? result = DecodeResult(ConnectedDevice, e.Characteristic.Value, true, false);
+			if (result is { Length: >= 1 } && result[0] is not (0x10 or 0x11) && CommandResponse is { } response)
+			{
+				// A write response (status byte first), not a table update.
+				response.TrySetResult(result);
+				return;
+			}
 			if (result == null || result.Length < 1 || ConnectedDevice.ProtocolVersion == null) return;
 			if (ConnectedDevice.ProtocolVersion[1] >= 2)
 			{
@@ -410,23 +416,22 @@ namespace WkcCommunicator.Utils
 			return null;
 		}
 
-		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(IDevice? physicalDevice, ushort knownServiceId, ushort knownCharacteristicId)
+		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(IDevice? physicalDevice, Guid serviceId, Guid characteristicId)
 		{
 			if (physicalDevice == null)
 				return null;
 			try
 			{
 				var services = await physicalDevice.GetServicesAsync();
-				foreach (var s in services)
+				foreach (var service in services)
 				{
-					var serviceId = s.Id.ToByteArray();
-					if (serviceId[1] != knownServiceId / 256 || serviceId[0] != knownServiceId % 256) continue;
-					var characteristics = await s.GetCharacteristicsAsync();
-					foreach (var c in characteristics)
+					if (service.Id != serviceId) continue;
+					var characteristics = await service.GetCharacteristicsAsync();
+					foreach (var characteristic in characteristics)
 					{
-						if (!c.CanRead || !c.CanWrite || !c.CanUpdate) continue;
-						if (c.Uuid.Substring(4, 4) != knownCharacteristicId.ToString("x04")) continue;
-						return c;
+						if (characteristic.Id != characteristicId) continue;
+						if (!characteristic.CanRead || !characteristic.CanWrite || !characteristic.CanUpdate) continue;
+						return characteristic;
 					}
 				}
 				return null;
@@ -434,28 +439,81 @@ namespace WkcCommunicator.Utils
 			catch { return null; }
 		}
 
-		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(WkcDeviceInfo? device, ushort knownServiceId, ushort knownCharacteristicId)
+		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(WkcDeviceInfo? device, Guid serviceId, Guid characteristicId)
 		{
-			if (device == null) return null;
-			var adapter = Plugin.BLE.CrossBluetoothLE.Current.Adapter;
+			if (device == null)
+				return null;
+
 			IDevice? physicalDevice = GetPhysicalDevice(device);
-			return await GetKnownCharacteristicAsync(physicalDevice, knownServiceId, knownCharacteristicId);
+			return await GetKnownCharacteristicAsync(physicalDevice, serviceId, characteristicId);
 		}
 
-		public static async Task<ICharacteristic?> GetSecurityCharacteristicAsync(WkcDeviceInfo? device) =>
-			await GetKnownCharacteristicAsync(device, 0xA000, 0xA001);
-		public static async Task<ICharacteristic?> GetSecurityCharacteristicAsync(IDevice? device) =>
-			await GetKnownCharacteristicAsync(device, 0xA000, 0xA001);
+		/// <summary>
+		/// The characteristic the public key is read from and the authentication is written to. The set it
+		/// belongs to decides the attribute set the device serves afterwards: an authentication written to
+		/// the 0.2 characteristic gets the 0.2 set, one written to the 0.3 characteristic gets the 128-bit
+		/// set. The response to the write is a notification on the same characteristic.
+		/// </summary>
+		public static async Task<ICharacteristic?> GetSecurityCharacteristicAsync(WkcDeviceInfo? device)
+		{
+			if (device == null)
+				return null;
 
+			if (ProtocolUuids.UsesUuid128(device))
+				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Security);
+			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacySecurity);
+		}
+		public static async Task<ICharacteristic?> GetSecurityCharacteristicAsync(IDevice? physicalDevice, WkcDeviceInfo? deviceInfo)
+		{
+			if (physicalDevice == null)
+				return null;
+
+			if (ProtocolUuids.UsesUuid128(deviceInfo))
+				return await GetKnownCharacteristicAsync(physicalDevice, ProtocolUuids.Service, ProtocolUuids.Security);
+			return await GetKnownCharacteristicAsync(physicalDevice, ProtocolUuids.LegacyService, ProtocolUuids.LegacySecurity);
+		}
+		/// <summary>
+		/// The characteristic that carries commands and their responses: the 16-bit one up to 0.2, the
+		/// 128-bit one (which indicates instead of notifying) from 0.3 on.
+		/// </summary>
 		public static async Task<ICharacteristic?> GetCommandCharacteristicAsync(WkcDeviceInfo? device)
-			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA002);
-		public static async Task<ICharacteristic?> GetCommandCharacteristicAsync(IDevice? device)
-			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA002);
+		{
+			if (device == null)
+				return null;
 
+			if (ProtocolUuids.UsesUuid128(device))
+				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Command);
+			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyCommand);
+		}
+		public static async Task<ICharacteristic?> GetCommandCharacteristicAsync(IDevice? device, WkcDeviceInfo? deviceInfo)
+		{
+			if (device == null)
+				return null;
+
+			if (ProtocolUuids.UsesUuid128(deviceInfo))
+				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Command);
+			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyCommand);
+		}
+
+		/// <summary>Chat is not implemented yet; the lookup follows the attribute set of the device.</summary>
 		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(WkcDeviceInfo? device)
-			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA003);
-		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(IDevice? device)
-			=> await GetKnownCharacteristicAsync(device, 0xA000, 0xA003);
+		{
+			if (device == null)
+				return null;
+
+			if (ProtocolUuids.UsesUuid128(device))
+				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Chat);
+			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyChat);
+		}
+		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(IDevice? device, WkcDeviceInfo? deviceInfo)
+		{
+			if (device == null)
+				return null;
+
+			if (ProtocolUuids.UsesUuid128(deviceInfo))
+				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Chat);
+			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyChat);
+		}
 
 		public static async Task<bool> CheckPermissionAsync()
 		{
@@ -594,26 +652,42 @@ namespace WkcCommunicator.Utils
 			}
 		}
 
+		/// <summary>
+		/// The write response of a command. From 0.3 on the command characteristic indicates instead of
+		/// notifying, so the answer arrives after the write returned and has to be awaited.
+		/// </summary>
+		private TaskCompletionSource<byte[]?>? CommandResponse;
+
+		/// <summary>How long a command waits for its write response.</summary>
+		private static readonly TimeSpan CommandResponseTimeout = TimeSpan.FromSeconds(5);
+
 		public async Task<byte[]?> SendCustomCommandAsync(byte[]? command)
 		{
 			if (ConnectedDevice == null) return null;
 			var commandCharacteristic = await GetCommandCharacteristicAsync(ConnectedDevice);
-			if (commandCharacteristic != null && command != null)
+			if (commandCharacteristic == null || command == null) return null;
+
+			TaskCompletionSource<byte[]?> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+			CommandResponse = response;
+			try
 			{
-				try
-				{
-					byte[]? commandEncoded = EncodeCommand(command);
-					if (commandEncoded == null) return null;
-					await commandCharacteristic.WriteAsync(commandEncoded);
-					var result = DecodeResult(ConnectedDevice, commandCharacteristic.Value, false, true);
-					return result;
-				}
-				catch
-				{
-					return null;
-				}
+				byte[]? commandEncoded = EncodeCommand(command);
+				if (commandEncoded == null) return null;
+
+				// The answer may arrive before or after the write completes, depending on whether the
+				// characteristic notifies (0.2) or indicates (0.3), so it is awaited either way.
+				await commandCharacteristic.WriteAsync(commandEncoded);
+				return await response.Task.WaitAsync(CommandResponseTimeout);
 			}
-			else return null;
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Command {Convert.ToHexString(command ?? [])} failed: {ex.Message}");
+				return null;
+			}
+			finally
+			{
+				CommandResponse = null;
+			}
 		}
 
 		public async Task<byte[]?> GetCommandOutputAsync(Action? failedCallback = null)

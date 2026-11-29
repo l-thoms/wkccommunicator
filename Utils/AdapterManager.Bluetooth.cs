@@ -215,13 +215,22 @@ namespace WkcCommunicator.Utils
 			try
 			{
 				IDevice device = e.Device;
+				// Two identification markers are accepted at the same time: the 0x3b1e appearance that
+				// 0.2 clients look for, and the service UUID that 0.3 devices advertise in their service data
+				// (or in the 128-bit service UUID list). The appearance is deprecated from 0.3 on.
+				bool usesUuid128 = false;
 				bool isDeviceSkipped = true;
 				List<byte[]?> mfgData = new();
 				foreach (AdvertisementRecord adv in device.AdvertisementRecords)
 				{
-					// Filter devices by appearance
 					if (adv.Type == AdvertisementRecordType.Appearance && adv.Data.SequenceEqual(WkcAppearance))
 						isDeviceSkipped = false;
+					if (adv.Type is AdvertisementRecordType.ServiceData128Bit or AdvertisementRecordType.UuidsComplete128Bit or AdvertisementRecordType.UuidsIncomplete128Bit
+						&& ProtocolUuids.ContainsUuid(adv.Data, ProtocolUuids.Service))
+					{
+						usesUuid128 = true;
+						isDeviceSkipped = false;
+					}
 					if (adv.Type == AdvertisementRecordType.ManufacturerSpecificData)
 						mfgData.Add(adv.Data);
 				}
@@ -230,6 +239,9 @@ namespace WkcCommunicator.Utils
 
 				byte[] address = device.Id.ToByteArray().TakeLast(6).ToArray();
 				WkcDeviceInfo deviceInfo = GetOrCreateDevice(address);
+
+				// The marker decides the attribute set and the client version this device is talked to with.
+				deviceInfo.UsesUuid128 = usesUuid128;
 				ParseMfgData(ConcatMfgData(mfgData.ToArray()), deviceInfo);
 
 				// A connectable advertisement carries the main block; the additional blocks may have arrived
@@ -453,6 +465,7 @@ namespace WkcCommunicator.Utils
 
 				// The row of this device shows the ellipsis until the attempt finished.
 				ConnectingDevice = deviceInfo;
+				Debug.WriteLine($"Connecting {AddressToString(deviceInfo.Address)} with the {(ProtocolUuids.UsesUuid128(deviceInfo) ? "128-bit (0.3)" : "16-bit (0.2)")} attribute set");
 				if (!await RequestQueue())
 					return false;
 
@@ -481,8 +494,13 @@ namespace WkcCommunicator.Utils
 					// The platform call can wait forever when the adapter cannot reach the device (for example
 					// while Bluetooth is off), which would leave the row connecting indefinitely.
 					currentDevice = await Adapter.ConnectToKnownDeviceAsync(AddressToGuid(deviceInfo.Address)).WaitAsync(ConnectTimeout);
+
+					// Not every platform reports the 128-bit marker from the advertisement, so the attribute set
+					// the device serves is authoritative. Reading it does not need an authenticated client.
+					if (!deviceInfo.UsesUuid128)
+						deviceInfo.UsesUuid128 = await GetKnownCharacteristicAsync(currentDevice, ProtocolUuids.Service, ProtocolUuids.Command) != null;
 					await currentDevice.RequestMtuAsync(240);
-					securityCharacteristic = await GetSecurityCharacteristicAsync(currentDevice);
+					securityCharacteristic = await GetSecurityCharacteristicAsync(currentDevice, deviceInfo);
 					if (securityCharacteristic == null)
 					{
 						await FailAsync(deviceInfo, AppResources.MainPage_FailedToReadCharacteristicsForVerification);
@@ -531,7 +549,8 @@ namespace WkcCommunicator.Utils
 					await FailAsync(deviceInfo, AppResources.MainPage_FailedToVerify);
 					return false;
 				}
-				await securityCharacteristic.StopUpdatesAsync();
+				try { await securityCharacteristic.StopUpdatesAsync(); }
+				catch (Exception ex) { Debug.WriteLine($"Stopping the security updates failed: {ex.Message}"); }
 
 				if (saved && reauthorize)
 				{
@@ -620,10 +639,10 @@ namespace WkcCommunicator.Utils
 			RandomNumberGenerator.Fill(aes);
 			bool legacy = IsDeviceLegacy(deviceInfo);
 			byte[] protocolVersionRequest = Array.Empty<byte>();
-			if (deviceInfo.ProtocolVersion?[1] >= 3)
+			// The client version is only sent with the 128-bit set, because the device decides the set from
+			// the characteristic the authentication was written to: the 16-bit one keeps the device at 0.2.
+			if (deviceInfo.UsesUuid128 && deviceInfo.ProtocolVersion?[1] >= 3)
 			{
-				if (CompareVersion(App.ProtocolVersion, deviceInfo.ProtocolVersion) > 0)
-					protocolVersionRequest = deviceInfo.ProtocolVersion;
 				protocolVersionRequest = App.ProtocolVersion;
 			}
 

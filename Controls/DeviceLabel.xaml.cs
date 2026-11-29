@@ -761,21 +761,15 @@ public partial class DeviceLabel : ContentView
 			CardSignalIndicator.Source = indicator.Length == 0 ? null : CardIcon(indicator);
 		}
 
-		CardChatStatusIndicator.Opacity = DeviceInfo.ChatStatus == null || DeviceInfo.ChatStatus == ChatStatus.Disabled ? 0.5 : 1;
-		if (DeviceInfo.ChatStatus != ChatStatus.Open)
+		CardChatStatusIndicator.Opacity = DeviceInfo.ChatStatus == ChatStatus.Disabled ? 0.5 : 1;
+		CardChatStatusIndicator.Source = DeviceInfo.ChatStatus switch
 		{
-			CardChatStatusIndicator.Source = CardIcon(DeviceInfo.ChatStatus switch
-			{
-				ChatStatus.Limited => "chat_bubble",
-				_ => "chat_error",
-			});
-		}
-		else
-		{
-			// This icon is not provided in official material symbols
-			CardChatStatusIndicator.Source = themeColor.GetLuma() > 0.5 ? "chat_ok_dark.png" : "chat_ok,png";
-		}
+			ChatStatus.Open => themeColor.GetLuma() > 0.5 ? "chat_ok_dark.png" : "chat_ok.png",
+			ChatStatus.Limited => CardIcon("chat_bubble"),
+			_ => CardIcon("chat_error"),
+		};
 	}
+
 	private Page? GetParentPage()
 	{
 		Element? parent = this.Parent;
