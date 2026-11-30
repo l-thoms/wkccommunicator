@@ -133,7 +133,7 @@
     <value>&lt;Unnamed Device&gt;</value>
   </data>
   <data name="MainPage_DeviceConnected" xml:space="preserve">
-    <value>Device connected</value>
+    <value>Verification Successed</value>
   </data>
   <data name="MainPage_DeviceNotVerified" xml:space="preserve">
     <value>Device not verified</value>
@@ -168,9 +168,6 @@
   <data name="DeviceLabel_Manufacturer" xml:space="preserve">
     <value>Manufacturer</value>
   </data>
-  <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
-    <value>Protocol</value>
-  </data>
   <data name="DeviceLabel_Model" xml:space="preserve">
     <value>Model</value>
   </data>
@@ -182,12 +179,6 @@
   </data>
   <data name="DeviceLabel_Disconnect" xml:space="preserve">
     <value>Disconnect</value>
-  </data>
-  <data name="DeviceLabel_Reverify" xml:space="preserve">
-    <value>Re-verify</value>
-  </data>
-  <data name="DeviceLabel_TryAgain" xml:space="preserve">
-    <value>Please try again later</value>
   </data>
   <data name="DisconnectedSign_NoDeviceConnected" xml:space="preserve">
     <value>No device connected</value>
@@ -294,9 +285,6 @@
   <data name="DeviceLabel_MinimalSupportedVersion" xml:space="preserve">
     <value>Minimal Supported Version</value>
   </data>
-  <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
-    <value>Personal Signature</value>
-  </data>
   <data name="DeviceLabel_ChatStatus" xml:space="preserve">
     <value>Chat Status</value>
   </data>
@@ -377,5 +365,23 @@
   </data>
   <data name="DevicePopupView_None" xml:space="preserve">
     <value>None</value>
+  </data>
+  <data name="MainPage_FailedToReadCharacteristicsForChat" xml:space="preserve">
+    <value>Failed to read characteristics for chat</value>
+  </data>
+  <data name="MainPage_DeviceChatUpdateNotSupported" xml:space="preserve">
+    <value>Device chat characteristic does not support update</value>
+  </data>
+  <data name="ChatPage_Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="ChatPage_ExitChat" xml:space="preserve">
+    <value>Exit Chat</value>
+  </data>
+  <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
+    <value>Personal Signature</value>
+  </data>
+  <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
+    <value>Protocol Version</value>
   </data>
 </root>

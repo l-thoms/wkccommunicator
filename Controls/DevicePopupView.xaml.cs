@@ -147,16 +147,20 @@ public partial class DevicePopupView : ContentView
 	private async void ChatButton_Clicked(object sender, EventArgs e)
 	{
 		await CloseAsync();
+		await Manager.StartChatAsync(DeviceInfo);
 	}
 
 	private async void ReverifyChatButton_Clicked(object sender, EventArgs e)
 	{
 		await CloseAsync();
+		await Manager.StartChatAsync(DeviceInfo, true);
 	}
 
 	private async void ElevateButton_Clicked(object sender, EventArgs e)
 	{
 		await CloseAsync();
+		await Manager.ConnectDeviceAsync(DeviceInfo);
+		await Manager.DisconnectToDeviceForce(DeviceInfo);
 	}
 
 	private async void DeleteButton_Clicked(object sender, EventArgs e)

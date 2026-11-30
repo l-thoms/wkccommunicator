@@ -61,9 +61,19 @@ public partial class DeviceLabel : ContentView
 
 	public event EventHandler? DeviceDelete;
 	public event EventHandler? Disconnect;
-	public event DeviceSelectedEventHandler? Reauthorize;
+	public event DeviceSelectedEventHandler? Reverify;
 	public event DeviceSelectedEventHandler? Selected;
 	public bool IsSaved { get; set; } = false;
+
+	/// <summary>
+	/// Set while this device is being connected or verified. The row must stay on the page during that
+	/// window: the result of the operation is applied to it, and a row that was removed and had its
+	/// handlers disconnected can no longer be moved between the sections.
+	/// </summary>
+	public bool IsFrozen { get; set; } = false;
+
+	/// <summary>The device left the scan while the row was frozen; it is removed once it is thawed.</summary>
+	public bool RemovalPending { get; set; } = false;
 
 	private ImageSource? _backgroundImage = null;
 	private string? _backgroundImageUrl = null;
@@ -541,7 +551,7 @@ public partial class DeviceLabel : ContentView
 
 	public WkcDeviceInfo? DeviceInfo
 	{
-		get => (WkcDeviceInfo)GetValue(DeviceInfoProperty); 
+		get => (WkcDeviceInfo)GetValue(DeviceInfoProperty);
 		set
 		{
 			SetValue(DeviceInfoProperty, value);
@@ -648,7 +658,7 @@ public partial class DeviceLabel : ContentView
 		Debug.WriteLine($"Signal: {DeviceInfo.Signal}");
 
 		Color calculatedColor = AdapterManager.GetBackgroundColor(DeviceInfo);
-	
+
 		CardBorder.BackgroundColor = calculatedColor;
 
 		UpdateIconTheme(GetCardIconColor(calculatedColor));

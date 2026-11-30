@@ -98,6 +98,7 @@ namespace WkcCommunicator.Utils
 
 		private static readonly TimeSpan ReloadDebounceDelay = TimeSpan.FromMilliseconds(250);
 		private WkcDeviceInfo? _connectedDevice;
+		private WkcDeviceInfo? _chatDevice;
 		ConcurrentQueue<TaskCompletionSource<bool>> RequestTcs { get; set; } = new ConcurrentQueue<TaskCompletionSource<bool>>();
 		public bool AllowDisconnect { get; set; } = true;
 		private List<TableGroupBorder> RegisteredShortcutGroups { get; } = new List<TableGroupBorder>();
@@ -142,6 +143,8 @@ namespace WkcCommunicator.Utils
 		public event DeviceInfoEventHandler? DeviceDiscovered;
 		public event DeviceInfoEventHandler? DeviceUndiscovered;
 		public event DeviceInfoEventHandler? DeviceDeleted;
+		public event DeviceInfoEventHandler? ChatStarted;
+		public event DeviceInfoEventHandler? ChatStopped;
 		public event EventHandler? ReloadShortcut;
 		public event EventHandler? ReloadSettings;
 
@@ -178,6 +181,20 @@ namespace WkcCommunicator.Utils
 					if (characteristic != null)
 						characteristic.ValueUpdated += CommandCharacteristic_ValueUpdated;
 				});
+			}
+		}
+
+		public WkcDeviceInfo? ChatDevice
+		{
+			get => _chatDevice;
+			set
+			{
+				bool started = value != null;
+				bool stopped = _chatDevice != null && value == null;
+				var previous = _chatDevice;
+				_chatDevice = value;
+				if (started) ChatStarted?.Invoke(this, new DeviceInfoEventArgs(value));
+				if (stopped) ChatStopped?.Invoke(this, new DeviceInfoEventArgs(previous));
 			}
 		}
 
@@ -439,12 +456,28 @@ namespace WkcCommunicator.Utils
 			catch { return null; }
 		}
 
-		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(WkcDeviceInfo? device, Guid serviceId, Guid characteristicId)
+		/// <summary>
+		/// The platform device of the connection that is being set up. The platform reports a connection
+		/// asynchronously, so the device that was just connected is not necessarily part of
+		/// <c>Adapter.ConnectedDevices</c> while the handshake asks for its characteristics.
+		/// </summary>
+		private static (string Address, IDevice Device)? PendingPhysicalDevice;
+
+		/// <summary>The platform device behind <paramref name="device"/>, or <c>null</c> while it is gone.</summary>
+		private static IDevice? GetPhysicalDeviceFor(WkcDeviceInfo? device)
 		{
 			if (device == null)
 				return null;
 
-			IDevice? physicalDevice = GetPhysicalDevice(device);
+			string address = AddressToString(device.Address);
+			if (PendingPhysicalDevice is { } pending && pending.Address == address)
+				return pending.Device;
+			return GetPhysicalDevice(device);
+		}
+
+		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(WkcDeviceInfo? device, Guid serviceId, Guid characteristicId)
+		{
+			IDevice? physicalDevice = GetPhysicalDeviceFor(device);
 			return await GetKnownCharacteristicAsync(physicalDevice, serviceId, characteristicId);
 		}
 
@@ -463,15 +496,6 @@ namespace WkcCommunicator.Utils
 				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Security);
 			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacySecurity);
 		}
-		public static async Task<ICharacteristic?> GetSecurityCharacteristicAsync(IDevice? physicalDevice, WkcDeviceInfo? deviceInfo)
-		{
-			if (physicalDevice == null)
-				return null;
-
-			if (ProtocolUuids.UsesUuid128(deviceInfo))
-				return await GetKnownCharacteristicAsync(physicalDevice, ProtocolUuids.Service, ProtocolUuids.Security);
-			return await GetKnownCharacteristicAsync(physicalDevice, ProtocolUuids.LegacyService, ProtocolUuids.LegacySecurity);
-		}
 		/// <summary>
 		/// The characteristic that carries commands and their responses: the 16-bit one up to 0.2, the
 		/// 128-bit one (which indicates instead of notifying) from 0.3 on.
@@ -485,15 +509,6 @@ namespace WkcCommunicator.Utils
 				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Command);
 			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyCommand);
 		}
-		public static async Task<ICharacteristic?> GetCommandCharacteristicAsync(IDevice? device, WkcDeviceInfo? deviceInfo)
-		{
-			if (device == null)
-				return null;
-
-			if (ProtocolUuids.UsesUuid128(deviceInfo))
-				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Command);
-			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyCommand);
-		}
 
 		/// <summary>Chat is not implemented yet; the lookup follows the attribute set of the device.</summary>
 		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(WkcDeviceInfo? device)
@@ -502,15 +517,6 @@ namespace WkcCommunicator.Utils
 				return null;
 
 			if (ProtocolUuids.UsesUuid128(device))
-				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Chat);
-			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyChat);
-		}
-		public static async Task<ICharacteristic?> GetChatCharacteristicAsync(IDevice? device, WkcDeviceInfo? deviceInfo)
-		{
-			if (device == null)
-				return null;
-
-			if (ProtocolUuids.UsesUuid128(deviceInfo))
 				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Chat);
 			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyChat);
 		}
@@ -556,28 +562,42 @@ namespace WkcCommunicator.Utils
 			return device.ProtocolVersion == null || CompareVersion(device.ProtocolVersion, [0, 1, 0, 0]) <= 0;
 		}
 
-		private AdapterManager()
+		private void ExtractPreference(string name, List<WkcDeviceInfo> preferenceList)
 		{
-			string devicesPreference = Preferences.Get("SavedDevices", "[]");
-			Debug.WriteLine(devicesPreference);
-			SavedDevices = JsonConvert.DeserializeObject<List<WkcDeviceInfo>>(devicesPreference);
-			if (SavedDevices == null) SavedDevices = new List<WkcDeviceInfo>();
+			string preference = Preferences.Get(name, "[]");
+			WkcDeviceInfo[]? infos = JsonConvert.DeserializeObject<WkcDeviceInfo[]>(preference);
+			if (infos != null)
+			preferenceList.AddRange(infos);
 
 			// Every address is one instance: an older preference file may still hold the same address twice,
 			// and those entries are collapsed here so the rest of the code can rely on that invariant.
 			var registeredAddresses = new HashSet<string>(StringComparer.Ordinal);
-			for (int i = SavedDevices.Count - 1; i >= 0; i--)
+			for (int i = preferenceList.Count - 1; i >= 0; i--)
 			{
-				WkcDeviceInfo saved = SavedDevices[i];
+				WkcDeviceInfo saved = preferenceList[i];
 				string key = AddressToString(saved.Address);
 				if (!registeredAddresses.Add(key))
 				{
 					Debug.WriteLine($"Duplicate saved device {key} removed");
-					SavedDevices.RemoveAt(i);
+					preferenceList.RemoveAt(i);
 					continue;
 				}
 
 				DevicesByAddress[key] = saved;
+			}
+		}
+
+		private AdapterManager()
+		{
+			if (SavedDevices == null)
+			{
+				SavedDevices = new List<WkcDeviceInfo>();
+				ExtractPreference("SavedDevices", SavedDevices);
+			}
+			if (ChatOnlyDevices == null)
+			{
+				ChatOnlyDevices = new List<WkcDeviceInfo>();
+				ExtractPreference("ChatOnlyDevices", ChatOnlyDevices);
 			}
 
 			// Saved devices keep their background images; register them before any card asks for one.
@@ -589,8 +609,12 @@ namespace WkcCommunicator.Utils
 
 		public void SaveDevicePreference()
 		{
-			string saved = JsonConvert.SerializeObject(SavedDevices);
-			Preferences.Set("SavedDevices", saved);
+			Preferences.Set("SavedDevices", JsonConvert.SerializeObject(SavedDevices));
+			// Chat-only keys are as durable as full-access keys: without this the application would have to
+			// be repeated after every app restart. The list stays untouched while it has not been loaded yet,
+			// so a save before that cannot empty it.
+			if (ChatOnlyDevices != null)
+				Preferences.Set("ChatOnlyDevices", JsonConvert.SerializeObject(ChatOnlyDevices));
 			SyncBackgroundImages();
 		}
 
@@ -1110,12 +1134,25 @@ namespace WkcCommunicator.Utils
 			return [.. iv, .. result, .. tag];
 		}
 
-		public bool VerifySecurity(WkcDeviceInfo device, byte[] result)
+		// For 0.3+ devices, notification format is AES(0, SHA(SHA(AES), SHA(Trust Key))), full-access and chat verification (trust-key only) share the same notification,
+		// while applying for chat-only permission only uses plain-text zero notification
+		public bool VerifySecurity(WkcDeviceInfo device, byte[] result, byte[]? aes = null, byte[]? trustKey = null)
 		{
 			if (device == null) return false;
 			byte[]? decoded = DecodeResult(device, result, true, true);
-			if (decoded == null || decoded.Length < 1) return false;
-			return decoded[0] == 0;
+			if (decoded == null) return false;
+			if (CompareVersion(device.ProtocolVersion, [0, 3, 0, 0] ) < 0)
+			{
+				if (decoded.Length < 1) return false;
+				return decoded[0] == 0;
+			}
+			else
+			{
+				if (aes == null || trustKey == null || decoded.Length < 33 || decoded[0] != 0) return false;
+				byte[] hash = SHA256.HashData([.. SHA256.HashData(aes), .. SHA256.HashData(trustKey)]);
+				byte[] cropped = decoded.Skip(1).Take(32).ToArray();
+				return Enumerable.SequenceEqual(hash, cropped);
+			}
 		}
 
 		public async Task DeleteDevice(WkcDeviceInfo deviceInfo)

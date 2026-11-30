@@ -10,9 +10,12 @@ public partial class DisconnectedSign : ContentView
 		set
 		{
 			_isChat = value;
-			// The attached property draws the icon and keeps it in sync with the app theme.
-			IconImage.SetName(DisconnectImage, _isChat ? "chat_bubble" : "bluetooth_disabled");
-			DisconnectLabel.Text = _isChat ? AppResources.DisconnectedSign_ChatDisabled : AppResources.DisconnectedSign_NoDeviceConnected;
+
+			// Each state has its own image: an image whose name is swapped in code would ask the icon
+			// provider for a size that was never rendered for that name.
+			DisconnectImage.IsVisible = !value;
+			ChatDisconnectImage.IsVisible = value;
+			DisconnectLabel.Text = value ? AppResources.DisconnectedSign_ChatDisabled : AppResources.DisconnectedSign_NoDeviceConnected;
 		}
 	}
 	public DisconnectedSign()

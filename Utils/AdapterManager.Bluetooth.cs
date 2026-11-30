@@ -48,11 +48,29 @@ namespace WkcCommunicator.Utils
 	/// </summary>
 	public partial class AdapterManager
 	{
-		// 0x3b1e stands for 'WKC' (22*26^2+10*26+2=15134=0x3b1e)
+		// deprecated in 0.3+
 		private static readonly byte[] WkcAppearance = { 0x1e, 0x3b };
 
 		/// <summary>How long the platform is given to establish the physical connection.</summary>
 		private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
+
+		/// <summary>How long a chat-only application waits for its plain answer byte.</summary>
+		private static readonly TimeSpan ChatAnswerTimeout = TimeSpan.FromSeconds(2);
+
+		/// <summary>True while the platform still reports <paramref name="device"/> as connected.</summary>
+		private static bool IsPhysicalDeviceConnected(WkcDeviceInfo? device)
+		{
+			if (device == null)
+				return false;
+
+			string address = AddressToString(device.Address);
+			foreach (IDevice physicalDevice in Adapter.ConnectedDevices)
+			{
+				if (AddressToString(physicalDevice.Id.ToByteArray().TakeLast(6).ToArray()) == address)
+					return true;
+			}
+			return false;
+		}
 
 		private bool _adapterAttached;
 
@@ -451,7 +469,7 @@ namespace WkcCommunicator.Utils
 		/// Everything that the user has to see is reported through the events of the manager.
 		/// </summary>
 		/// <returns>True when the device is connected and verified.</returns>
-		public async Task<bool> ConnectDeviceAsync(WkcDeviceInfo? deviceInfo, bool reauthorize = false)
+		public async Task<bool> ConnectDeviceAsync(WkcDeviceInfo? deviceInfo, bool reverify = false)
 		{
 			if (IsConnecting) return false;
 			try
@@ -494,13 +512,16 @@ namespace WkcCommunicator.Utils
 					// The platform call can wait forever when the adapter cannot reach the device (for example
 					// while Bluetooth is off), which would leave the row connecting indefinitely.
 					currentDevice = await Adapter.ConnectToKnownDeviceAsync(AddressToGuid(deviceInfo.Address)).WaitAsync(ConnectTimeout);
+					// The platform reports the connection asynchronously, so the lookups below use this
+					// device instead of waiting for it to appear in Adapter.ConnectedDevices.
+					PendingPhysicalDevice = (AddressToString(deviceInfo.Address), currentDevice);
 
 					// Not every platform reports the 128-bit marker from the advertisement, so the attribute set
 					// the device serves is authoritative. Reading it does not need an authenticated client.
 					if (!deviceInfo.UsesUuid128)
 						deviceInfo.UsesUuid128 = await GetKnownCharacteristicAsync(currentDevice, ProtocolUuids.Service, ProtocolUuids.Command) != null;
 					await currentDevice.RequestMtuAsync(240);
-					securityCharacteristic = await GetSecurityCharacteristicAsync(currentDevice, deviceInfo);
+					securityCharacteristic = await GetSecurityCharacteristicAsync(deviceInfo);
 					if (securityCharacteristic == null)
 					{
 						await FailAsync(deviceInfo, AppResources.MainPage_FailedToReadCharacteristicsForVerification);
@@ -531,8 +552,8 @@ namespace WkcCommunicator.Utils
 					return false;
 				}
 
-				(byte[]? Result, byte[]? AES, DateTime Timestamp) verifyMessage =
-					await GenerateVerifyMessageAsync(deviceInfo, reauthorize, publicKey);
+				(byte[]? Result, byte[]? AES, byte[]? TrustKey, DateTime Timestamp) verifyMessage =
+					await GenerateVerifyMessageAsync(deviceInfo, reverify, publicKey);
 				if (verifyMessage.Result == null)
 				{
 					await FailAsync(deviceInfo, null);
@@ -544,7 +565,7 @@ namespace WkcCommunicator.Utils
 				ValueTimestamp = InitTime();
 
 				await securityCharacteristic.WriteAsync(rsaService.Encrypt(verifyMessage.Result, RSAEncryptionPadding.OaepSHA256));
-				if (!VerifySecurity(deviceInfo, securityCharacteristic.Value))
+				if (!VerifySecurity(deviceInfo, securityCharacteristic.Value, verifyMessage.AES, verifyMessage.TrustKey))
 				{
 					await FailAsync(deviceInfo, AppResources.MainPage_FailedToVerify);
 					return false;
@@ -552,12 +573,15 @@ namespace WkcCommunicator.Utils
 				try { await securityCharacteristic.StopUpdatesAsync(); }
 				catch (Exception ex) { Debug.WriteLine($"Stopping the security updates failed: {ex.Message}"); }
 
-				if (saved && reauthorize)
+				deviceInfo.Key = verifyMessage.TrustKey;
+
+				if (saved && reverify)
 				{
 					SaveDevicePreference();
 				}
-				if (!saved)
+				if (!saved || deviceInfo.KeyType == KeyType.ChatOnly)
 				{
+					ChatOnlyDevices!.Remove(deviceInfo);
 					SavedDevices!.Insert(0, deviceInfo);
 					deviceInfo.KeyType = KeyType.FullAccess;
 					SaveDevicePreference();
@@ -592,6 +616,7 @@ namespace WkcCommunicator.Utils
 			finally
 			{
 				ReleaseQueue();
+				PendingPhysicalDevice = null;
 				ConnectingDevice = null;
 				IsConnecting = false;
 			}
@@ -630,8 +655,8 @@ namespace WkcCommunicator.Utils
 			catch { Debug.WriteLine("Time sync failed"); }
 		}
 
-		private async Task<(byte[]? Result, byte[]? AES, DateTime Timestamp)> GenerateVerifyMessageAsync(
-			WkcDeviceInfo deviceInfo, bool reauthorize, byte[] publicKey)
+		private async Task<(byte[]? Result, byte[]? AES, byte[]? trustKey, DateTime Timestamp)> GenerateVerifyMessageAsync(
+			WkcDeviceInfo deviceInfo, bool reverify, byte[] publicKey)
 		{
 			List<byte> verifyMessage = new();
 			DateTime timestamp;
@@ -639,6 +664,7 @@ namespace WkcCommunicator.Utils
 			RandomNumberGenerator.Fill(aes);
 			bool legacy = IsDeviceLegacy(deviceInfo);
 			byte[] protocolVersionRequest = Array.Empty<byte>();
+			byte[]? trustKey = null;
 			// The client version is only sent with the 128-bit set, because the device decides the set from
 			// the characteristic the authentication was written to: the 16-bit one keeps the device at 0.2.
 			if (deviceInfo.UsesUuid128 && deviceInfo.ProtocolVersion?[1] >= 3)
@@ -646,17 +672,18 @@ namespace WkcCommunicator.Utils
 				protocolVersionRequest = App.ProtocolVersion;
 			}
 
-			if (deviceInfo.KeyType != KeyType.FullAccess || reauthorize)
+			if (deviceInfo.KeyType != KeyType.FullAccess || reverify)
 			{
 				(bool Confirmed, int Key)? pairingResult = await RequestPairingAsync(deviceInfo);
 				if (pairingResult is not { Confirmed: true } pairing)
-					return (null, null, DateTime.Now);
+					return (null, null, trustKey, DateTime.Now);
 
 				timestamp = DateTime.Now;
 				verifyMessage.Add(0);
 				byte[] randomSequence = new byte[16];
 				RandomNumberGenerator.Fill(randomSequence);
-				deviceInfo.Key = randomSequence;
+				// Do not cover device's key directly
+				trustKey = randomSequence;
 				if (legacy)
 				{
 					verifyMessage.AddRange(BitConverter.GetBytes(pairing.Key));
@@ -676,8 +703,9 @@ namespace WkcCommunicator.Utils
 			}
 			else
 			{
+				trustKey = deviceInfo.Key;
 				if (deviceInfo.Key == null)
-					return (null, null, DateTime.Now);
+					return (null, null, trustKey, DateTime.Now);
 				verifyMessage.Add(1);
 				timestamp = DateTime.Now;
 				if (legacy)
@@ -695,11 +723,11 @@ namespace WkcCommunicator.Utils
 					verifyMessage.AddRange(GetTimeBytes(timestamp));
 				}
 			}
-			return (verifyMessage.ToArray(), aes, timestamp);
+			return (verifyMessage.ToArray(), aes, trustKey, timestamp);
 		}
 
 		/// <summary>Asks the UI for the pairing code; <c>null</c> when nobody answers or the prompt times out.</summary>
-		private async Task<(bool Confirmed, int Key)?> RequestPairingAsync(WkcDeviceInfo deviceInfo)
+		private async Task<(bool Confirmed, int Key)?> RequestPairingAsync(WkcDeviceInfo deviceInfo, bool expire = true)
 		{
 			if (PairingRequested == null)
 				return null;
@@ -707,13 +735,186 @@ namespace WkcCommunicator.Utils
 			PairingRequestedEventArgs request = new(deviceInfo);
 			Post(() => PairingRequested?.Invoke(this, request));
 
-			Task finished = await Task.WhenAny(request.Result.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+			Task finished =  expire ? await Task.WhenAny(request.Result.Task, Task.Delay(TimeSpan.FromSeconds(30))) : await Task.WhenAny(request.Result.Task);
 			if (finished != request.Result.Task)
 			{
 				Debug.WriteLine("Pairing prompt was not answered");
 				return null;
 			}
 			return await request.Result.Task;
+		}
+
+		/// <summary>
+		/// Starts a chat session.
+		/// </summary>
+		/// <returns>Always return true on open-access devices, and false on disabled devices. Limited devices should be verified, returns verification result.</returns>
+		private async Task<bool> VerifyChatAsync(WkcDeviceInfo? deviceInfo, bool reverify = false)
+		{
+			if (deviceInfo == null || CompareVersion(deviceInfo.ProtocolVersion, [0, 3, 0, 0]) < 0) return false;
+			ChatStatus status = deviceInfo.ChatStatus ?? ChatStatus.Disabled;
+			if (status == ChatStatus.Disabled) return false;
+			else if (status == ChatStatus.Open) return true;
+			else if ((deviceInfo.KeyType == KeyType.ChatOnly && !reverify || deviceInfo.KeyType == KeyType.FullAccess) && deviceInfo.Key != null) return true;
+			// Both full-access trust key and chat-only trust key are allowed in limited chat status
+
+			// Applying for chat-only permission has a different step from full-access verification.
+			// Show pairing popup without connection
+			(bool Confirmed, int Key)? pairingResult = await RequestPairingAsync(deviceInfo, false);
+			if (pairingResult is null or not { Confirmed: true }) return false;
+
+			if (IsConnecting || ChatOnlyDevices == null) return false;
+
+			// The device answers the application with one plain status byte and closes the connection right
+			// after it: a chat client must not keep the link (protocol 0.3). The answer is therefore awaited
+			// explicitly instead of reading the last cached value, and the designed close is not a failure.
+			TaskCompletionSource<byte[]> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+			EventHandler<Plugin.BLE.Abstractions.EventArgs.CharacteristicUpdatedEventArgs> onValueUpdated =
+				(sender, e) =>
+				{
+					if (e.Characteristic.Value is { Length: > 0 } value)
+						answer.TrySetResult(value);
+				};
+			ICharacteristic? chatCharacteristic = null;
+			bool tookQueue = false;
+			try
+			{
+				if (!await RequestQueue()) return false;
+				tookQueue = true;
+				IsConnecting = true;
+				// The row of this device is frozen while the application runs (see MainPage).
+				ConnectingDevice = deviceInfo;
+
+				// Connect to device first
+				var currentDevice = await Adapter.ConnectToKnownDeviceAsync(AddressToGuid(deviceInfo.Address)).WaitAsync(ConnectTimeout);
+				// The platform reports the connection asynchronously, so the lookups below use this device
+				// instead of waiting for it to appear in Adapter.ConnectedDevices.
+				PendingPhysicalDevice = (AddressToString(deviceInfo.Address), currentDevice);
+				await currentDevice.RequestMtuAsync(240);
+
+				// Read public key via chat characteristic
+				chatCharacteristic = await GetChatCharacteristicAsync(deviceInfo);
+				if (chatCharacteristic == null)
+				{
+					await FailAsync(deviceInfo, AppResources.MainPage_FailedToReadCharacteristicsForChat);
+					return false;
+				}
+				(var data, _) = await chatCharacteristic.ReadAsync();
+				byte[]? publicKey = data;
+				if (publicKey == null)
+				{
+					await FailAsync(deviceInfo, AppResources.MainPage_FailedToReadVerificationData);
+					return false;
+				}
+
+				using RSA rsaService = RSA.Create();
+				rsaService.ImportRSAPublicKey(publicKey, out _);
+
+				// The answer is a plain byte (the application carries no AES), so it is taken from the
+				// characteristic raw and never decoded.
+				chatCharacteristic.ValueUpdated += onValueUpdated;
+				if (chatCharacteristic.CanUpdate)
+				{
+					try { await chatCharacteristic.StartUpdatesAsync(); }
+					catch (Exception ex) { Debug.WriteLine($"Chat updates could not be enabled: {ex.Message}"); }
+				}
+				else
+				{
+					await FailAsync(deviceInfo, AppResources.MainPage_DeviceChatUpdateNotSupported);
+					return false;
+				}
+
+				// Generate verify message and transmit immediately
+				byte[] randomSequence = new byte[16];
+				RandomNumberGenerator.Fill(randomSequence);
+				byte[]? protocolVersionRequest = CompareVersion(deviceInfo.ProtocolVersion, App.ProtocolVersion) < 0 ? deviceInfo.ProtocolVersion :
+												App.ProtocolVersion;
+				if (protocolVersionRequest == null)
+				{
+					await FailAsync(deviceInfo, null);
+					return false;
+				}
+
+				byte[] verifyMessage = [
+					0x01,
+					.. SHA256.HashData([
+						.. SHA256.HashData(publicKey),
+						.. SHA256.HashData(BitConverter.GetBytes(pairingResult.Value.Key))
+					]),
+					.. randomSequence,
+					.. protocolVersionRequest,
+					.. GetTimeBytes(DateTime.Now)
+				];
+
+				// The key is kept on the device as soon as the write was handed over, so it is stored here
+				// and only the outcome still decides whether the device is kept as a chat-only device.
+				deviceInfo.Key = randomSequence;
+				try
+				{
+					await chatCharacteristic.WriteAsync(rsaService.Encrypt(verifyMessage, RSAEncryptionPadding.OaepSHA256));
+				}
+				catch (Exception ex)
+				{
+					// The device closes the link right after its answer, which can cancel the write itself.
+					// That close is the designed end of the application, not a rejection.
+					Debug.WriteLine($"Chat application write was cut off by the designed close: {ex.Message}");
+				}
+
+				// Wait for the plain answer; when it is lost, a connection that ended right after the write
+				// counts as accepted, because the device only closes after it has decided about the request.
+				byte[]? answerBytes = null;
+				try { answerBytes = await answer.Task.WaitAsync(ChatAnswerTimeout); }
+				catch (TimeoutException) { }
+
+				if (answerBytes is { Length: > 0 })
+				{
+					if (answerBytes[0] != 0)
+					{
+						await FailAsync(deviceInfo, AppResources.MainPage_FailedToVerify);
+						return false;
+					}
+				}
+				else if (IsPhysicalDeviceConnected(deviceInfo))
+				{
+					// The link is still up and nothing was answered: the application did not get through.
+					await FailAsync(deviceInfo, AppResources.MainPage_FailedToVerify);
+					return false;
+				}
+				else
+				{
+					Debug.WriteLine("The chat answer did not arrive; the closed connection counts as accepted");
+				}
+
+				// When verification successed, save into ChatOnlyDevices.
+				deviceInfo.KeyType = KeyType.ChatOnly;
+				if (!ChatOnlyDevices.Contains(deviceInfo))
+					ChatOnlyDevices.Add(deviceInfo);
+				SaveDevicePreference();
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Chat verification failed, reason: {ex.Message}");
+				await FailAsync(deviceInfo, AppResources.MainPage_FailedToVerify);
+				return false;
+			}
+			finally
+			{
+				if (chatCharacteristic != null)
+				{
+					chatCharacteristic.ValueUpdated -= onValueUpdated;
+					try { await chatCharacteristic.StopUpdatesAsync(); } catch { }
+				}
+				ConnectingDevice = null;
+				IsConnecting = false;
+				PendingPhysicalDevice = null;
+				if (tookQueue) ReleaseQueue();
+			}
+		}
+
+		public async Task StartChatAsync(WkcDeviceInfo? deviceInfo, bool reverify = false)
+		{
+			if (await VerifyChatAsync(deviceInfo, reverify))
+				ChatDevice = deviceInfo;
 		}
 	}
 }

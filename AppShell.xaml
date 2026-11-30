@@ -10,7 +10,7 @@
 	<Shell.ToolbarItems>
 		<ToolbarItem x:Name="PreferenceToolbarItem" Clicked="ToolbarItem_Clicked"/>
 	</Shell.ToolbarItems>
-	<TabBar>
+	<TabBar x:Name="ShellTabs" x:FieldModifier="public">
 		<ShellContent x:Name="DiscoveryTab"
             Title="{x:Static res:AppResources.AppShell_Discovery}"
             ContentTemplate="{DataTemplate local:MainPage}" />

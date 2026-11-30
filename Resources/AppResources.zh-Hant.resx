@@ -133,7 +133,7 @@
     <value>&lt;未命名設備&gt;</value>
   </data>
   <data name="MainPage_DeviceConnected" xml:space="preserve">
-    <value>設備連接成功</value>
+    <value>設備驗證成功</value>
   </data>
   <data name="MainPage_DeviceNotVerified" xml:space="preserve">
     <value>設備未驗證</value>
@@ -168,9 +168,6 @@
   <data name="DeviceLabel_Manufacturer" xml:space="preserve">
     <value>店家</value>
   </data>
-  <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
-    <value>協議版本</value>
-  </data>
   <data name="DeviceLabel_Model" xml:space="preserve">
     <value>設備型號</value>
   </data>
@@ -182,12 +179,6 @@
   </data>
   <data name="DeviceLabel_Disconnect" xml:space="preserve">
     <value>斷開連接</value>
-  </data>
-  <data name="DeviceLabel_Reverify" xml:space="preserve">
-    <value>重新驗證</value>
-  </data>
-  <data name="DeviceLabel_TryAgain" xml:space="preserve">
-    <value>請稍候操作</value>
   </data>
   <data name="DisconnectedSign_NoDeviceConnected" xml:space="preserve">
     <value>設備未連接</value>
@@ -294,9 +285,6 @@
   <data name="DeviceLabel_MinimalSupportedVersion" xml:space="preserve">
     <value>最低協議版本</value>
   </data>
-  <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
-    <value>個性簽名</value>
-  </data>
   <data name="DeviceLabel_ChatStatus" xml:space="preserve">
     <value>對話狀態</value>
   </data>
@@ -377,5 +365,23 @@
   </data>
   <data name="DevicePopupView_None" xml:space="preserve">
     <value>無</value>
+  </data>
+  <data name="MainPage_FailedToReadCharacteristicsForChat" xml:space="preserve">
+    <value>無法獲取對話特徵值</value>
+  </data>
+  <data name="MainPage_DeviceChatUpdateNotSupported" xml:space="preserve">
+    <value>對話特徵值不支持更新</value>
+  </data>
+  <data name="ChatPage_Send" xml:space="preserve">
+    <value>發送</value>
+  </data>
+  <data name="ChatPage_ExitChat" xml:space="preserve">
+    <value>退出對話</value>
+  </data>
+  <data name="DeviceLabel_PersonalSignature" xml:space="preserve">
+    <value>个性簽名</value>
+  </data>
+  <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
+    <value>協議版本</value>
   </data>
 </root>

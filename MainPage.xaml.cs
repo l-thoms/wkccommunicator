@@ -54,7 +54,8 @@ namespace WkcCommunicator
 			manager.DeviceDeleted += Manager_DeviceDeleted;
 			manager.Message += Manager_Message;
 			manager.PairingRequested += Manager_PairingRequested;
-		manager.ConnectingChanged += Manager_ConnectingChanged;
+			manager.ConnectingChanged += Manager_ConnectingChanged;
+			manager.ChatStarted += Manager_ChatStarted;
 			NavigatedTo += MainPage_NavigatedTo;
 		}
 
@@ -71,8 +72,9 @@ namespace WkcCommunicator
 			manager.DeviceDeleted -= Manager_DeviceDeleted;
 			manager.Message -= Manager_Message;
 			manager.PairingRequested -= Manager_PairingRequested;
-		manager.ConnectingChanged -= Manager_ConnectingChanged;
+			manager.ConnectingChanged -= Manager_ConnectingChanged;
 			NavigatedTo -= MainPage_NavigatedTo;
+			manager.ChatStarted -= Manager_ChatStarted;
 			WeakReferenceMessenger.Default.UnregisterAll(this);
 		}
 
@@ -80,57 +82,64 @@ namespace WkcCommunicator
 
 		private void ListSavedDevices()
 		{
-			if (manager.SavedDevices == null) throw new NullReferenceException("SavedDevice is null");
 
 			// Remove labels of devices that are no longer saved.
-			for (int i = MyDeviceLayout.Count - 1; i >= 0; i--)
+			void CheckLayout(StackBase layout, IEnumerable<WkcDeviceInfo> savedDevices, bool isConnect)
 			{
-				if (MyDeviceLayout[i] is not DeviceLabel deviceLabel)
+				for (int i = layout.Count - 1; i >= 0; i--)
 				{
-					MyDeviceLayout.RemoveAt(i);
-					continue;
-				}
-
-				bool isValid = false;
-				foreach (WkcDeviceInfo device in manager.SavedDevices)
-				{
-					if (!ReferenceEquals(device, deviceLabel.DeviceInfo))
-						continue;
-
-					isValid = true;
-					// The connection belongs to the process wide manager and outlives this page. When the app
-					// re-creates its UI no connection event is raised, so the row takes its state here.
-					deviceLabel.IsConnected = ReferenceEquals(manager.ConnectedDevice, deviceLabel.DeviceInfo);
-					break;
-				}
-
-				if (!isValid)
-				{
-					MyDeviceLayout.RemoveAt(i);
-					deviceLabel.DisconnectHandlers();
-				}
-			}
-
-			// Add labels of saved devices that are not listed yet.
-			foreach (WkcDeviceInfo device in manager.SavedDevices)
-			{
-				bool isDeviceListed = false;
-				foreach (IView control in MyDeviceLayout)
-				{
-					if (control is DeviceLabel deviceLabel && ReferenceEquals(deviceLabel.DeviceInfo, device))
+					if (layout[i] is not DeviceLabel deviceLabel)
 					{
-						isDeviceListed = true;
+						layout.RemoveAt(i);
+						continue;
+					}
+
+					bool isValid = false;
+					foreach (WkcDeviceInfo device in savedDevices)
+					{
+						if (!ReferenceEquals(device, deviceLabel.DeviceInfo))
+							continue;
+
+						isValid = true;
+						if (isConnect)
+							deviceLabel.IsConnected = ReferenceEquals(manager.ConnectedDevice, deviceLabel.DeviceInfo);
 						break;
 					}
+
+					if (!isValid && deviceLabel.IsFrozen)
+					{
+						// Kept while its device is being connected or verified; RemovePendingLabels drops it afterwards.
+						deviceLabel.RemovalPending = true;
+					}
+					else if (!isValid)
+					{
+						layout.RemoveAt(i);
+						deviceLabel.DisconnectHandlers();
+					}
 				}
+				// Add labels of saved devices that are not listed yet.
+				foreach (WkcDeviceInfo device in savedDevices)
+				{
+					bool isDeviceListed = false;
+					foreach (IView control in layout)
+					{
+						if (control is DeviceLabel deviceLabel && ReferenceEquals(deviceLabel.DeviceInfo, device))
+						{
+							isDeviceListed = true;
+							break;
+						}
+					}
 
-				if (isDeviceListed)
-					continue;
+					if (isDeviceListed)
+						continue;
 
-				DeviceLabel created = CreateDeviceLabel(device);
-				created.IsSaved = true;
-				MyDeviceLayout.Add(created);
+					DeviceLabel created = CreateDeviceLabel(device);
+					created.IsSaved = true;
+					layout.Add(created);
+				}
 			}
+			CheckLayout(MyDeviceLayout, manager.SavedDevices!, true);
+			CheckLayout(ChatOnlyDeviceLayout, manager.ChatOnlyDevices!, false);
 		}
 
 		private void ResetSignal()
@@ -178,7 +187,7 @@ namespace WkcCommunicator
 			};
 
 			deviceLabel.Selected += DeviceLabel_Selected;
-			deviceLabel.Reauthorize += async (_, _) => await ConnectDeviceByLabel(deviceLabel, true);
+			deviceLabel.Reverify += async (_, _) => await ConnectDeviceByLabel(deviceLabel, true);
 			deviceLabel.DeviceDelete += async (_, _) => await manager.ShowDeletePopupAsync(this, deviceInfo);
 			deviceLabel.Disconnect += async (_, _) => await manager.DisconnectToDeviceForce(deviceInfo);
 			return deviceLabel;
@@ -189,16 +198,42 @@ namespace WkcCommunicator
 		#region manager events
 
 		private void Manager_ConnectingChanged(object? sender, EventArgs e)
-	{
-		// The manager reports which device is being connected: only that row shows the ellipsis.
-		foreach (IView view in AllViews)
 		{
-			if (view is DeviceLabel deviceLabel)
-				deviceLabel.IsConnecting = ReferenceEquals(manager.ConnectingDevice, deviceLabel.DeviceInfo);
-		}
-	}
+			foreach (IView view in AllViews)
+			{
+				if (view is not DeviceLabel deviceLabel)
+					continue;
 
-	private void Manager_Connected(object? sender, DeviceInfoEventArgs e)
+				// The manager reports which device is being connected: only that row shows the ellipsis,
+				// and only that row is kept on the page while the operation runs.
+				bool isConnecting = ReferenceEquals(manager.ConnectingDevice, deviceLabel.DeviceInfo);
+				deviceLabel.IsConnecting = isConnecting;
+				deviceLabel.IsFrozen = isConnecting;
+			}
+
+			// Rows whose device disappeared during that window are removed once it is over.
+			RemovePendingLabels();
+		}
+
+		/// <summary>Removes rows that were kept only because their device was being connected or verified.</summary>
+		private void RemovePendingLabels()
+		{
+			foreach (StackBase layout in new StackBase[] { NearbyDeviceLayout, ChatOnlyDeviceLayout, MyDeviceLayout })
+			{
+				for (int i = layout.Count - 1; i >= 0; i--)
+				{
+					if (layout[i] is not DeviceLabel deviceLabel)
+						continue;
+					if (!deviceLabel.RemovalPending || deviceLabel.IsFrozen)
+						continue;
+
+					layout.RemoveAt(i);
+					deviceLabel.DisconnectHandlers();
+				}
+			}
+		}
+
+		private void Manager_Connected(object? sender, DeviceInfoEventArgs e)
 		{
 			WkcDeviceInfo? deviceInfo = e.DeviceInfo;
 			if (deviceInfo != null)
@@ -207,7 +242,11 @@ namespace WkcCommunicator
 				if (deviceLabel != null)
 				{
 					// A device that just connected is saved by the manager: move its row to "my devices".
+					// A removal that was postponed while the connection ran is obsolete.
+					deviceLabel.RemovalPending = false;
+					deviceLabel.IsFrozen = false;
 					deviceLabel.IsSaved = true;
+
 					NearbyDeviceLayout.Remove(deviceLabel);
 					ChatOnlyDeviceLayout.Remove(deviceLabel);
 					MyDeviceLayout.Remove(deviceLabel);
@@ -252,6 +291,13 @@ namespace WkcCommunicator
 				if (!ReferenceEquals(deviceLabel.DeviceInfo, deviceInfo))
 					continue;
 
+				if (deviceLabel.IsFrozen)
+				{
+					// Frozen for a running connection or verification: remove it when that operation ends.
+					deviceLabel.RemovalPending = true;
+					continue;
+				}
+
 				NearbyDeviceLayout.RemoveAt(i);
 				deviceLabel.DisconnectHandlers();
 			}
@@ -261,8 +307,16 @@ namespace WkcCommunicator
 
 		private async void Manager_DeviceDeleted(object? sender, DeviceInfoEventArgs e)
 		{
-			if (FindLabel(e.DeviceInfo) is DeviceLabel deviceLabel && deviceLabel.Parent is StackBase stack)
-				stack.Remove(deviceLabel);
+			if (FindLabel(e.DeviceInfo) is DeviceLabel deviceLabel)
+			{
+				if (deviceLabel.IsFrozen)
+				{
+					// Deleted while a connection or verification is running: drop the row afterwards.
+					deviceLabel.RemovalPending = true;
+				}
+				else if (deviceLabel.Parent is StackBase stack)
+					stack.Remove(deviceLabel);
+			}
 			await ScanAsync();
 		}
 
@@ -278,7 +332,29 @@ namespace WkcCommunicator
 			}
 			catch
 			{
-				e.Result.TrySetResult((false, 0));
+				e.Result.TrySetResult((false, -1));
+			}
+		}
+
+		private async void Manager_ChatStarted(object? sender, DeviceInfoEventArgs e)
+		{
+			if (e.DeviceInfo == null) return;
+			if (e.DeviceInfo.KeyType == KeyType.ChatOnly)
+			{
+				// The row may be gone already (the device left the scan while the application ran), so the
+				// move is only done for a row that is still on the page.
+				if (FindLabel(e.DeviceInfo) is DeviceLabel currentLabel)
+				{
+					NearbyDeviceLayout.Remove(currentLabel);
+					MyDeviceLayout.Remove(currentLabel);
+					ChatOnlyDeviceLayout.Remove(currentLabel);
+					ChatOnlyDeviceLayout.Insert(0, currentLabel);
+					currentLabel.Update();
+				}
+			}
+			if (Shell.Current is AppShell appShell)
+			{
+				appShell.ShellTabs.CurrentItem = appShell.ShellTabs.Items[1];
 			}
 		}
 
@@ -324,12 +400,12 @@ namespace WkcCommunicator
 
 		#endregion
 
-		private async Task ConnectDeviceByLabel(DeviceLabel deviceLabel, bool reauthorize = false)
+		private async Task ConnectDeviceByLabel(DeviceLabel deviceLabel, bool reverify = false)
 		{
 			if (deviceLabel.DeviceInfo == null || manager.IsConnecting)
 				return;
 
-			await manager.ConnectDeviceAsync(deviceLabel.DeviceInfo, reauthorize);
+			await manager.ConnectDeviceAsync(deviceLabel.DeviceInfo, reverify);
 		}
 
 		private async void DeviceLabel_Selected(object? sender, DeviceSelectedEventArgs e)

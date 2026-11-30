@@ -169,6 +169,24 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Exit Chat 的本地化字符串。
+        /// </summary>
+        internal static string ChatPage_ExitChat {
+            get {
+                return ResourceManager.GetString("ChatPage_ExitChat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Send 的本地化字符串。
+        /// </summary>
+        internal static string ChatPage_Send {
+            get {
+                return ResourceManager.GetString("ChatPage_Send", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Cancel 的本地化字符串。
         /// </summary>
         internal static string DeleteView_Cancel {
@@ -340,29 +358,11 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Protocol 的本地化字符串。
+        ///   查找类似 Protocol Version 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_ProtocolVersion {
             get {
                 return ResourceManager.GetString("DeviceLabel_ProtocolVersion", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Re-verify 的本地化字符串。
-        /// </summary>
-        internal static string DeviceLabel_Reverify {
-            get {
-                return ResourceManager.GetString("DeviceLabel_Reverify", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Please try again later 的本地化字符串。
-        /// </summary>
-        internal static string DeviceLabel_TryAgain {
-            get {
-                return ResourceManager.GetString("DeviceLabel_TryAgain", resourceCulture);
             }
         }
         
@@ -583,6 +583,15 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Device chat characteristic does not support update 的本地化字符串。
+        /// </summary>
+        internal static string MainPage_DeviceChatUpdateNotSupported {
+            get {
+                return ResourceManager.GetString("MainPage_DeviceChatUpdateNotSupported", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Device security characteristic does not support update 的本地化字符串。
         /// </summary>
         internal static string MainPage_DeviceCommandUpdateNotSupported {
@@ -592,7 +601,7 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Device connected 的本地化字符串。
+        ///   查找类似 Verification Successed 的本地化字符串。
         /// </summary>
         internal static string MainPage_DeviceConnected {
             get {
@@ -624,6 +633,15 @@ namespace WkcCommunicator.Resources {
         internal static string MainPage_FailedToConnectDevice {
             get {
                 return ResourceManager.GetString("MainPage_FailedToConnectDevice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Failed to read characteristics for chat 的本地化字符串。
+        /// </summary>
+        internal static string MainPage_FailedToReadCharacteristicsForChat {
+            get {
+                return ResourceManager.GetString("MainPage_FailedToReadCharacteristicsForChat", resourceCulture);
             }
         }
         
