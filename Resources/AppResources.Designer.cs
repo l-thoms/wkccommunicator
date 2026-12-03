@@ -178,6 +178,33 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Failed to send message 的本地化字符串。
+        /// </summary>
+        internal static string ChatPage_FailedToSendMessage {
+            get {
+                return ResourceManager.GetString("ChatPage_FailedToSendMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Warning: The current message may be too long and could be truncated after sending. 的本地化字符串。
+        /// </summary>
+        internal static string ChatPage_MessageLengthTrimmingWarning {
+            get {
+                return ResourceManager.GetString("ChatPage_MessageLengthTrimmingWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Message sent successfully 的本地化字符串。
+        /// </summary>
+        internal static string ChatPage_MessageSentSuccessfully {
+            get {
+                return ResourceManager.GetString("ChatPage_MessageSentSuccessfully", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Send 的本地化字符串。
         /// </summary>
         internal static string ChatPage_Send {

@@ -83,33 +83,6 @@ namespace WkcCommunicator.Types
 		public byte[]? MfgData{ get; set; }
 	}
 
-	public class WkcDeviceInfo
-	{
-		public string? Name { get; set; }
-		public byte[]? Address { get; set; }
-		public string? Owner { get; set; }
-		public string? Character { get; set; }
-		public string? Manufacturer { get; set; }
-		public byte[]? ProtocolVersion { get; set; }
-		public string? Model { get; set; }
-		public string? PersonalSignature { get; set; }
-		public byte[]? MinimalSupportedVersion { get; set; }
-		public byte[]? BackgroundColor { get; set; }
-		public string? BackgroundImageUrl { get; set; }
-		public int Signal { get; set; } = 0;
-		public ChatStatus? ChatStatus { get; set; }
-		public byte[]? Key { get; set; }
-		public KeyType KeyType{ get; set; }
-		public bool Appended { get; set; }
-
-		/// <summary>
-		/// True when the device advertises the 128-bit service UUID, which means it speaks protocol 0.3 or
-		/// later and serves the 128-bit attribute set. It is stored with the saved device so a reconnect uses
-		/// the same set before the next advertisement has been seen.
-		/// </summary>
-		public bool UsesUuid128 { get; set; }
-	}
-
 	public class AppPreference
 	{
 		private static AppPreference? _current = null;

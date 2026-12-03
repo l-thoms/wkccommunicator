@@ -187,9 +187,6 @@ namespace WkcCommunicator
 			};
 
 			deviceLabel.Selected += DeviceLabel_Selected;
-			deviceLabel.Reverify += async (_, _) => await ConnectDeviceByLabel(deviceLabel, true);
-			deviceLabel.DeviceDelete += async (_, _) => await manager.ShowDeletePopupAsync(this, deviceInfo);
-			deviceLabel.Disconnect += async (_, _) => await manager.DisconnectToDeviceForce(deviceInfo);
 			return deviceLabel;
 		}
 

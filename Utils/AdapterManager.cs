@@ -93,13 +93,18 @@ namespace WkcCommunicator.Utils
 
 		private readonly object DevicesLock = new();
 
+		/// <summary>Preference key of the fully verified devices; the image cache reads it too.</summary>
+		internal const string SavedDevicesPreference = "SavedDevices";
+
+		/// <summary>Preference key of the chat-only devices; the image cache reads it too.</summary>
+		internal const string ChatOnlyDevicesPreference = "ChatOnlyDevices";
+
 		// One pending reload per table type (see RequestTableReload).
 		private readonly Dictionary<TableGroupType, CancellationTokenSource> ReloadDebounce = new();
 
 		private static readonly TimeSpan ReloadDebounceDelay = TimeSpan.FromMilliseconds(250);
 		private WkcDeviceInfo? _connectedDevice;
 		private WkcDeviceInfo? _chatDevice;
-		ConcurrentQueue<TaskCompletionSource<bool>> RequestTcs { get; set; } = new ConcurrentQueue<TaskCompletionSource<bool>>();
 		public bool AllowDisconnect { get; set; } = true;
 		private List<TableGroupBorder> RegisteredShortcutGroups { get; } = new List<TableGroupBorder>();
 		private List<TableGroupBorder> RegisteredSettingsGroups { get; } = new List<TableGroupBorder>();
@@ -167,19 +172,12 @@ namespace WkcCommunicator.Utils
 				Post(() =>
 				{
 					if (previous != null)
+					{
 						Disconnected?.Invoke(this, new DeviceInfoEventArgs(previous));
+						ClearAllGroups();
+					}
 					if (value != null)
 						Connected?.Invoke(this, new DeviceInfoEventArgs(value));
-				});
-
-				if (value == null)
-					return;
-
-				Task.Run(async () =>
-				{
-					ICharacteristic? characteristic = await GetCommandCharacteristicAsync(value);
-					if (characteristic != null)
-						characteristic.ValueUpdated += CommandCharacteristic_ValueUpdated;
 				});
 			}
 		}
@@ -202,10 +200,10 @@ namespace WkcCommunicator.Utils
 		{
 			if (ConnectedDevice == null) return;
 			byte[]? result = DecodeResult(ConnectedDevice, e.Characteristic.Value, true, false);
-			if (result is { Length: >= 1 } && result[0] is not (0x10 or 0x11) && CommandResponse is { } response)
+			if (result is { Length: >= 1 } && result[0] is not (0x10 or 0x11) && CommandResponse is { } pending && ReferenceEquals(pending.Device, ConnectedDevice))
 			{
 				// A write response (status byte first), not a table update.
-				response.TrySetResult(result);
+				pending.Response.TrySetResult(result);
 				return;
 			}
 			if (result == null || result.Length < 1 || ConnectedDevice.ProtocolVersion == null) return;
@@ -318,7 +316,7 @@ namespace WkcCommunicator.Utils
 			groups.Clear();
 		}
 
-		private void ClearAllGroups()
+		public void ClearAllGroups()
 		{
 			ClearGroup(TableGroupType.Shortcut);
 			ClearGroup(TableGroupType.Settings);
@@ -331,7 +329,6 @@ namespace WkcCommunicator.Utils
 		/// </summary>
 		internal void ResetUiState()
 		{
-			ClearRequest();
 			NotifyTimestamp = InitTime();
 			ValueTimestamp = InitTime();
 		}
@@ -353,7 +350,7 @@ namespace WkcCommunicator.Utils
 		public static bool CompareAddress(byte[]? address1, byte[]? address2)
 		{
 			if (address1 == null || address2 == null) return false;
-			return AddressToString(address1) == AddressToString(address2);
+			return Enumerable.SequenceEqual(address1, address2);
 		}
 
 		public static bool CompareAddress(Guid addressGuid, byte[]? addressByte)
@@ -456,28 +453,10 @@ namespace WkcCommunicator.Utils
 			catch { return null; }
 		}
 
-		/// <summary>
-		/// The platform device of the connection that is being set up. The platform reports a connection
-		/// asynchronously, so the device that was just connected is not necessarily part of
-		/// <c>Adapter.ConnectedDevices</c> while the handshake asks for its characteristics.
-		/// </summary>
-		private static (string Address, IDevice Device)? PendingPhysicalDevice;
-
-		/// <summary>The platform device behind <paramref name="device"/>, or <c>null</c> while it is gone.</summary>
-		private static IDevice? GetPhysicalDeviceFor(WkcDeviceInfo? device)
-		{
-			if (device == null)
-				return null;
-
-			string address = AddressToString(device.Address);
-			if (PendingPhysicalDevice is { } pending && pending.Address == address)
-				return pending.Device;
-			return GetPhysicalDevice(device);
-		}
-
 		private static async Task<ICharacteristic?> GetKnownCharacteristicAsync(WkcDeviceInfo? device, Guid serviceId, Guid characteristicId)
 		{
-			IDevice? physicalDevice = GetPhysicalDeviceFor(device);
+			if (device == null) return null;
+			IDevice? physicalDevice = device.PhysicalDevice;
 			return await GetKnownCharacteristicAsync(physicalDevice, serviceId, characteristicId);
 		}
 
@@ -492,9 +471,43 @@ namespace WkcCommunicator.Utils
 			if (device == null)
 				return null;
 
-			if (ProtocolUuids.UsesUuid128(device))
-				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Security);
-			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacySecurity);
+			return await GetCharacteristicAsync(device,
+				ProtocolUuids.Service, ProtocolUuids.Security,
+				ProtocolUuids.LegacyService, ProtocolUuids.LegacySecurity);
+		}
+
+		/// <summary>
+		/// True when the 128-bit (0.3+) attribute set is expected. The advertised protocol version decides,
+		/// and a lookup that already succeeded remembers which set the device really serves.
+		/// </summary>
+		private static bool PrefersUuid128(WkcDeviceInfo device) =>
+			device.UsesUuid128Set ?? (device.ProtocolVersion?[1] ?? 0) >= 3;
+
+		/// <summary>
+		/// Looks a characteristic up in the attribute set the device is expected to serve and falls back to
+		/// the other set when the advertisement and the served set disagree. The set that was used is
+		/// remembered on the device, so the handshake message matches the characteristic it is written to
+		/// (the firmware derives the attribute set from that write).
+		/// </summary>
+		private static async Task<ICharacteristic?> GetCharacteristicAsync(WkcDeviceInfo device,
+			Guid service, Guid characteristic, Guid legacyService, Guid legacyCharacteristic)
+		{
+			bool prefersUuid128 = PrefersUuid128(device);
+			ICharacteristic? result = prefersUuid128
+				? await GetKnownCharacteristicAsync(device, service, characteristic)
+				: await GetKnownCharacteristicAsync(device, legacyService, legacyCharacteristic);
+			if (result != null)
+			{
+				device.UsesUuid128Set = prefersUuid128;
+				return result;
+			}
+
+			result = prefersUuid128
+				? await GetKnownCharacteristicAsync(device, legacyService, legacyCharacteristic)
+				: await GetKnownCharacteristicAsync(device, service, characteristic);
+			if (result != null)
+				device.UsesUuid128Set = !prefersUuid128;
+			return result;
 		}
 		/// <summary>
 		/// The characteristic that carries commands and their responses: the 16-bit one up to 0.2, the
@@ -505,9 +518,9 @@ namespace WkcCommunicator.Utils
 			if (device == null)
 				return null;
 
-			if (ProtocolUuids.UsesUuid128(device))
-				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Command);
-			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyCommand);
+			return await GetCharacteristicAsync(device,
+				ProtocolUuids.Service, ProtocolUuids.Command,
+				ProtocolUuids.LegacyService, ProtocolUuids.LegacyCommand);
 		}
 
 		/// <summary>Chat is not implemented yet; the lookup follows the attribute set of the device.</summary>
@@ -516,9 +529,9 @@ namespace WkcCommunicator.Utils
 			if (device == null)
 				return null;
 
-			if (ProtocolUuids.UsesUuid128(device))
-				return await GetKnownCharacteristicAsync(device, ProtocolUuids.Service, ProtocolUuids.Chat);
-			return await GetKnownCharacteristicAsync(device, ProtocolUuids.LegacyService, ProtocolUuids.LegacyChat);
+			return await GetCharacteristicAsync(device,
+				ProtocolUuids.Service, ProtocolUuids.Chat,
+				ProtocolUuids.LegacyService, ProtocolUuids.LegacyChat);
 		}
 
 		public static async Task<bool> CheckPermissionAsync()
@@ -592,12 +605,12 @@ namespace WkcCommunicator.Utils
 			if (SavedDevices == null)
 			{
 				SavedDevices = new List<WkcDeviceInfo>();
-				ExtractPreference("SavedDevices", SavedDevices);
+				ExtractPreference(SavedDevicesPreference, SavedDevices);
 			}
 			if (ChatOnlyDevices == null)
 			{
 				ChatOnlyDevices = new List<WkcDeviceInfo>();
-				ExtractPreference("ChatOnlyDevices", ChatOnlyDevices);
+				ExtractPreference(ChatOnlyDevicesPreference, ChatOnlyDevices);
 			}
 
 			// Saved devices keep their background images; register them before any card asks for one.
@@ -609,12 +622,12 @@ namespace WkcCommunicator.Utils
 
 		public void SaveDevicePreference()
 		{
-			Preferences.Set("SavedDevices", JsonConvert.SerializeObject(SavedDevices));
+			Preferences.Set(SavedDevicesPreference, JsonConvert.SerializeObject(SavedDevices));
 			// Chat-only keys are as durable as full-access keys: without this the application would have to
 			// be repeated after every app restart. The list stays untouched while it has not been loaded yet,
 			// so a save before that cannot empty it.
 			if (ChatOnlyDevices != null)
-				Preferences.Set("ChatOnlyDevices", JsonConvert.SerializeObject(ChatOnlyDevices));
+				Preferences.Set(ChatOnlyDevicesPreference, JsonConvert.SerializeObject(ChatOnlyDevices));
 			SyncBackgroundImages();
 		}
 
@@ -644,43 +657,11 @@ namespace WkcCommunicator.Utils
 			}
 		}
 
-		public async Task<bool> RequestQueue()
-		{
-			TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>();
-			RequestTcs.Enqueue(tcs);
-			if(RequestTcs.Count > 1)
-				return await tcs.Task;
-			return true;
-		}
-
-		private void ClearRequest()
-		{
-			while (RequestTcs.Count > 0)
-			{
-				TaskCompletionSource<bool>? dequeue = null;
-				RequestTcs.TryDequeue(out dequeue);
-				if (dequeue != null) dequeue.TrySetResult(false);
-				Debug.WriteLine($"Remove Tcs: {RequestTcs.Count}");
-			}
-			ClearAllGroups();
-		}
-
-		public void ReleaseQueue()
-		{
-			if (RequestTcs.Count > 0)
-			{
-				TaskCompletionSource<bool>? dequeue, peek = null;
-				RequestTcs.TryDequeue(out dequeue);
-				RequestTcs.TryPeek(out peek);
-				if (peek != null) peek.SetResult(true);
-			}
-		}
-
 		/// <summary>
 		/// The write response of a command. From 0.3 on the command characteristic indicates instead of
 		/// notifying, so the answer arrives after the write returned and has to be awaited.
 		/// </summary>
-		private TaskCompletionSource<byte[]?>? CommandResponse;
+		private (WkcDeviceInfo Device, TaskCompletionSource<byte[]?> Response)? CommandResponse;
 
 		/// <summary>How long a command waits for its write response.</summary>
 		private static readonly TimeSpan CommandResponseTimeout = TimeSpan.FromSeconds(5);
@@ -692,7 +673,7 @@ namespace WkcCommunicator.Utils
 			if (commandCharacteristic == null || command == null) return null;
 
 			TaskCompletionSource<byte[]?> response = new(TaskCreationOptions.RunContinuationsAsynchronously);
-			CommandResponse = response;
+			CommandResponse = (ConnectedDevice, response);
 			try
 			{
 				byte[]? commandEncoded = EncodeCommand(command);
@@ -1015,10 +996,25 @@ namespace WkcCommunicator.Utils
 			// Work on the instance of that address when it is a known device (a stale copy compares unequal).
 			if (deviceInfo != null && TryGetDevice(deviceInfo.Address, out WkcDeviceInfo? known) && known != null)
 				deviceInfo = known;
+			if (deviceInfo == null) return;
 
-			if (requestQueue && !await RequestQueue()) return;
+			// Only the session device owns the global connection state. A failed attempt on another device
+			// (for example a rejected chat-only application) must not drop the session that is still up.
+			bool isSessionDevice = ReferenceEquals(ConnectedDevice, deviceInfo);
+			// Whoever takes the queue has to return it: a holder that is left behind blocks the device for
+			// every later operation (connecting again, verifying, sending).
+			bool tookQueue = false;
+			if (requestQueue)
+			{
+				if (!await deviceInfo.RequestQueue())
+					return;
+				tookQueue = true;
+			}
 			try
 			{
+				if (isSessionDevice && deviceInfo != null)
+					await DetachCommandHandlerAsync(deviceInfo);
+
 				if (deviceInfo == null || !AllowDisconnect)
 				{
 					return;
@@ -1027,7 +1023,7 @@ namespace WkcCommunicator.Utils
 				var physicalDevice = GetPhysicalDevice(deviceInfo);
 				if (physicalDevice == null)
 				{
-					ConnectedDevice = null;
+					if (isSessionDevice) ConnectedDevice = null;
 					return;
 				}
 				if (physicalDevice.State != Plugin.BLE.Abstractions.DeviceState.Disconnected)
@@ -1061,9 +1057,30 @@ namespace WkcCommunicator.Utils
 			}
 			finally
 			{
-				ClearRequest();
-				NotifyTimestamp = InitTime();
-				ValueTimestamp = InitTime();
+				if (isSessionDevice && deviceInfo != null)
+				{
+					deviceInfo.ClearRequest();
+					NotifyTimestamp = InitTime();
+					ValueTimestamp = InitTime();
+				}
+				// The holder is dropped after the waiters were cancelled, so the queue is empty afterwards.
+				if (tookQueue) deviceInfo.ReleaseQueue();
+			}
+		}
+
+		/// <summary>Removes the session notifications from the command characteristic of a device.</summary>
+		private async Task DetachCommandHandlerAsync(WkcDeviceInfo deviceInfo)
+		{
+			try
+			{
+				ICharacteristic? characteristic = await GetCommandCharacteristicAsync(deviceInfo);
+				if (characteristic != null)
+					characteristic.ValueUpdated -= CommandCharacteristic_ValueUpdated;
+			}
+			catch (Exception ex)
+			{
+				// The link may be gone already; the handler dies with the device object in that case.
+				Debug.WriteLine($"The session notifications could not be detached: {ex.Message}");
 			}
 		}
 
@@ -1163,6 +1180,8 @@ namespace WkcCommunicator.Utils
 			// address, so the next advertisement of the device creates a new instance.
 			deviceInfo = ResolveDevice(deviceInfo);
 			await DisconnectToDeviceForce(deviceInfo);
+			if (ChatDevice == deviceInfo)
+				ChatDevice = null;
 
 			SavedDevices?.Remove(deviceInfo);
 			ChatOnlyDevices?.Remove(deviceInfo);
@@ -1170,7 +1189,15 @@ namespace WkcCommunicator.Utils
 			ScanningDevices.Remove(deviceInfo);
 			if (ReferenceEquals(ConnectedDevice, deviceInfo))
 				ConnectedDevice = null;
+			// A deleted device cannot be the chat partner any more: the page would keep showing a session
+			// of an instance that no longer exists.
+			if (ReferenceEquals(ChatDevice, deviceInfo))
+				ChatDevice = null;
 
+			// The key material must not survive in whoever still holds the instance (a label, an open
+			// page, a stale menu): only a fresh application, which needs the device passkey, may use it again.
+			deviceInfo.Key = null;
+			deviceInfo.KeyType = KeyType.None;
 			ForgetDevice(deviceInfo);
 			SaveDevicePreference();
 

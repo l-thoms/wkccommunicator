@@ -59,12 +59,6 @@ to**, not by a message field:
 | Response transport | notify | **indicate** |
 | Advertising marker | appearance `0x3b1e` | the service UUID (service data / 128-bit list) |
 
-`Utils/ProtocolUuids.cs` holds them. A device advertising the service UUID, or serving the 128-bit
-command characteristic, is handled as a 0.3 device (`WkcDeviceInfo.UsesUuid128`); everything else
-stays on the 0.2 path. Because the 0.3 command characteristic indicates, a write response arrives
-after `WriteAsync` returned — `AdapterManager.SendCustomCommandAsync` awaits it through
-`CommandResponse` instead of reading the last cached value.
-
 ## Codebase map
 
 | Path | Role |

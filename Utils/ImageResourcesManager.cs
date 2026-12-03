@@ -446,6 +446,15 @@ namespace WkcCommunicator.Utils
 				var savedHashes = LoadSavedBackgroundImageHashes();
 				_pernamentKeys.RemoveAll(key => !savedHashes.Contains(Convert.ToHexString(key)));
 
+				// The other way round: an image that a card owns is permanent, even when it was downloaded
+				// after the device was saved and the cache still lists it as temporary.
+				foreach (string wanted in savedHashes)
+				{
+					byte[] hash = Convert.FromHexString(wanted);
+					if (IndexOfTemporary(hash) >= 0)
+						AppendPernament(hash);
+				}
+
 				var knownHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 				foreach (var item in _temporaryKeys)
 					knownHashes.Add(Convert.ToHexString(item.Hash));
@@ -481,22 +490,27 @@ namespace WkcCommunicator.Utils
 		private static HashSet<string> LoadSavedBackgroundImageHashes()
 		{
 			var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			try
+			// Every device that owns a card keeps its image: a chat-only device is as durable as a fully
+			// verified one, and leaving it out made the cleanup delete the image on every start.
+			foreach (string preference in new[] { AdapterManager.SavedDevicesPreference, AdapterManager.ChatOnlyDevicesPreference })
 			{
-				string raw = Preferences.Get("SavedDevices", "[]");
-				var devices = JsonConvert.DeserializeObject<List<WkcDeviceInfo>>(raw);
-				if (devices == null)
-					return result;
-				foreach (var device in devices)
+				try
 				{
-					if (device.BackgroundImageUrl is not { Length: > 0 } url)
+					string raw = Preferences.Get(preference, "[]");
+					var devices = JsonConvert.DeserializeObject<List<WkcDeviceInfo>>(raw);
+					if (devices == null)
 						continue;
-					result.Add(Convert.ToHexString(Hash(url)));
+					foreach (var device in devices)
+					{
+						if (device.BackgroundImageUrl is not { Length: > 0 } url)
+							continue;
+						result.Add(Convert.ToHexString(Hash(url)));
+					}
 				}
-			}
-			catch (Exception ex)
-			{
-				Debug.WriteLine($"Failed to read saved devices for image cleanup: {ex.Message}");
+				catch (Exception ex)
+				{
+					Debug.WriteLine($"Failed to read {preference} for image cleanup: {ex.Message}");
+				}
 			}
 			return result;
 		}

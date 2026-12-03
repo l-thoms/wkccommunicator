@@ -59,9 +59,7 @@ public partial class DeviceLabel : ContentView
 	public static readonly BindableProperty IsCardProperty =
 		BindableProperty.Create(nameof(IsCard), typeof(bool), typeof(DeviceLabel));
 
-	public event EventHandler? DeviceDelete;
-	public event EventHandler? Disconnect;
-	public event DeviceSelectedEventHandler? Reverify;
+
 	public event DeviceSelectedEventHandler? Selected;
 	public bool IsSaved { get; set; } = false;
 

@@ -384,4 +384,13 @@
   <data name="DeviceLabel_ProtocolVersion" xml:space="preserve">
     <value>协议版本</value>
   </data>
+  <data name="ChatPage_FailedToSendMessage" xml:space="preserve">
+    <value>发送消息失败</value>
+  </data>
+  <data name="ChatPage_MessageLengthTrimmingWarning" xml:space="preserve">
+    <value>警告：当前消息长度可能过长，发送后可能会被截断。</value>
+  </data>
+  <data name="ChatPage_MessageSentSuccessfully" xml:space="preserve">
+    <value>发送成功</value>
+  </data>
 </root>

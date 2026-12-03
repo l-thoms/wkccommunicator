@@ -46,25 +46,26 @@ public partial class DeviceSettingsPage : ContentPage
 
 	private async Task FetchSettingsAsync()
 	{
-		if (!await Manager.RequestQueue()) return;
+		if (Manager.ConnectedDevice is not { } currentDevice) return;
+		if (!await currentDevice.RequestQueue()) return;
 		byte[]? result = await Manager.SendCustomCommandAsync([(byte)CommandType.ReadSettingsTable]);
 		if (result != null)
 		{
 			if (result.Length >= 1 && result[0] == 0)
 			{
 				byte[]? fetchResult = await Manager.GetCommandOutputAsync();
-				Manager.ReleaseQueue();
+				currentDevice.ReleaseQueue();
 				if (fetchResult == null) return;
 				string fetchString = Encoding.UTF8.GetString(fetchResult);
 				TableGroup[]? groups = Manager.ParseTableGroups(fetchString);
 				if (groups is null) return;
 				Dispatcher.Dispatch(() => Manager.InsetTableToLayout(groups, SettingsTableLayout, TableGroupType.Settings));
 			}
-			else Manager.ReleaseQueue();
+			else currentDevice.ReleaseQueue();
 		}
 		else
 		{
-			Manager.ReleaseQueue();
+			currentDevice.ReleaseQueue();
 			Debug.WriteLine("Failed to fetch settings");
 		}
 	}
@@ -176,7 +177,7 @@ public partial class DeviceSettingsPage : ContentPage
 
 	private async Task UploadSettingsAsync<TVal>(string key, TVal value) where TVal : notnull
 	{
-		if (Manager.ConnectedDevice == null) return;
+		if (Manager.ConnectedDevice is not { } currentDevice) return;
 		JsonObject jObject = new JsonObject();
 		JsonValue? jValue = JsonValue.Create(value);
 		if (jValue == null) return;
@@ -185,10 +186,10 @@ public partial class DeviceSettingsPage : ContentPage
 		byte[] sendResult = new byte[Encoding.UTF8.GetByteCount(jsonResult) + 1];
 		sendResult[0] = (byte)CommandType.WriteSettings;
 		Buffer.BlockCopy(Encoding.UTF8.GetBytes(jsonResult), 0, sendResult, 1, sendResult.Length - 1);
-		if (!await Manager.RequestQueue()) return;
+		if (!await currentDevice.RequestQueue()) return;
 		if (await Manager.SendCustomCommandAsync(sendResult) == null)
 			Debug.WriteLine("Failed to send settings");
-		Manager.ReleaseQueue();
+		currentDevice.ReleaseQueue();
 	}
 
 	private async void LegacyTextChanged(object sender, TextChangedEventArgs e)

@@ -41,7 +41,7 @@ public partial class DevicePopupView : ContentView
 		MacAddressLabel.Text = AdapterManager.AddressToString(deviceInfo.Address);
 
 		WarningGrid.IsVisible = true;
-		if (AdapterManager.CompareVersion(App.ProtocolVersion, deviceInfo.ProtocolVersion) < 0)
+		if (deviceInfo.MinimalSupportedVersion != null && AdapterManager.CompareVersion(App.ProtocolVersion, deviceInfo.MinimalSupportedVersion) < 0)
 		{
 			WarningLabel.Text = AppResources.DevicePopupView_UnsupportedProtocolVersion;
 		}

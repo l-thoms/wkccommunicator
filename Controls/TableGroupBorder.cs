@@ -22,9 +22,9 @@ namespace WkcCommunicator.Controls
 
 		public async Task UpdateAsync()
 		{
-			if (Name == null) return;
-			if (!await Manager.RequestQueue()) return;
-			List<byte> commandList = [(byte)(GroupType == TableGroupType.Shortcut ? CommandType.ReadSettingsTable : CommandType.ReadSettingsTable)];
+			if (Name == null || Manager.ConnectedDevice is not { } currentDevice) return;
+			if (!await currentDevice.RequestQueue()) return;
+			List<byte> commandList = [(byte)(GroupType == TableGroupType.Shortcut ? CommandType.ReadShortcutTable : CommandType.ReadSettingsTable)];
 			byte[] nameByte = Encoding.UTF8.GetBytes(Name);
 			commandList.AddRange(nameByte);
 			try
@@ -55,7 +55,7 @@ namespace WkcCommunicator.Controls
 			}
 			finally
 			{
-				Manager.ReleaseQueue();
+				currentDevice.ReleaseQueue();
 			}
 		}
 	}

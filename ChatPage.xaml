@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.ChatPage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils">
 	<Grid>
 		<VerticalStackLayout VerticalOptions="Center">
 			<controls:DisconnectedSign x:Name="ChatDisconnectedSign" IsVisible="Visible" IsChat="True"/>
@@ -18,10 +19,15 @@
 					<VerticalStackLayout Spacing="12">
 						<Label x:Name="ChatTitleLabel"
 						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontSize="Medium" FontAttributes="Bold"/>
-						<controls:OutlinedEditor AutoSize="TextChanges" x:Name="MessageEditor" MinimumHeightRequest="240"/>
+						<controls:OutlinedEditor AutoSize="TextChanges" x:Name="MessageEditor" MinimumHeightRequest="240" TextChanged="MessageEditor_TextChanged"/>
+						<Grid Padding="12, 6" IsVisible="False" x:Name="WarningGrid" BackgroundColor="#ffea80" ColumnSpacing="12" HorizontalOptions="Fill" ColumnDefinitions="Auto, *">
+							<Image Grid.Column="0" utils:IconImage.Name="error" HeightRequest="24" utils:IconImage.Color="#998000" VerticalOptions="Center"/>
+							<Label Grid.Column="1" TextColor="#998000" VerticalOptions="Center" MaxLines="2" LineBreakMode="WordWrap" HorizontalOptions="Fill"
+							Text="{x:Static res:AppResources.ChatPage_MessageLengthTrimmingWarning}"/>
+						</Grid>
 						<Grid HorizontalOptions="Fill" ColumnDefinitions="*, *" ColumnSpacing="8" MaximumWidthRequest="600">
 							<controls:UnaccentedButton Grid.Column="0" Text="{x:Static res:AppResources.ChatPage_ExitChat}" Clicked="ExitButton_Clicked"/>
-							<Button Text="{x:Static res:AppResources.ChatPage_Send}" Grid.Column="1"/>
+							<Button Text="{x:Static res:AppResources.ChatPage_Send}" Grid.Column="1" Clicked="SendButton_Clicked"/>
 						</Grid>
 					</VerticalStackLayout>
 				</Border>

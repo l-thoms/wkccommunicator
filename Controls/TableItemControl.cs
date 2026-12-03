@@ -37,7 +37,7 @@ namespace WkcCommunicator.Controls
 		async Task Commit(JsonNode? data)
 		{
 			if (Item == null || Item.Name == null || Manager == null || FreezeUpdate) return;
-
+			if (Manager.ConnectedDevice is not { } currentDevice) return;
 			bool isQueued = OnTransmit;
 			OnTransmit = true;
 			if (isQueued)
@@ -46,7 +46,7 @@ namespace WkcCommunicator.Controls
 				return;
 			}
 
-			await Manager.RequestQueue();
+			await currentDevice.RequestQueue();
 			try
 			{
 				await SendCommitAsync(data);
@@ -61,7 +61,7 @@ namespace WkcCommunicator.Controls
 			}
 			finally
 			{
-				Manager.ReleaseQueue();
+				currentDevice.ReleaseQueue();
 				OnTransmit = false;
 			}
 		}
@@ -455,8 +455,8 @@ namespace WkcCommunicator.Controls
 
 		public async Task UpdateAsync()
 		{
-			if (Item == null || Item.Name == null || Manager == null || Manager.ConnectedDevice == null) return;
-			if (!await Manager.RequestQueue()) { Debug.WriteLine($"Reading the item {Item?.Name} is blocked by a pending request"); return; }
+			if (Item == null || Item.Name == null || Manager == null || Manager.ConnectedDevice == null || Manager.ConnectedDevice is not { } currentDevice) return;
+			if (!await currentDevice.RequestQueue()) { Debug.WriteLine($"Reading the item {Item?.Name} is blocked by a pending request"); return; }
 			FreezeUpdate = true;
 			List<byte> commandList = [(byte)(GroupType == TableGroupType.Shortcut ? CommandType.ReadShortcutItem : CommandType.ReadSettingsItem)];
 			byte[] nameByte = Encoding.UTF8.GetBytes(Item.Name);
@@ -479,7 +479,7 @@ namespace WkcCommunicator.Controls
 			}
 			finally
 			{
-				Manager.ReleaseQueue();
+				currentDevice.ReleaseQueue();
 				FreezeUpdate = false;
 			}
 		}

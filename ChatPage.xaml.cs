@@ -1,5 +1,6 @@
 using WkcCommunicator.Utils;
 using WkcCommunicator.Types;
+using System.Text;
 
 namespace WkcCommunicator;
 
@@ -44,5 +45,15 @@ public partial class ChatPage : ContentPage
 	private void ExitButton_Clicked(object sender, EventArgs e)
 	{
 		Manager.ChatDevice = null;
+	}
+
+	private async void SendButton_Clicked(object sender, EventArgs e)
+	{
+		await Manager.SendChatMessageAsync(MessageEditor.Text);
+	}
+
+	private void MessageEditor_TextChanged(object sender, TextChangedEventArgs e)
+	{
+		WarningGrid.IsVisible = Encoding.UTF8.GetBytes(e.NewTextValue).Length > 100;
 	}
 }

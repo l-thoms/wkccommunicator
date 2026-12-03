@@ -21,10 +21,11 @@ public partial class MyDevicePage : ContentPage
 
 	private async Task SendKeyCodeAsync(byte keyCode)
 	{
-		if (!await Manager.RequestQueue()) return;
+		if (Manager.ConnectedDevice is not { } currentDevice) return;
+		if (!await currentDevice.RequestQueue()) return;
 		byte[]? keyResult = await Manager.SendCustomCommandAsync([(byte)CommandType.KeyCode, keyCode]);
 		if (keyResult == null) Debug.WriteLine("Failed to send key code");
-		Manager.ReleaseQueue();
+		currentDevice.ReleaseQueue();
 	}
 
 	private void ClearShortcutControls()
@@ -39,26 +40,26 @@ public partial class MyDevicePage : ContentPage
 
 	private async Task FetchShortcutsAsync()
 	{
-		if (Manager.ConnectedDevice == null) return;
-		if (!await Manager.RequestQueue()) return;
+		if (Manager.ConnectedDevice is not { } currentDevice) return;
+		if (!await currentDevice.RequestQueue()) return;
 		byte[]? result = await Manager.SendCustomCommandAsync([(byte)CommandType.ReadShortcutTable]);
 		if (result != null)
 		{
 			if (result.Length >= 1 && result[0] == 0)
 			{
 				byte[]? fetchResult = await Manager.GetCommandOutputAsync();
-				Manager.ReleaseQueue();
+				currentDevice.ReleaseQueue();
 				if (fetchResult == null) return;
 				string fetchString = Encoding.UTF8.GetString(fetchResult);
 				TableGroup[]? groups = Manager.ParseTableGroups(fetchString);
 				if (groups is null) return;
 				Dispatcher.Dispatch(() => Manager.InsetTableToLayout(groups, ShortcutTableLayout, TableGroupType.Shortcut));
 			}
-			else Manager.ReleaseQueue();
+			else currentDevice.ReleaseQueue();
 		}
 		else
 		{
-			Manager.ReleaseQueue();
+			currentDevice.ReleaseQueue();
 			Debug.WriteLine("Failed to fetch shortcuts");
 		}
 	}

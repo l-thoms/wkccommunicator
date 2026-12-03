@@ -6,8 +6,8 @@
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
              Shell.TabBarIsVisible="False"
              Title="{x:Static res:AppResources.Application_PreferencePage}">
-	<ScrollView MaximumWidthRequest="800">
-		<VerticalStackLayout>
+	<ScrollView>
+		<VerticalStackLayout MaximumWidthRequest="800">
 			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
 			BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
 				<Border.StrokeShape>

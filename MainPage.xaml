@@ -5,9 +5,9 @@
              xmlns:controls="clr-namespace:WkcCommunicator.Controls" Loaded="ContentPage_Loaded"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources" xmlns:utils="clr-namespace:WkcCommunicator.Utils">
 
-	<RefreshView Refreshing="RefreshView_Refreshing" x:Name="MainRefreshView" MaximumWidthRequest="800">
+	<RefreshView Refreshing="RefreshView_Refreshing" x:Name="MainRefreshView">
 		<ScrollView>
-			<VerticalStackLayout
+			<VerticalStackLayout MaximumWidthRequest="800"
             Padding="0,0"
             Spacing="12">
 				<controls:DeviceSeparator Text="{x:Static res:AppResources.MainPage_MyDevice}"/>
