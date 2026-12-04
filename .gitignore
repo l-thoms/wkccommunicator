@@ -427,3 +427,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+# Signing material: the release keystore and its export must never be committed
+*.jks
+*.keystore

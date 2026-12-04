@@ -30,14 +30,92 @@ jobs:
           dotnet-version: '10.0.x'
           workloads: maui-android
 
-      - name: Build
+      # An installed APK can only be updated by a build that is signed with the same key. A fresh
+      # runner has no ~/.android/debug.keystore, so a build without a keystore is signed with a key
+      # that is generated for that one run, and the next release can no longer be installed over it.
+      # The release key therefore comes from the KEYSTORE_B64 secret and is used by every release.
+      - name: Restore the signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_KEYPASS: ${{ secrets.KEYSTORE_KEYPASS }}
+          KEYSTORE_STOREPASS: ${{ secrets.KEYSTORE_STOREPASS }}
         run: |
+          set -euo pipefail
+
+          missing=""
+          [ -n "${KEYSTORE_B64:-}" ] || missing="$missing KEYSTORE_B64"
+          [ -n "${KEYSTORE_ALIAS:-}" ] || missing="$missing KEYSTORE_ALIAS"
+          [ -n "${KEYSTORE_KEYPASS:-}" ] || missing="$missing KEYSTORE_KEYPASS"
+          [ -n "${KEYSTORE_STOREPASS:-}" ] || missing="$missing KEYSTORE_STOREPASS"
+          if [ -n "$missing" ]; then
+            echo "::error::Repository secret(s) missing:$missing; the APK would be signed with a throwaway debug key."
+            exit 1
+          fi
+
+          keystore="$RUNNER_TEMP/wkc-release.keystore"
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \t\r\n' | base64 --decode > "$keystore"
+          if [ ! -s "$keystore" ]; then
+            echo "::error::KEYSTORE_B64 did not decode into a keystore file."
+            exit 1
+          fi
+
+          # Fails when the alias or the store password does not belong to this keystore.
+          keytool -list -keystore "$keystore" -storepass "$KEYSTORE_STOREPASS" -alias "$KEYSTORE_ALIAS" > /dev/null
+
+          echo "KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          # The signing values are read by WkcCommunicator.csproj: with KEYSTORE_PATH set the project
+          # signs with that keystore instead of the debug key.
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_KEYPASS: ${{ secrets.KEYSTORE_KEYPASS }}
+          KEYSTORE_STOREPASS: ${{ secrets.KEYSTORE_STOREPASS }}
+        run: |
+          set -euo pipefail
           dotnet publish -c Release -f net10.0-android
+
+      - name: Verify the APK signature
+        env:
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEYSTORE_STOREPASS: ${{ secrets.KEYSTORE_STOREPASS }}
+        run: |
+          set -euo pipefail
+
+          apk=$(find bin/Release/net10.0-android/publish -maxdepth 1 -name '*-Signed.apk' 2>/dev/null | head -1 || true)
+          if [ -z "$apk" ]; then
+            echo "::error::No signed APK was produced."
+            exit 1
+          fi
+
+          apksigner=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner was not found in the Android SDK."
+            exit 1
+          fi
+          "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/apk-certs.txt"
+
+          # The APK must carry the release certificate, not the debug one: compare it with the
+          # keystore from the secret. A mismatch here would break the update of every installed copy.
+          #
+          # apksigner names the digest after the signature scheme it belongs to: "Signer #1 certificate
+          # SHA-256 digest" for v1/v2, "V3.0 Signer: certificate SHA-256 digest" for v3. Every such
+          # line reports the same certificate, so the scheme prefix stays out of the pattern.
+          apk_cert=$(grep -m1 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-certs.txt" \
+            | sed 's/.*certificate SHA-256 digest:[[:space:]]*//' | tr -d ':' | tr 'A-F' 'a-f' || true)
+          keystore_cert=$(keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_STOREPASS" -alias "$KEYSTORE_ALIAS" \
+            | openssl dgst -sha256 | sed 's/.*=[[:space:]]*//' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$apk_cert" ] || [ "$apk_cert" != "$keystore_cert" ]; then
+            echo "::error::The APK is not signed with the release key (APK: ${apk_cert:-<none>}, keystore: $keystore_cert)."
+            exit 1
+          fi
+          echo "APK certificate SHA-256: $apk_cert (identical for every release)."
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           draft: false
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
-          files: |
-            ./bin/Release/net10.0-android/publish/${{ vars.APP_NAME }}-Signed.apk
+          files: bin/Release/net10.0-android/publish/*-Signed.apk
+

@@ -67,7 +67,6 @@
 	  <EnableLLVM>True</EnableLLVM>
 	  <ApplicationVersion>9</ApplicationVersion>
 	  <ApplicationDisplayVersion>0.3.0.0</ApplicationDisplayVersion>
-	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <PublishTrimmed>True</PublishTrimmed>
 	  <RunAOTCompilation>False</RunAOTCompilation>
 	  <AndroidLinkTool>r8</AndroidLinkTool>
@@ -75,6 +74,28 @@
     <TrimMode>partial</TrimMode>
     <ApplicationId>com.lthoms.wkccomm</ApplicationId>
     <ApplicationTitle>WKC Communicator</ApplicationTitle>
+	</PropertyGroup>
+	<!--
+		Signing. An APK can only update an installed copy when both are signed with the same key, so a
+		release build has to use the release keystore instead of the debug key (which only exists on the
+		machine that created it).
+
+		The CI workflow decodes the KEYSTORE_B64 secret into a file and exports:
+		  KEYSTORE_PATH       path of the keystore file
+		  KEYSTORE_ALIAS      alias of the key inside it
+		  KEYSTORE_KEYPASS    password of the key
+		  KEYSTORE_STOREPASS  password of the keystore
+		Environment variables are MSBuild properties, so the group below signs the APK with that key.
+		Export the same four variables to sign a local build with the same certificate; without them the
+		build keeps signing with the debug key, which is fine for a test build but cannot update an
+		installation of a release build.
+	-->
+	<PropertyGroup Condition="'$(KEYSTORE_PATH)' != ''">
+		<AndroidKeyStore>true</AndroidKeyStore>
+		<AndroidSigningKeyStore>$(KEYSTORE_PATH)</AndroidSigningKeyStore>
+		<AndroidSigningKeyAlias>$(KEYSTORE_ALIAS)</AndroidSigningKeyAlias>
+		<AndroidSigningKeyPass>$(KEYSTORE_KEYPASS)</AndroidSigningKeyPass>
+		<AndroidSigningStorePass>$(KEYSTORE_STOREPASS)</AndroidSigningStorePass>
 	</PropertyGroup>
 
 	<ItemGroup>
