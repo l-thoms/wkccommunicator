@@ -89,7 +89,6 @@
 				</VerticalStackLayout>
 			</Grid>
 		</Border>
-
-		<controls:UnaccentedButton CornerRadius="0" Background="Transparent" Clicked="UnaccentedButton_Clicked" />
+		<controls:UnaccentedButton CornerRadius="24" Background="Transparent" Clicked="UnaccentedButton_Clicked" />
 	</Grid>
 </ContentView>
