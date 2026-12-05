@@ -1,4 +1,4 @@
-using WkcCommunicator.Resources;
+﻿using WkcCommunicator.Resources;
 using WkcCommunicator.Utils;
 
 namespace WkcCommunicator.Controls
@@ -98,6 +98,10 @@ namespace WkcCommunicator.Controls
 			pill.Add(glyph);
 			indicator.Content = pill;
 
+			// The ripple is drawn by the platform (soft edge on Android 12 and later); it lives on the pill
+			// so it stays inside the highlighted range.
+			pill.HandlerChanged += (_, _) => AttachRipple(pill);
+
 			Label text = new()
 			{
 				Text = label(),
@@ -139,55 +143,30 @@ namespace WkcCommunicator.Controls
 			_items.Add(new RailItem(container, indicator, glyph, text, label, renderIcon));
 		}
 
-		/// <summary>
-		/// Shows the Material touch ripple of an item: the state layer of the highlighted range (the pill),
-		/// which fades in and out on a tap. The rail is drawn by MAUI inside the shell flyout, so it has no
-		/// native view that could show the platform ripple; the pill is the exact shape and size of the one
-		/// the native tab bar shows its ripple in.
-		/// </summary>
-		private async void PlayRipple(Grid pill, TappedEventArgs args)
+		/// <summary>Gives the pill the platform ripple, which the platform clips to its rounded shape.</summary>
+		private static void AttachRipple(Grid pill)
 		{
-			if (pill.Width <= 0 || pill.Height <= 0)
+#if ANDROID
+			if (pill.Handler?.PlatformView is Android.Views.View view)
+				NativeRipple.Attach(view, IndicatorHeight / 2);
+#endif
+		}
+
+		/// <summary>Runs the platform ripple of the pill at the point that was tapped.</summary>
+		private static void PlayRipple(Grid pill, TappedEventArgs args)
+		{
+#if ANDROID
+			if (pill.Handler?.PlatformView is not Android.Views.View view)
 				return;
 
 			Microsoft.Maui.Graphics.Point? position = args.GetPosition(pill);
-
-			// A ripple: the state layer starts small at the touch point and grows to the whole highlighted
-			// range, then fades away. Its anchor keeps the growth centred on the finger.
-			Border ripple = new()
-			{
-				StrokeThickness = 0,
-				StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = IndicatorHeight / 2 },
-				BackgroundColor = RippleColor(),
-				Opacity = 0,
-				Scale = 0.25,
-				AnchorX = Math.Clamp((position?.X ?? (pill.Width / 2)) / pill.Width, 0, 1),
-				AnchorY = Math.Clamp((position?.Y ?? (pill.Height / 2)) / pill.Height, 0, 1),
-				InputTransparent = true,
-			};
-			ripple.ZIndex = 10;
-			pill.Add(ripple);
-
-			try
-			{
-				await Task.WhenAll(
-					ripple.ScaleToAsync(1, 260, Easing.CubicOut),
-					ripple.FadeToAsync(1, 70, Easing.CubicOut));
-
-				await ripple.FadeToAsync(0, 180, Easing.CubicIn);
-			}
-			finally
-			{
-				pill.Remove(ripple);
-			}
+			NativeRipple.Play(
+				view,
+				position?.X ?? (pill.Width / 2),
+				position?.Y ?? (pill.Height / 2));
+#endif
 		}
 
-		/// <summary>The Material state layer colour of the theme: the on-surface role, mostly transparent.</summary>
-		private static Color RippleColor()
-		{
-			bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-			return Themed("OnSurface", dark ? "#ECE0DA" : "#201B17").WithAlpha(0.10f);
-		}
 
 		/// <summary>Re-reads the labels, the colours and the icons; the theme or the language changed.</summary>
 		public void Refresh()
