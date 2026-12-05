@@ -15,25 +15,25 @@ namespace WkcCommunicator;
 /// animation. Moving the real view instead would leave the area it uncovered unpainted for a few frames,
 /// which showed up as a black strip, and it would make the shell resize the page during the animation.
 ///
-/// The motion follows the curve and the duration the platform uses for the flyout of a wide window
-/// (quintic ease out, 250 ms, see <c>ViewDragHelper</c>), and it is animated by hand instead of with
-/// <see cref="ViewPropertyAnimator"/>: an animator honours the developer setting "Animator duration
-/// scale", so with that scale at 0 the bar of a narrow window would jump instead of slide, while the
-/// flyout of a wide one still slides.
+/// The motion is animated by hand instead of with <see cref="ViewPropertyAnimator"/>: an animator honours
+/// the developer setting "Animator duration scale", so with that scale at 0 the bar of a narrow window
+/// would jump instead of slide, while the flyout of a wide one still slides.
 /// </summary>
 internal static class ShellTabBarAnimator
 {
-	// The duration and the curve of ViewDragHelper, which animates the flyout of a wide window.
 	private const int DurationMilliseconds = 300;
 
-	// The pictures that currently slide; a new animation removes them first, so two cannot pile up.
+	// The pictures that currently slide; a new animation removes them first, so two cannot pile up. The
+	// generation rejects the deferred work of an animation that was replaced in the meantime.
 	private static ImageView? _pendingBar;
 	private static ImageView? _pendingRail;
+	private static int _generation;
 
-	/// <summary>Hides the bottom tab bar with a slide down.</summary>
+	/// <summary>Hides the bottom tab bar.</summary>
 	/// <param name="hide">Applies the visibility the shell owns.</param>
 	public static void AnimateOut(Action hide)
 	{
+		int generation = ++_generation;
 		RemovePending(ref _pendingBar);
 
 		if (FindBar() is not { } bar || !bar.IsShown)
@@ -43,20 +43,21 @@ internal static class ShellTabBarAnimator
 		}
 
 		bar.Alpha = 1f;
-		ImageView? snapshot = Snapshot(bar);
+		ImageView? snapshot = Snapshot(bar, out Action? update);
 		_pendingBar = snapshot;
 		hide();
 
-		if (snapshot is null)
+		if (snapshot is null || generation != _generation)
 			return;
 
-		Slide(snapshot, 0f, bar.Height > 0 ? bar.Height : FallbackDistance(), () => Remove(snapshot), 0);
+		Slide(snapshot, 0f, bar.Height > 0 ? bar.Height : FallbackDistance(), () => Remove(snapshot), 0, update);
 	}
 
 	/// <summary>Shows the bottom tab bar again with a slide up.</summary>
 	/// <param name="show">Makes the tab bar visible (the shell owns that property).</param>
 	public static void AnimateIn(Action show)
 	{
+		int generation = ++_generation;
 		RemovePending(ref _pendingBar);
 
 		if (FindBar() is not { } bar)
@@ -66,12 +67,31 @@ internal static class ShellTabBarAnimator
 		}
 
 		bar.Alpha = 1f;
-		ImageView? snapshot = Snapshot(bar);
-		_pendingBar = snapshot;
 		show();
 
-		// The bar is in place but keeps still: the picture of it animates.
+		// The bar is in place but keeps still: the picture of it animates, and it starts from the bottom.
 		bar.Alpha = 0f;
+
+		// Wait until the shell has laid the bar out at its place. After the window changed size while a
+		// page was open, the bar is shown with the layout of the old window: its picture would start in
+		// the middle of the window (the old bottom) and be corrected only a frame later.
+		bar.PostOnAnimation(new Java.Lang.Runnable(() => StartWhenPlaced(generation, bar, attemptsLeft: 30)));
+	}
+
+	/// <summary>Starts the appear animation once the bar sits at the bottom of the window.</summary>
+	private static void StartWhenPlaced(int generation, BottomNavigationView bar, int attemptsLeft)
+	{
+		if (generation != _generation || bar.Alpha > 0f)
+			return;
+
+		if (attemptsLeft > 0 && !IsAtWindowBottom(bar))
+		{
+			bar.PostOnAnimation(new Java.Lang.Runnable(() => StartWhenPlaced(generation, bar, attemptsLeft - 1)));
+			return;
+		}
+
+		ImageView? snapshot = Snapshot(bar, out Action? update);
+		_pendingBar = snapshot;
 
 		if (snapshot is null)
 		{
@@ -86,7 +106,26 @@ internal static class ShellTabBarAnimator
 		{
 			Remove(snapshot);
 			bar.Alpha = 1f;
-		}, 400);
+		}, 400, update);
+	}
+
+	/// <summary>Whether the view is laid out at the bottom of the window.</summary>
+	private static bool IsAtWindowBottom(Android.Views.View view)
+	{
+		if (view.Width <= 0 || view.Height <= 0)
+			return false;
+
+		if (Platform.CurrentActivity?.Window?.DecorView is not { } decor)
+			return true;
+
+		int[] viewLocation = new int[2];
+		view.GetLocationOnScreen(viewLocation);
+
+		int[] decorLocation = new int[2];
+		decor.GetLocationOnScreen(decorLocation);
+
+		int bottom = (viewLocation[1] - decorLocation[1]) + view.Height;
+		return Math.Abs(bottom - decor.Height) <= 2;
 	}
 
 	/// <summary>Hides the rail of a wide window with a slide to the left.</summary>
@@ -94,26 +133,26 @@ internal static class ShellTabBarAnimator
 	/// <param name="hide">Closes the flyout the rail lives in.</param>
 	public static void AnimateRailOut(Android.Views.View rail, Action hide)
 	{
+		int generation = ++_generation;
 		RemovePending(ref _pendingRail);
 
 		int distance = rail.Width > 0 ? rail.Width : FallbackRailWidth();
-		ImageView? snapshot = Snapshot(rail);
+		ImageView? snapshot = Snapshot(rail, out Action? update);
 		_pendingRail = snapshot;
 		hide();
 
-		if (snapshot is null)
+		if (snapshot is null || generation != _generation)
 			return;
 
-		Slide(snapshot, -distance, 0f, () => Remove(snapshot), 0);
+		Slide(snapshot, -distance, 0f, () => Remove(snapshot), 0, update);
 	}
 
 	/// <summary>
 	/// Moves a view by <paramref name="deltaX"/>/<paramref name="deltaY"/> over
-	/// <see cref="DurationMilliseconds"/> with the quintic ease out of the flyout animation, using animation
-	/// frames of the view rather than an animator, so the developer setting "Animator duration scale" does
-	/// not change or skip it.
+	/// <paramref name="duration"/> with an ease out curve, using animation frames of the view rather than an
+	/// animator, so the developer setting "Animator duration scale" does not change or skip it.
 	/// </summary>
-	private static void Slide(Android.Views.View view, float deltaX, float deltaY, Action? finished = null, int duration = DurationMilliseconds)
+	private static void Slide(Android.Views.View view, float deltaX, float deltaY, Action? finished = null, int duration = DurationMilliseconds, Action? update = null)
 	{
 		float startX = view.TranslationX;
 		float startY = view.TranslationY;
@@ -122,6 +161,8 @@ internal static class ShellTabBarAnimator
 		Java.Lang.Runnable? step = null;
 		step = new Java.Lang.Runnable(() =>
 		{
+			update?.Invoke();
+
 			float progress = duration == 0 ? 1f : Math.Min(
 				1f,
 				(Android.OS.SystemClock.UptimeMillis() - startTime) / (float)duration);
@@ -130,9 +171,9 @@ internal static class ShellTabBarAnimator
 			view.TranslationX = startX + (deltaX * eased);
 			view.TranslationY = startY + (deltaY * eased);
 
-			// progress is clamped to one, so the comparison has to be strict: with "<=" the loop never
-			// ends, the picture stays on screen and the bar keeps the look it had when the picture was
-			// taken (the highlighted tab then never changes).
+			// progress is clamped to one, so the comparison has to be strict: with "<=" the loop would
+			// never end, the picture would stay on screen and the bar would keep the look it had when the
+			// picture was taken (the highlighted tab then never changes).
 			if (progress < 1f && view.Parent is not null)
 			{
 				view.PostOnAnimation(step!);
@@ -147,17 +188,12 @@ internal static class ShellTabBarAnimator
 		view.PostOnAnimation(step!);
 	}
 
-
-	/// <summary>The curve of <c>ViewDragHelper</c>: a ease out curve.</summary>
 	private static float EaseOut(float progress) =>
 		1 - MathF.Pow(2, -10 * progress);
 
-	/// <summary>Draws a view into a picture that is placed exactly where the view is.</summary>
-	private static ImageView? Snapshot(Android.Views.View source)
+	/// <summary>Draws a view into a bitmap of its current size.</summary>
+	private static Bitmap? Draw(Android.Views.View source, Android.Content.Context context)
 	{
-		if (source.Parent is not ViewGroup { Context: { } context })
-			return null;
-
 		if (source.Width <= 0 || source.Height <= 0)
 			return null;
 
@@ -171,27 +207,79 @@ internal static class ShellTabBarAnimator
 		using (var canvas = new Canvas(bitmap))
 			source.Draw(canvas);
 
-		var image = new ImageView(context);
-		image.SetImageBitmap(bitmap);
-		image.SetScaleType(ImageView.ScaleType.FitXy);
+		return bitmap;
+	}
 
-		int[] sourceLocation = new int[2];
-		source.GetLocationOnScreen(sourceLocation);
+	/// <summary>
+	/// Draws a view into a picture that is placed where the view is.
+	/// </summary>
+	/// <param name="source">The view to copy.</param>
+	/// <param name="update">
+	/// Keeps the picture on the view. The window can change size while an animation runs (free form or
+	/// split screen), and the layout of the view is often still the old one when its picture is taken;
+	/// with a fixed position the picture would appear in the middle of the new window, or below it. The
+	/// picture is drawn again when the size changes, because a stretched or squashed copy of the bar would
+	/// be visible for the whole animation.
+	/// </param>
+	private static ImageView? Snapshot(Android.Views.View source, out Action? update)
+	{
+		update = null;
+
+		if (source.Parent is not ViewGroup { Context: { } context })
+			return null;
 
 		if (Platform.CurrentActivity?.Window?.DecorView is not ViewGroup decor)
 			return null;
 
-		int[] decorLocation = new int[2];
-		decor.GetLocationOnScreen(decorLocation);
+		Bitmap? bitmap = Draw(source, context);
+		if (bitmap is null)
+			return null;
 
-		var parameters = new FrameLayout.LayoutParams(source.Width, source.Height)
-		{
-			LeftMargin = sourceLocation[0] - decorLocation[0],
-			TopMargin = sourceLocation[1] - decorLocation[1],
-		};
+		var image = new ImageView(context);
+		image.SetImageBitmap(bitmap);
+		image.SetScaleType(ImageView.ScaleType.FitXy);
 
+		var parameters = new FrameLayout.LayoutParams(bitmap.Width, bitmap.Height);
 		decor.AddView(image, parameters);
 		image.TranslationZ = 100f;
+
+		void Sync()
+		{
+			int[] sourceLocation = new int[2];
+			source.GetLocationOnScreen(sourceLocation);
+
+			int[] decorLocation = new int[2];
+			decor.GetLocationOnScreen(decorLocation);
+
+			int width = source.Width > 0 ? source.Width : parameters.Width;
+			int height = source.Height > 0 ? source.Height : parameters.Height;
+			int left = sourceLocation[0] - decorLocation[0];
+			int top = sourceLocation[1] - decorLocation[1];
+
+			if (parameters.Width == width
+				&& parameters.Height == height
+				&& parameters.LeftMargin == left
+				&& parameters.TopMargin == top)
+				return;
+
+			if (parameters.Width != width || parameters.Height != height)
+			{
+				Bitmap? redrawn = Draw(source, context);
+				if (redrawn is not null)
+				{
+					image.SetImageBitmap(redrawn);
+				}
+			}
+
+			parameters.Width = width;
+			parameters.Height = height;
+			parameters.LeftMargin = left;
+			parameters.TopMargin = top;
+			image.LayoutParameters = parameters;
+		}
+
+		update = Sync;
+		Sync();
 		return image;
 	}
 
@@ -217,6 +305,7 @@ internal static class ShellTabBarAnimator
 			if (FindBar() is { } bar)
 				bar.Alpha = 1f;
 		}
+
 		if (ReferenceEquals(_pendingRail, image))
 			_pendingRail = null;
 
