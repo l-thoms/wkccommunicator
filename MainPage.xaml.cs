@@ -351,7 +351,7 @@ namespace WkcCommunicator
 			}
 			if (Shell.Current is AppShell appShell)
 			{
-				appShell.ShellTabs.CurrentItem = appShell.ShellTabs.Items[1];
+				appShell.SelectTab(1);
 			}
 		}
 

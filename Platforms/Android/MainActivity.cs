@@ -22,6 +22,7 @@ namespace WkcCommunicator
             SetTheme(Resource.Style.AppTheme_NoActionBar);
             base.OnCreate(savedInstanceState);
 
+            _nightMode = IsNightMode(Resources?.Configuration);
             // A recreated activity builds a new window: the popup of the previous window is gone without
             // reporting its dismissal, so its popup lease has to be dropped here, otherwise no popup
             // could be opened again (see App.ResetPopupLease).
@@ -33,6 +34,33 @@ namespace WkcCommunicator
             // the icon set and the darkened tone are applied here as soon as such a window exists.
             SupportFragmentManager.RegisterFragmentLifecycleCallbacks(new DialogStatusBarCallbacks(this), false);
         }
+
+        // Whether the theme was dark when the activity was created, to notice a later theme switch.
+        private bool _nightMode;
+
+        /// <summary>
+        /// Rebuilds the activity when the system switches between light and dark mode while the app runs.
+        ///
+        /// The Material widgets (the Shell tab bar and its active indicator among them) resolve their
+        /// colours from the theme when they are created, so a live switch leaves those colours stale. The
+        /// activity declares that it handles the ui mode change itself (see the ConfigurationChanges of
+        /// the Activity attribute), so Android does not recreate it; doing that here re-resolves every
+        /// resource with the new qualifiers, as a rotation would have done natively.
+        /// </summary>
+        public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
+        {
+            base.OnConfigurationChanged(newConfig);
+
+            bool night = IsNightMode(newConfig);
+            if (night == _nightMode)
+                return;
+
+            _nightMode = night;
+            Recreate();
+        }
+
+        private static bool IsNightMode(Android.Content.Res.Configuration? configuration) =>
+            (configuration?.UiMode & Android.Content.Res.UiMode.NightMask) == Android.Content.Res.UiMode.NightYes;
 
         /// <summary>
         /// Re-applies the status bar color of the running window. Called on every resume because

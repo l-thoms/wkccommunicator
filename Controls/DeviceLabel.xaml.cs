@@ -675,10 +675,14 @@ public partial class DeviceLabel : ContentView
 			_ => DeviceInfo.Name
 		};
 		CardTitleLabel.Opacity = DeviceInfo.Signal < 0 && !IsConnected && !IsConnecting ? 0.4 : 1;
+		// Optimize font size for phones
+		CardTitleLabel.FontSize = Math.Min(48, Width / 12);
+		CardAddressLabel.FontSize = Math.Min(20, Width / 24);
 
 		var elementsLabel = new Label[] { CardElementsLabel1, CardElementsLabel2 };
 		for (int i = 0; i < 2; i++)
 		{
+			elementsLabel[i].FontSize = CardAddressLabel.FontSize;
 			if (i >= preference.CardElements.Count)
 			{
 				elementsLabel[i].Text = null;
@@ -792,5 +796,10 @@ public partial class DeviceLabel : ContentView
 	{
 		Selected?.Invoke(this, new DeviceSelectedEventArgs(this.DeviceInfo));
 	}
+
+	private void DeviceLabel_SizeChanged(object sender, EventArgs e)
+	{
+		Update();
+    }
 }
 

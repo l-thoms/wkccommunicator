@@ -4,7 +4,6 @@
              xmlns:res="clr-namespace:WkcCommunicator.Resources"
              x:Class="WkcCommunicator.PreferencePage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-             Shell.TabBarIsVisible="False"
              Title="{x:Static res:AppResources.Application_PreferencePage}">
 	<ScrollView>
 		<VerticalStackLayout MaximumWidthRequest="800">

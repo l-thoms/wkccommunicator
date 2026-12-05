@@ -1,26 +1,44 @@
-﻿<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <Shell
     x:Class="WkcCommunicator.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:WkcCommunicator"
+    xmlns:controls="clr-namespace:WkcCommunicator.Controls"
     xmlns:res="clr-namespace:WkcCommunicator.Resources"
     xmlns:utils="clr-namespace:WkcCommunicator.Utils"
-    Title="WKC Communicator">
+    Title="WKC Communicator"
+    FlyoutBehavior="Disabled"
+    FlyoutBackdrop="Transparent"
+    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+
+	<!--
+		The rail is the landscape form of the tabs: a wide window keeps the bottom tab bar out of the way
+		and shows the destinations on the left instead (see AppShell.xaml.cs). In portrait the flyout is
+		disabled and the regular bottom tab bar is used.
+	-->
+	<Shell.FlyoutContent>
+		<controls:NavigationRail x:Name="Rail" />
+	</Shell.FlyoutContent>
+
 	<Shell.ToolbarItems>
 		<ToolbarItem x:Name="PreferenceToolbarItem" Clicked="ToolbarItem_Clicked"/>
 	</Shell.ToolbarItems>
 	<TabBar x:Name="ShellTabs" x:FieldModifier="public">
 		<ShellContent x:Name="DiscoveryTab"
+            Route="discovery"
             Title="{x:Static res:AppResources.AppShell_Discovery}"
             ContentTemplate="{DataTemplate local:MainPage}" />
 		<ShellContent x:Name="ChatTab"
+            Route="chat"
             Title="{x:Static res:AppResources.AppShell_Chat}"
             ContentTemplate="{DataTemplate local:ChatPage}" />
 		<ShellContent x:Name="MyDeviceTab"
+            Route="mydevice"
             Title="{x:Static res:AppResources.AppShell_MyDevice}"
             ContentTemplate="{DataTemplate local:MyDevicePage}"/>
 		<ShellContent x:Name="SettingsTab"
+            Route="settings"
             Title="{x:Static res:AppResources.AppShell_DeviceSettings}"
             ContentTemplate="{DataTemplate local:DeviceSettingsPage}"/>
 	</TabBar>

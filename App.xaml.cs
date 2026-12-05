@@ -83,6 +83,7 @@ namespace WkcCommunicator
 				var shape = new Microsoft.Maui.Controls.Shapes.RoundRectangle();
 				shape.CornerRadius = 24;
 				shape.StrokeThickness = 0;
+				shape.Margin = 24;
 				popupOptions.Shape = shape;
 				popup.Content = content;
 				Task show = parent.ShowPopupAsync(popup, popupOptions);

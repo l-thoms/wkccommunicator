@@ -29,7 +29,31 @@ add other platforms are welcome as long as the Android build and the protocol be
    copy the children, `Clear()` the layout, then disconnect.
 6. **Popups go through `App.ShowCommonPopupAsync` / `App.ClosePopupSafeAsync`.** They share one
    screen: a second popup shown while the previous one is dismissing crashes the window.
-7. **Table reloads are coalesced and serialized.** `AdapterManager` debounces whole-table
+7. **The shell chrome follows the shape of the window.** A wide (landscape) window shows
+   `Controls/NavigationRail.cs` as a locked-open flyout and hides the bottom tab bar; a narrow one
+   keeps the tab bar and disables the flyout (`AppShell.UpdateLayoutMode` / `ApplyChrome`). The rail
+   only raises a selection request, the shell owns the selected destination, so both always agree.
+   `Shell.FlyoutWidth` must stay `NavigationRail.RailWidth`. Both navigation forms use the same
+   Material roles (primary for the selected item, on-surface-variant for the rest, a
+   secondary-container active indicator), so the rail and the tab bar look identical; both leave and
+   enter with a slide (the rail's flyout animation, the tab bar through
+   `Platforms/Android/ShellTabBarAnimator.cs`, which slides a snapshot of the bar over the window,
+   because moving the real bar left its area unpainted for a few frames). A pushed page paints over
+   the whole window, so the preferences page hides the bar through the shell and
+   `AppShell.PlayTabBarExit` slides it out first; the rail is hidden the same way
+   (`ShellTabBarAnimator.AnimateRailOut`) while the flyout closes and the push starts, and the picture
+   of the rail covers the column the shell gives back, which otherwise flashed black for a frame.
+   The rail shows the Material touch ripple itself (`NavigationRail.PlayRipple`), inside the pill of
+   the item, because it is drawn by MAUI inside the flyout and has no native surface.
+   `Shell.FlyoutBackdrop` is transparent: closing the flyout otherwise painted its dim layer over the
+   page for a moment, which read as a translucent black flash.
+8. **A live light/dark switch rebuilds the activity.** The Material widgets resolve their theme
+   colors when they are created, and the activity declares `ConfigChanges.UiMode`, so
+   `MainActivity.OnConfigurationChanged` recreates the activity when the night mode changed.
+   New drawing code must read the theme through `IconsHelper.GetResourceColor` / `AppThemeBinding`
+   and subscribe to `Application.RequestedThemeChanged` when it renders images, so a rebuild is not
+   needed for it.
+9. **Table reloads are coalesced and serialized.** `AdapterManager` debounces whole-table
    notifications (private `RequestTableReload`), pages run at most one clear+load at a time, and
    `InsetTableToLayout` removes an old copy of the same table before adding a new one.
 
@@ -65,6 +89,7 @@ to**, not by a message field:
 | --- | --- |
 | `Utils/AdapterManager*.cs` | Process-wide singleton (`AdapterManager.Current`): BLE transport, handshake, device registry, tables, popups, reconnect |
 | `Controls/DeviceLabel.*` | One device row; classic and card appearance |
+| `Controls/NavigationRail.cs` | Material 3 navigation rail: the shell destinations in a wide (landscape) window |
 | `Controls/TableItemControl.cs` | One row of a shortcut/settings table (switch, number, picker, action, text) |
 | `Controls/TableGroupBorder.cs` | One table group |
 | `MainPage`, `MyDevicePage`, `DeviceSettingsPage`, `PreferencePage` | UI; pages never touch the adapter directly |

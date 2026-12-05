@@ -126,7 +126,11 @@ internal sealed class Options
 		};
 	}
 
-	/// <summary>Reads the on-surface colours of the theme, which the icons are drawn in by default.</summary>
+	/// <summary>
+	/// Reads the colours an icon is drawn in by default: the on-surface roles of the theme (including the
+	/// variant role, which MD3 uses for an unselected navigation item) and the on-secondary-container role
+	/// used by a selected navigation item.
+	/// </summary>
 	private static IEnumerable<uint> ReadThemeColors(string path)
 	{
 		if (!File.Exists(path))
@@ -135,7 +139,7 @@ internal sealed class Options
 		foreach (System.Xml.Linq.XElement element in System.Xml.Linq.XDocument.Load(path).Descendants())
 		{
 			string? key = element.Attribute(System.Xml.Linq.XName.Get("Key", "http://schemas.microsoft.com/winfx/2009/xaml"))?.Value;
-			if (key is null || !key.StartsWith("OnSurface", StringComparison.Ordinal) || key.Contains("Variant", StringComparison.Ordinal))
+			if (key is null || !IsIconThemeColor(key))
 				continue;
 
 			if (TryParseColor(element.Value, out uint color))
@@ -143,6 +147,15 @@ internal sealed class Options
 		}
 	}
 
+	/// <summary>
+	/// True for the colour roles an icon may be drawn in: the on-surface roles (a plain navigation item
+	/// uses the variant role) and the primary role, which a selected navigation item uses like the native
+	/// Material 3 bottom tab bar does.
+	/// </summary>
+	private static bool IsIconThemeColor(string key) =>
+		key.StartsWith("OnSurface", StringComparison.Ordinal) ||
+		key.Equals("Primary", StringComparison.Ordinal) ||
+		key.Equals("PrimaryDark", StringComparison.Ordinal);
 	private static bool TryParseColor(string text, out uint color)
 	{
 		color = 0;

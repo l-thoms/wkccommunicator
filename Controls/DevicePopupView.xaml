@@ -6,7 +6,7 @@
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
              xmlns:utils="clr-namespace:WkcCommunicator.Utils"
 			 BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
-	<VerticalStackLayout WidthRequest="420" Padding="0, 0, 0, 12">
+	<VerticalStackLayout MaximumWidthRequest="420" Padding="0, 0, 0, 12">
 		<Grid x:Name="TitleGrid" Padding="24">
 			<Label FontSize="Title" FontAttributes="Bold" x:Name="DeviceNameLabel"/>
 		</Grid>

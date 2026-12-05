@@ -4,7 +4,8 @@
              x:Class="WkcCommunicator.Controls.DeviceLabel"
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
-			 x:Name="root">
+			 x:Name="root"
+			 SizeChanged="DeviceLabel_SizeChanged">
 	<Grid Margin="24, 0, 24, 24" >
 		<Grid HeightRequest="120" RowDefinitions="*" ColumnDefinitions="90, *" IsVisible="{Binding IsClassic, Source={x:Reference root}}">
 			<Grid Grid.Column="0">

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
         The Shell navigation bar is rendered by MAUI as a Material AppBarLayout whose default
@@ -95,11 +95,11 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
 
-        <!-- MainActivity switches to this theme while it starts, so the launch window (the splash
-             background plus the app icon) has to be declared here as well: otherwise the dark theme
-             would fall back to its own dark window background and the splash would turn black while
-             the icon keeps its orange background. -->
-        <item name="android:windowBackground">@drawable/maui_splash</item>
+        <!-- The launch window uses Maui.SplashTheme (see the Activity attribute); this theme is the one the
+             app runs on. Its window background has to be the page surface: the bottom tab bar slides out
+             over it, and the area that the animation uncovers would otherwise flash the (dark) window
+             background for those frames. -->
+        <item name="android:windowBackground">@color/colorSurface</item>
         <item name="android:windowSplashScreenBackground">@color/maui_splash_color</item>
     </style>
 </resources>
