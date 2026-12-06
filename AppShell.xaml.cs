@@ -69,6 +69,11 @@ namespace WkcCommunicator
 
 			window.SizeChanged -= Window_SizeChanged;
 			window.SizeChanged += Window_SizeChanged;
+
+			// Coming back from another app has to find the chrome as it was: an interrupted navigation may
+			// have left it hidden, and it stayed hidden until the window was rotated.
+			window.Resumed -= Window_Resumed;
+			window.Resumed += Window_Resumed;
 			UpdateLayoutMode(window.Width, window.Height);
 		}
 
@@ -166,6 +171,34 @@ namespace WkcCommunicator
 			{
 				_switchingDestination = false;
 			}
+		}
+
+		private void Window_Resumed(object? sender, EventArgs e) => ReconcileChrome();
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+			ReconcileChrome();
+		}
+
+		/// <summary>
+		/// Applies the chrome that belongs to the page which is shown right now, whatever happened before.
+		/// A navigation that is interrupted before its animation ends never reports a navigation, so the
+		/// toolbar items, the tab bar and the rail are put back from the state of the shell instead of from
+		/// the callbacks of the animation that was cut off.
+		/// </summary>
+		private void ReconcileChrome()
+		{
+#if ANDROID
+			ShellTabBarAnimator.Restore();
+#endif
+			if (Navigation.NavigationStack.Count > 1)
+				HideToolbarItems();
+			else
+				RevealToolbarItems();
+
+			ApplyChrome();
+			SyncRailSelection();
 		}
 
 		// True while a destination switch is leaving a pushed page.
@@ -286,12 +319,23 @@ namespace WkcCommunicator
 				if (_wide)
 					HideRail();
 
+				// A push that is interrupted (a back press before the transition ends) never reports a
+				// navigation, so the chrome is put back on its own shortly after, whatever happens to it.
+				_ = ReconcileChromeLaterAsync();
+
 				await this.Navigation.PushAsync(PreferencePage);
 			}
 			finally
 			{
 				_preferenceOpening = false;
 			}
+		}
+
+		/// <summary>Puts the chrome back after a moment, should the navigation never settle.</summary>
+		private async Task ReconcileChromeLaterAsync()
+		{
+			await Task.Delay(700);
+			ReconcileChrome();
 		}
 
 		/// <summary>Slides the rail of a wide window out and closes the flyout it lives in.</summary>
@@ -358,15 +402,6 @@ namespace WkcCommunicator
 			}
 		}
 
-		private void AppShell_Navigated(object? sender, ShellNavigatedEventArgs e)
-		{
-			if (Navigation.NavigationStack.Count > 1)
-				HideToolbarItems();
-			else
-				RevealToolbarItems();
-
-			ApplyChrome();
-			SyncRailSelection();
-		}
+		private void AppShell_Navigated(object? sender, ShellNavigatedEventArgs e) => ReconcileChrome();
 	}
 }

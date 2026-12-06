@@ -1,4 +1,4 @@
-﻿using Android.Graphics;
+using Android.Graphics;
 using Android.Views;
 using Android.Widget;
 using Google.Android.Material.BottomNavigation;
@@ -126,6 +126,21 @@ internal static class ShellTabBarAnimator
 
 		int bottom = (viewLocation[1] - decorLocation[1]) + view.Height;
 		return Math.Abs(bottom - decor.Height) <= 2;
+	}
+
+	/// <summary>
+	/// Drops every picture and gives the views back. A navigation that is interrupted before its animation
+	/// ends (a back press during the transition, a second navigation) can leave a picture on screen or the
+	/// bar transparent, and the chrome would stay invisible until something else refreshed it.
+	/// </summary>
+	public static void Restore()
+	{
+		_generation++;
+		RemovePending(ref _pendingBar);
+		RemovePending(ref _pendingRail);
+
+		if (FindBar() is { } bar)
+			bar.Alpha = 1f;
 	}
 
 	/// <summary>Hides the rail of a wide window with a slide to the left.</summary>
