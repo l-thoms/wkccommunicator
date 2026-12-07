@@ -21,6 +21,7 @@ namespace WkcCommunicator
 			// makes the page underneath taller and would leave it scrolled by the tab bar height.
 			ScrollPositionKeeper.Attach(this);
 			this.Navigated += AppShell_Navigated;
+			this.Navigating += AppShell_Navigating;
 
 			// Icons are drawn from the icon font. The shell does not tint the toolbar icon, so it follows the
 			// theme and is rendered again when the theme changes; the tab bar tints its own icons, so they are
@@ -400,6 +401,52 @@ namespace WkcCommunicator
 
 				HiddenToolbarItems.Remove(toolbarItem);
 			}
+		}
+
+		// True while the navigation that a popup interrupted is started again.
+		private bool _replayingNavigation;
+
+		/// <summary>
+		/// A navigation that runs while a popup is showing (or is still opening) is pushed on the popup page:
+		/// it comes in from the bottom and without the toolbar, and the popup only appears after it. The popup
+		/// is closed first and the same navigation then runs on the shell, which gives it its normal
+		/// transition and its title bar.
+		/// </summary>
+		private void AppShell_Navigating(object? sender, ShellNavigatingEventArgs e)
+		{
+			if (_replayingNavigation || !PopupPresenter.IsOpen)
+				return;
+
+			string location = e.Target?.Location?.OriginalString ?? "";
+
+			// The popup is shown through a shell route of its own; it is not a navigation of the user.
+			if (location.Contains("PopupPage", StringComparison.OrdinalIgnoreCase))
+				return;
+			if (!e.CanCancel)
+				return;
+
+			e.Cancel();
+
+			if (string.IsNullOrEmpty(location))
+				return;
+
+			_replayingNavigation = true;
+			Dispatcher.Dispatch(async () =>
+			{
+				try
+				{
+					await PopupPresenter.CloseCurrentAsync();
+					await GoToAsync(location);
+				}
+				catch (Exception ex)
+				{
+					Debug.WriteLine($"Replaying the navigation after a popup failed: {ex.Message}");
+				}
+				finally
+				{
+					_replayingNavigation = false;
+				}
+			});
 		}
 
 		private void AppShell_Navigated(object? sender, ShellNavigatedEventArgs e) => ReconcileChrome();

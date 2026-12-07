@@ -95,6 +95,24 @@ namespace WkcCommunicator
             return new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, colorResource));
         }
 
+        /// <summary>
+        /// Intercepts the back key of a popup window and closes the popup with its transition instead of
+        /// letting the window dismiss itself in a single frame. Returning <c>false</c> keeps the ordinary
+        /// behaviour of every other dialog.
+        /// </summary>
+        sealed class PopupBackKeyListener : Java.Lang.Object, Android.Content.IDialogInterfaceOnKeyListener
+        {
+            public bool OnKey(Android.Content.IDialogInterface? dialog, Android.Views.Keycode keyCode, Android.Views.KeyEvent? keyEvent)
+            {
+                // A dialog dismisses itself on the key up event, and the tracking that it needs is started
+                // on the key down event, so consuming the down event is enough to take the key over.
+                if (keyCode != Android.Views.Keycode.Back || keyEvent is null || keyEvent.Action != Android.Views.KeyEventActions.Down)
+                    return false;
+
+                return App.ClosePopupFromGesture();
+            }
+        }
+
         sealed class DialogStatusBarCallbacks : FragmentManager.FragmentLifecycleCallbacks
         {
             readonly MainActivity _activity;
@@ -117,6 +135,11 @@ namespace WkcCommunicator
                 // light icon set. Without this a floating popup keeps the dark icons of the
                 // activity theme and they disappear into the darkened bar.
                 WindowCompat.GetInsetsController(window, window.DecorView).AppearanceLightStatusBars = false;
+
+                // The window of a popup dismisses itself on the back key in a single frame. Taking the
+                // key over lets the popup collapse with the transition its own buttons use; other
+                // dialogs are unaffected, because the listener only answers while a popup is open.
+                dialogFragment.Dialog.SetOnKeyListener(new PopupBackKeyListener());
 
                 // A full screen dialog already dims the status bar through its own dim layer, but a
                 // floating popup's dim stops below it. Painting the dimmed tone here gives both the
