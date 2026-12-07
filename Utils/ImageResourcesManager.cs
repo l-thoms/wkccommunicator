@@ -1,5 +1,6 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -17,28 +18,76 @@ namespace WkcCommunicator.Utils
 	/// Downloads and caches the card background images advertised by the devices.
 	///
 	/// Every image is identified by the SHA-256 hash of the URL it came from and stored as
-	/// "hash.jpg" in the cache directory. Two lists decide how long an image is kept:
-	/// temporary keys (images of devices that are only being scanned) expire after
-	/// <see cref="TemporaryLifetime"/>, permanent keys (images of saved devices) are kept as long as
-	/// the device is saved. Both lists survive a restart through the <see cref="PreferenceKey"/>
-	/// preference, and unused files are deleted from the cache directory whenever the manager starts
-	/// or a key is forgotten.
+	/// "hash.webp" (or "hash.png" when the platform cannot write a transparent WebP) in the cache
+	/// directory. Two lists decide how long an image is kept: temporary keys (images of devices that
+	/// are only being scanned) expire after <see cref="TemporaryLifetime"/>, permanent keys (images of
+	/// saved devices) are kept as long as the device is saved. Both lists survive a restart through the
+	/// <see cref="PreferenceKey"/> preference, and unused files are deleted from the cache directory
+	/// whenever the manager starts or a key is forgotten.
 	/// </summary>
 	public class ImageResourcesManager
 	{
 		private const string PreferenceKey = "ImageResources";
 		private const string CacheDirectoryName = "images";
-		private const string CachedExtension = ".jpg";
+		private const string CachedExtension = ".webp";
+		private const string AlphaExtension = ".png";
+
+		// The cache used to be stored as jpg; those files are not read anymore and are only deleted.
+		private const string LegacyExtension = ".jpg";
+
+		// A transparent image keeps its alpha in a lossless WebP, and in a PNG where the platform cannot
+		// write one; an opaque image is stored as a lossy WebP.
+		private static readonly string[] CachedExtensions = { CachedExtension, AlphaExtension };
 
 		/// <summary>Temporary images are valid for 7 days.</summary>
 		public static readonly TimeSpan TemporaryLifetime = TimeSpan.FromDays(7);
 
 		/// <summary>Images larger than this are scaled down proportionally before they are stored.</summary>
 		private const int MaxImageSize = 1280;
-		private const int JpegQuality = 90;
+		private const int ImageQuality = 90;
+
+		/// <summary>
+		/// Limit of an image that has to be stored as a PNG, which is what a platform without a
+		/// transparent lossy WebP falls back to; a PNG is large, so it is kept small.
+		/// </summary>
+		private const int MaxFallbackImageSize = 640;
 		private const int LumaSampleSteps = 5;
 
-		private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+		/// <summary>
+		/// Whether this platform keeps the alpha channel of a lossy WebP. Current Android versions do,
+		/// and an old one drops it silently, which would store the colour of the cut-out area (a green
+		/// background, for example) and paint the whole card with it.
+		/// </summary>
+		private static readonly Lazy<bool> WebpKeepsAlpha = new(ProbeWebpAlpha);
+
+		private static bool ProbeWebpAlpha()
+		{
+			try
+			{
+				using var probe = ABitmap.CreateBitmap(2, 2, ABitmap.Config.Argb8888!)!;
+				probe.SetPixel(0, 0, AColor.Argb(0, 0, 0, 0));
+				probe.SetPixel(1, 0, AColor.Argb(255, 255, 0, 0));
+				probe.SetPixel(0, 1, AColor.Argb(255, 0, 255, 0));
+				probe.SetPixel(1, 1, AColor.Argb(255, 0, 0, 255));
+
+				using var buffer = new MemoryStream();
+				if (!probe.Compress(ABitmap.CompressFormat.Webp!, ImageQuality, buffer))
+					return false;
+
+				byte[] encoded = buffer.ToArray();
+				using var decoded = ABitmapFactory.DecodeByteArray(encoded, 0, encoded.Length,
+					new ABitmapFactory.Options { InPreferredConfig = ABitmap.Config.Argb8888! });
+
+				return decoded is { HasAlpha: true } && (int)((uint)decoded.GetPixel(0, 0) >> 24) == 0;
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Failed to probe the WebP alpha support: {ex.Message}");
+				return false;
+			}
+		}
+
+		private static readonly HttpClient Http = CreateHttpClient();
 		private static readonly ConcurrentDictionary<string, Task<bool>> PendingDownloads = new();
 
 		private static ImageResourcesManager? _current = null;
@@ -81,12 +130,44 @@ namespace WkcCommunicator.Utils
 			Cleanup();
 		}
 
+		/// <summary>
+		/// The client of the card images. A background image URL is often a CDN address that answers with
+		/// a redirect and a WebP, so redirects are followed, compressed responses are accepted, and the
+		/// request identifies itself: some CDNs answer an empty user agent with an error page.
+		/// </summary>
+		private static HttpClient CreateHttpClient()
+		{
+			var handler = new HttpClientHandler
+			{
+				AllowAutoRedirect = true,
+				AutomaticDecompression = DecompressionMethods.All,
+			};
+
+			var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+			client.DefaultRequestHeaders.UserAgent.ParseAdd("WKCCommunicator");
+			client.DefaultRequestHeaders.Accept.ParseAdd("image/webp, image/png, image/jpeg, image/*;q=0.8");
+			return client;
+		}
+
 		public static byte[] Hash(string key) => SHA256.HashData(Encoding.UTF8.GetBytes(key));
 
 		public static string CacheDirectory => Path.Combine(FileSystem.CacheDirectory, CacheDirectoryName);
 
-		private static string PathOf(byte[] hash) =>
-			Path.Combine(CacheDirectory, Convert.ToHexString(hash).ToLowerInvariant() + CachedExtension);
+		private static string PathOf(byte[] hash, string extension) =>
+			Path.Combine(CacheDirectory, Convert.ToHexString(hash).ToLowerInvariant() + extension);
+
+		/// <summary>The cached file of an image, whichever format it was stored in, or null.</summary>
+		private static string? ExistingPath(byte[] hash)
+		{
+			foreach (string extension in CachedExtensions)
+			{
+				string path = PathOf(hash, extension);
+				if (File.Exists(path))
+					return path;
+			}
+
+			return null;
+		}
 
 		private static bool SameHash(byte[] left, byte[] right) => left.AsSpan().SequenceEqual(right);
 
@@ -166,8 +247,8 @@ namespace WkcCommunicator.Utils
 			if (!Contains(hash))
 				return null;
 
-			string path = PathOf(hash);
-			if (!File.Exists(path))
+			string? path = ExistingPath(hash);
+			if (path is null)
 				return null;
 
 			int index = IndexOfTemporary(hash);
@@ -183,9 +264,10 @@ namespace WkcCommunicator.Utils
 		public async Task<ImageSource?> GetImageAsync(string key)
 		{
 			// If the hash is not saved, automatically append to temporary hashes
-			// If image is not cached, automatically download image and save as jpg format (quality=90%, use white background if the image has transparency)
+			// If image is not cached, automatically download it and store it as a WebP (quality=90%, the
+			// alpha channel is kept so the card background shows through the image)
 			// If downloaded image's size is over than 1280px, resize the image proportionally before saving
-			// File name: hash.jpg
+			// File name: hash.webp
 			if (string.IsNullOrWhiteSpace(key))
 				return null;
 
@@ -219,8 +301,8 @@ namespace WkcCommunicator.Utils
 		/// </summary>
 		public ABitmap? GetCanvasBitmap(byte[] hash)
 		{
-			string path = PathOf(hash);
-			if (!File.Exists(path))
+			string? path = ExistingPath(hash);
+			if (path is null)
 				return null;
 
 			try
@@ -237,14 +319,16 @@ namespace WkcCommunicator.Utils
 
 		/// <summary>
 		/// Overall brightness (0 dark - 1 bright) of a cached image, sampled from a grid of points.
+		/// Transparent points are skipped, so a cut-out image is judged by the part that is drawn.
 		/// Returns null when the image is not cached.
 		/// </summary>
 		public double? GetImageLuma(string key)
-		{			if (string.IsNullOrWhiteSpace(key))
+		{
+			if (string.IsNullOrWhiteSpace(key))
 				return null;
 
-			string path = PathOf(Hash(key));
-			if (!File.Exists(path))
+			string? path = ExistingPath(Hash(key));
+			if (path is null)
 				return null;
 
 			try
@@ -263,6 +347,11 @@ namespace WkcCommunicator.Utils
 					{
 						int px = Math.Clamp(x * (bitmap.Width - 1) / (LumaSampleSteps + 1), 0, bitmap.Width - 1);
 						int argb = bitmap.GetPixel(px, py);
+
+						// The colour of a fully transparent pixel says nothing about the card.
+						if (((argb >> 24) & 0xFF) < 128)
+							continue;
+
 						total += 0.2126 * ((argb >> 16) & 0xFF) + 0.7152 * ((argb >> 8) & 0xFF) + 0.0722 * (argb & 0xFF);
 						count++;
 					}
@@ -280,9 +369,12 @@ namespace WkcCommunicator.Utils
 		{
 			try
 			{
-				string path = PathOf(hash);
-				if (File.Exists(path))
-					File.Delete(path);
+				foreach (string extension in CachedExtensions)
+				{
+					string path = PathOf(hash, extension);
+					if (File.Exists(path))
+						File.Delete(path);
+				}
 			}
 			catch (Exception ex)
 			{
@@ -297,7 +389,7 @@ namespace WkcCommunicator.Utils
 				using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
 				if (!response.IsSuccessStatusCode)
 				{
-					Debug.WriteLine($"Image download failed: {response.StatusCode} {url}");
+					Debug.WriteLine($"Image download failed: {response.StatusCode} {url} (final: {response.RequestMessage?.RequestUri})");
 					return false;
 				}
 
@@ -306,52 +398,117 @@ namespace WkcCommunicator.Utils
 					await stream.CopyToAsync(buffer);
 
 				byte[] data = buffer.ToArray();
-				using var decoded = ABitmapFactory.DecodeByteArray(data, 0, data.Length);
+
+				// The alpha channel has to survive the decode: Android 13 answers some WebP images with a
+				// bitmap that has no alpha when the decoder is left to choose the pixel format, and the
+				// colour of the cut-out pixels (a green background behind the subject, for example) then
+				// reached the stored image, which made the whole card green.
+				using var options = new ABitmapFactory.Options
+				{
+					InPreferredConfig = ABitmap.Config.Argb8888!,
+					InScaled = false,
+					InMutable = false,
+				};
+
+				using var decoded = ABitmapFactory.DecodeByteArray(data, 0, data.Length, options);
 				if (decoded == null)
 				{
-					Debug.WriteLine($"Image could not be decoded: {url}");
+					Debug.WriteLine($"Image could not be decoded: {url} (final: {response.RequestMessage?.RequestUri})");
 					return false;
 				}
 
+				// A transparent image that has to fall back to PNG is kept smaller: a PNG of a large
+				// picture would need more space than the picture is worth.
+				bool asPng = decoded.HasAlpha && !WebpKeepsAlpha.Value;
+				int maxSize = asPng ? MaxFallbackImageSize : MaxImageSize;
+
 				double scale = 1.0;
 				int longestSide = Math.Max(decoded.Width, decoded.Height);
-				if (longestSide > MaxImageSize)
-					scale = (double)MaxImageSize / longestSide;
+				if (longestSide > maxSize)
+					scale = (double)maxSize / longestSide;
 
 				int width = Math.Max(1, (int)Math.Round(decoded.Width * scale));
 				int height = Math.Max(1, (int)Math.Round(decoded.Height * scale));
 
-				// A jpg has no transparency, so transparent images are composited on white first.
-				ABitmap? composited = null;
+				ABitmap? scaled = null;
 				try
 				{
 					ABitmap output = decoded;
-					if (width != decoded.Width || height != decoded.Height || decoded.HasAlpha)
+					if (width != decoded.Width || height != decoded.Height)
 					{
-						composited = ABitmap.CreateBitmap(width, height, ABitmap.Config.Argb8888!)!;
-						using var canvas = new ACanvas(composited);
-						canvas.DrawColor(AColor.White);
+						// The scaled copy stays transparent: the image is not composited on a colour, so
+						// the card background shows through it.
+						scaled = ABitmap.CreateBitmap(width, height, ABitmap.Config.Argb8888!)!;
+						using var canvas = new ACanvas(scaled);
 						using var paint = new APaint { FilterBitmap = true };
 						canvas.DrawBitmap(decoded, null, new ARect(0, 0, width, height), paint);
-						output = composited;
+						output = scaled;
 					}
 
 					Directory.CreateDirectory(CacheDirectory);
-					using var file = File.Create(PathOf(hash));
-					output.Compress(ABitmap.CompressFormat.Jpeg!, JpegQuality, file);
+					string extension = Store(output, hash);
+					if (extension.Length == 0)
+					{
+						Debug.WriteLine($"Image could not be stored: {url}");
+						return false;
+					}
+
+					return true;
 				}
 				finally
 				{
-					composited?.Dispose();
+					scaled?.Dispose();
 				}
-
-				return true;
 			}
 			catch (Exception ex)
 			{
-				Debug.WriteLine($"Image download failed: {ex.Message}");
+				Debug.WriteLine($"Image download failed: {ex.Message} ({url})");
 				return false;
 			}
+		}
+		/// <summary>
+		/// Writes the bitmap into the cache and returns the extension it was stored with.
+		///
+		/// WebP is used whenever it can hold the image, alpha channel included: a lossy WebP keeps the
+		/// transparency of a cut-out background and needs far less space than a PNG. Only a platform that
+		/// drops the alpha channel of a lossy WebP falls back to PNG for a transparent image, and such an
+		/// image is scaled down to <see cref="MaxFallbackImageSize"/> before that.
+		/// </summary>
+		private static string Store(ABitmap bitmap, byte[] hash)
+		{
+			if (bitmap.HasAlpha && !WebpKeepsAlpha.Value)
+				return Compress(bitmap, hash, AlphaExtension, ABitmap.CompressFormat.Png!, 100);
+
+			return Compress(bitmap, hash, CachedExtension, ABitmap.CompressFormat.Webp!, ImageQuality);
+		}
+
+
+		private static string Compress(ABitmap bitmap, byte[] hash, string extension, ABitmap.CompressFormat format, int quality)
+		{
+			string path = PathOf(hash, extension);
+			try
+			{
+				using var file = File.Create(path);
+				if (bitmap.Compress(format, quality, file))
+					return extension;
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Failed to store cached image: {ex.Message}");
+			}
+
+			// A half written file must not be mistaken for a cached image.
+			try
+			{
+				if (File.Exists(path))
+					File.Delete(path);
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Failed to delete incomplete image: {ex.Message}");
+			}
+
+			return "";
 		}
 
 		#region Preference
@@ -463,7 +620,7 @@ namespace WkcCommunicator.Utils
 
 				if (Directory.Exists(CacheDirectory))
 				{
-					foreach (string file in Directory.EnumerateFiles(CacheDirectory, "*" + CachedExtension))
+					foreach (string file in EnumerateCachedFiles())
 					{
 						string name = Path.GetFileNameWithoutExtension(file);
 						if (knownHashes.Contains(name))
@@ -477,6 +634,20 @@ namespace WkcCommunicator.Utils
 							Debug.WriteLine($"Failed to delete unused image: {ex.Message}");
 						}
 					}
+
+					// Images of an older cache format (the cache was stored as jpg) are not read anymore;
+					// they are removed so the directory does not keep them forever.
+					foreach (string legacy in Directory.EnumerateFiles(CacheDirectory, "*" + LegacyExtension))
+					{
+						try
+						{
+							File.Delete(legacy);
+						}
+						catch (Exception ex)
+						{
+							Debug.WriteLine($"Failed to delete legacy image: {ex.Message}");
+						}
+					}
 				}
 
 				SavePreference();
@@ -485,6 +656,14 @@ namespace WkcCommunicator.Utils
 			{
 				Debug.WriteLine($"Failed to clean image cache: {ex.Message}");
 			}
+		}
+
+		/// <summary>Every cached image file, in any of the formats the cache can store.</summary>
+		private static IEnumerable<string> EnumerateCachedFiles()
+		{
+			foreach (string extension in CachedExtensions)
+				foreach (string file in Directory.EnumerateFiles(CacheDirectory, "*" + extension))
+					yield return file;
 		}
 
 		private static HashSet<string> LoadSavedBackgroundImageHashes()
