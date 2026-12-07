@@ -1,4 +1,5 @@
 # WKC Communicator
+[English](./README.md)
 
 WKC Communicator 是 [WKC 协议](https://github.com/l-thoms/wkc-develop-guide) BLE 控制端的参考实现，并未针对某一特定硬件。只要头壳能支持 WKC 协议，均可正常通信。本项目是使用 .NET MAUI 开发的 Android 应用。
 
@@ -11,6 +12,7 @@ WKC Communicator 是 [WKC 协议](https://github.com/l-thoms/wkc-develop-guide) 
 - **快捷对话**：与佩戴 WKC 协议兼容的头壳 kiger 通讯；是否可用由设备决定。
 - **配对与验证**：连接后的协议验证；设备要求时弹出验证码输入框；支持对已保存设备重新验证。
 - **设备操作**：断开连接、请求提权、删除已保存设备（带确认）。
+- **头壳固件调试**：验证采用 WKC 协议的头壳固件是否符合协议要求。
 
 ## 快速上手
 
@@ -79,3 +81,7 @@ dotnet publish WkcCommunicator.csproj -f <target-framework> -c Release
 | [Material Symbols](https://github.com/google/material-design-icons) | Apache License 2.0 |
 | [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui)、[CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp)（仅构建期图标工具使用） | MIT |
+
+## 致谢
+
+感谢各位探索头壳改造的前辈们，无论是视野、风扇还是锁扣等方面的增强与改造，都为本项目及协议的持续更新注入了源源不断的动力。欢迎各位智能头壳开发者选择以本协议作为模板，探索如何让 Kigurumi 头壳变得更为智能，共同推进 Kigurumi 技术的不断演进。

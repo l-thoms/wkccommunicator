@@ -1,4 +1,5 @@
 # WKC Communicator
+[简体中文](./README_CN.md)
 
 WKC Communicator is an Android application written in .NET MAUI that acts as the controller side of the [WKC protocol](https://github.com/l-thoms/wkc-develop-guide) over BLE. This application is a reference implementation of the WKC protocol controller and isn't designed for any specific hardware. As long as the device supports the WKC protocol, it can communicate normally.
 
@@ -11,6 +12,7 @@ WKC Communicator is an Android application written in .NET MAUI that acts as the
 - **Chat**: chat with the wearer of a WKC-compatible mask. Whether chat is available is decided by the device.
 - **Pairing and verification**: the protocol handshake after connecting, a passkey prompt when the device asks for one, and re-verification of a saved device.
 - **Device actions**: disconnect, request elevated access and delete a saved device (with confirmation).
+- **Kig mask firmware debugging**: Check if the mask firmware using the WKC protocol meets the protocol requirements.
 
 ## Getting started
 
@@ -78,3 +80,7 @@ licenses:
 | [Material Symbols](https://github.com/google/material-design-icons) | Apache License 2.0 |
 | [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui), [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (build-time icon tool only) | MIT |
+
+## Acknowledgements
+
+Thanks to all the pioneers in Kigurumi mask technology evolutions. Whether it’s improvements in vision, fans, or locks, your upgrades and innovations have continuously fueled this project and the ongoing updates to the protocol. For all smart Kigurumi mask developers, using this protocol as a template is welcomed. We aims to explore how to make Kigurumi masks even smarter, and to collaboratively advance the evolution of Kigurumi technology.
