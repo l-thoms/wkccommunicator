@@ -1,4 +1,4 @@
-using AndroidX.Core.Graphics;
+﻿using AndroidX.Core.Graphics;
 using AndroidX.Core.View;
 using Microsoft.Maui.Platform;
 using AColor = Android.Graphics.Color;
@@ -45,6 +45,35 @@ public partial class MainWindow
 
 		// Light icons and clock on the status bar in both themes.
 		// WindowCompat.GetInsetsController(window, window.DecorView).AppearanceLightStatusBars = false;
+#endif
+	}
+
+	/// <summary>
+	/// Applies the status bar of the current theme, multiplied by <paramref name="factor"/>: 1 is the normal
+	/// appearance, a smaller value gives the dimmed tone of a popup that is on screen (the dimmed layer of
+	/// the popup does not reach the status bar, so it is painted here with the same alpha).
+	/// </summary>
+	internal void ApplyStatusBarColor(float factor)
+	{
+#if ANDROID
+		if (Handler?.MauiContext is not MauiContext mauiContext)
+			return;
+
+		var activity = mauiContext.Context.GetActivity();
+		if (activity?.Window is not { } window)
+			return;
+
+		var night = IsNightMode(activity);
+
+		var color = night
+			? ResolveThemeColor(activity, Resource.Color.colorSurface, "#17120F")
+			: ResolveThemeColor(activity, Resource.Color.colorSurface, "#FFF8F5");
+
+		float clamped = Math.Clamp(factor, 0f, 1f);
+		var dimmed = AColor.Argb(255, (int)Math.Round(color.R * clamped), (int)Math.Round(color.G * clamped), (int)Math.Round(color.B * clamped));
+
+		window.SetStatusBarColor(dimmed);
+		window.DecorView?.SetBackgroundColor(dimmed);
 #endif
 	}
 

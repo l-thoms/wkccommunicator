@@ -28,6 +28,10 @@ namespace WkcCommunicator
             // could be opened again (see App.ResetPopupLease).
             App.ResetPopupLease();
 
+            // A popup cannot be used once the app left the foreground (its window belongs to the old
+            // activity), so it is dropped instead of coming back as a dead layer over the page.
+            _ = WkcCommunicator.Utils.PopupPresenter.DismissForBackgroundAsync();
+
             // Every dialog and popup gets its own window, and the status bar appearance is taken
             // from whichever window is on top. Their themes default to dark status bar icons, and a
             // floating popup does not dim the status bar the way a full screen dialog does, so both
@@ -79,6 +83,9 @@ namespace WkcCommunicator
 
         internal void RefreshStatusBar()
         {
+            // A popup of the previous window cannot be used after the activity comes back.
+            _ = WkcCommunicator.Utils.PopupPresenter.DismissForBackgroundAsync();
+
             if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault() is MainWindow window)
                 window.ApplyStatusBarColor();
         }
@@ -93,24 +100,6 @@ namespace WkcCommunicator
             //     == Android.Content.Res.UiMode.NightYes;
             var colorResource = Resource.Color.colorSurface;
             return new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, colorResource));
-        }
-
-        /// <summary>
-        /// Intercepts the back key of a popup window and closes the popup with its transition instead of
-        /// letting the window dismiss itself in a single frame. Returning <c>false</c> keeps the ordinary
-        /// behaviour of every other dialog.
-        /// </summary>
-        sealed class PopupBackKeyListener : Java.Lang.Object, Android.Content.IDialogInterfaceOnKeyListener
-        {
-            public bool OnKey(Android.Content.IDialogInterface? dialog, Android.Views.Keycode keyCode, Android.Views.KeyEvent? keyEvent)
-            {
-                // A dialog dismisses itself on the key up event, and the tracking that it needs is started
-                // on the key down event, so consuming the down event is enough to take the key over.
-                if (keyCode != Android.Views.Keycode.Back || keyEvent is null || keyEvent.Action != Android.Views.KeyEventActions.Down)
-                    return false;
-
-                return App.ClosePopupFromGesture();
-            }
         }
 
         sealed class DialogStatusBarCallbacks : FragmentManager.FragmentLifecycleCallbacks
@@ -139,11 +128,10 @@ namespace WkcCommunicator
                 // The window of a popup dismisses itself on the back key in a single frame. Taking the
                 // key over lets the popup collapse with the transition its own buttons use; other
                 // dialogs are unaffected, because the listener only answers while a popup is open.
-                dialogFragment.Dialog.SetOnKeyListener(new PopupBackKeyListener());
 
-                // A full screen dialog already dims the status bar through its own dim layer, but a
-                // floating popup's dim stops below it. Painting the dimmed tone here gives both the
-                // same darkened status bar.
+
+                // A full screen dialog already dims the status bar through its own dim layer, but a floating
+                // popup's dim stops below it. Painting the dimmed tone here gives both the same darkened bar.
                 var baseColor = _activity.StatusBarBaseColor();
                 var factor = 1f - (window.Attributes?.DimAmount ?? 0f);
                 if (factor > 0.95f || factor <= 0f)

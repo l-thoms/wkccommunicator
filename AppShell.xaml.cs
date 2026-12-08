@@ -301,6 +301,13 @@ namespace WkcCommunicator
 
 		private async void ToolbarItem_Clicked(object sender, EventArgs e)
 		{
+			// A tap on the toolbar while a popup is opening takes over: the popup is dropped before the push
+			// starts, so the page is pushed on the shell (normal transition, with its title bar).
+			if (PopupPresenter.IsOpen)
+			{
+				await PopupPresenter.AbandonAsync();
+			}
+
 			// The preferences replace the whole screen instead of staying above the selected tab, and the
 			// toolbar lives on the shell itself, so it stays reachable while the page is open.
 			if (_preferenceOpening
@@ -403,51 +410,14 @@ namespace WkcCommunicator
 			}
 		}
 
-		// True while the navigation that a popup interrupted is started again.
-		private bool _replayingNavigation;
-
-		/// <summary>
-		/// A navigation that runs while a popup is showing (or is still opening) is pushed on the popup page:
-		/// it comes in from the bottom and without the toolbar, and the popup only appears after it. The popup
-		/// is closed first and the same navigation then runs on the shell, which gives it its normal
-		/// transition and its title bar.
-		/// </summary>
 		private void AppShell_Navigating(object? sender, ShellNavigatingEventArgs e)
 		{
-			if (_replayingNavigation || !PopupPresenter.IsOpen)
+			if (!PopupPresenter.IsOpen)
 				return;
 
-			string location = e.Target?.Location?.OriginalString ?? "";
-
-			// The popup is shown through a shell route of its own; it is not a navigation of the user.
-			if (location.Contains("PopupPage", StringComparison.OrdinalIgnoreCase))
-				return;
-			if (!e.CanCancel)
-				return;
-
-			e.Cancel();
-
-			if (string.IsNullOrEmpty(location))
-				return;
-
-			_replayingNavigation = true;
-			Dispatcher.Dispatch(async () =>
-			{
-				try
-				{
-					await PopupPresenter.CloseCurrentAsync();
-					await GoToAsync(location);
-				}
-				catch (Exception ex)
-				{
-					Debug.WriteLine($"Replaying the navigation after a popup failed: {ex.Message}");
-				}
-				finally
-				{
-					_replayingNavigation = false;
-				}
-			});
+			_ = PopupPresenter.AbandonAsync();
 		}
+
 
 		private void AppShell_Navigated(object? sender, ShellNavigatedEventArgs e) => ReconcileChrome();
 	}

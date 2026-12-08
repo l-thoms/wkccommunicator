@@ -459,5 +459,5 @@ namespace WkcCommunicator
 			UpdateLayout();
 			await ScanAsync();
 		}
-	}
+    }
 }

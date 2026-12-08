@@ -33,7 +33,7 @@ namespace WkcCommunicator
 			PopupPresenter.ShowAsync(parent, content);
 
 		/// <summary>Closes the popup of <paramref name="page"/>, if there is one; safe to call more than once.</summary>
-		public static Task ClosePopupSafeAsync(Page? page) => PopupPresenter.CloseAsync(page);
+		public static Task ClosePopupSafeAsync(Page? page) => PopupPresenter.CloseCurrentAsync();
 
 		/// <summary>Closes the popup that is on screen, for the back key and for a tap outside it.</summary>
 		public static bool ClosePopupFromGesture() => PopupPresenter.CloseFromGesture();

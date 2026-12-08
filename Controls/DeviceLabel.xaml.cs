@@ -78,6 +78,7 @@ public partial class DeviceLabel : ContentView
 	private double? _backgroundImageLuma = null;
 	private Color _cardColor = Colors.Transparent;
 	private Color _iconThemeColor = Colors.Black;
+	private double _previousWidth = -1;
 	private readonly CardBackgroundDrawable _backgroundDrawable = new();
 
 	private const float CardShadowRadius = 4f;
@@ -799,7 +800,11 @@ public partial class DeviceLabel : ContentView
 
 	private void DeviceLabel_SizeChanged(object sender, EventArgs e)
 	{
-		Update();
+		if (Math.Abs(_previousWidth - Width) >= 1)
+		{
+			_previousWidth = Width;
+			Update();
+		}
     }
 }
 

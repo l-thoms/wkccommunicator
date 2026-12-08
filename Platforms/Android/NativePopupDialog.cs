@@ -1,0 +1,420 @@
+﻿using System.Diagnostics;
+using Android.Content;
+using Android.OS;
+using Android.Views;
+using Android.Widget;
+using AView = Android.Views.View;
+using ADialog = Android.App.Dialog;
+using AColor = Android.Graphics.Color;
+using AndroidX.Fragment.App;
+using AndroidX.Activity;
+using Microsoft.Maui.Platform;
+
+namespace WkcCommunicator.Platforms.Android
+{
+	/// <summary>
+	/// Shows a MAUI view as a popup, on a dialog window of its own.
+	///
+	/// The popup is not a page of the shell: it is a dialog fragment whose window fills the screen, paints no
+	/// background and holds two views of ours 闁?a scrim that dims the app and the surface that holds the MAUI
+	/// content. Everything the transition touches is therefore ours: the scrim fades with the same alpha the
+	/// status bar gets, the surface fades and scales in, a tap on the scrim closes the popup, and dismissing
+	/// the fragment is the only way the window can go away, so a closed popup can never stay on top of the app
+	/// and swallow its touches.
+	/// </summary>
+	public sealed class NativePopupDialog : DialogFragment
+	{
+		public const string Tag = "wkc-popup";
+
+		private const float DimOpacity = 0.32f;
+		private const float StartScale = 0.92f;
+
+		private FrameLayout? _root;
+		private AView? _scrim;
+		private FrameLayout? _host;
+		private AView? _content;
+		private bool _closing;
+		private float _startOffset;
+		private float _scrimAlpha;
+
+		/// <summary>The platform view of the MAUI content, set before the fragment is shown.</summary>
+		public AView? ContentView { get; set; }
+
+		/// <summary>Called when the popup asked to be closed (scrim or back key).</summary>
+		public event EventHandler? CloseRequested;
+
+		/// <summary>Called once the window of the popup is gone.</summary>
+		public event EventHandler? Dismissed;
+
+		public static NativePopupDialog? Current { get; private set; }
+
+		// Every popup reports the dim of its scrim; the status bar follows the combination, so a popup that
+		// opens while another one is closing keeps the bar where it is instead of starting over.
+		private static readonly HashSet<NativePopupDialog> s_open = new();
+
+		public override ADialog OnCreateDialog(Bundle? savedInstanceState)
+		{
+			var dialog = base.OnCreateDialog(savedInstanceState) ?? throw new InvalidOperationException("No dialog");
+			dialog.SetCancelable(false);
+			dialog.SetCanceledOnTouchOutside(false);
+
+			if (dialog.Window is { } window)
+			{
+				window.RequestFeature(WindowFeatures.NoTitle);
+				window.SetBackgroundDrawableResource(global::Android.Resource.Color.Transparent);
+				window.ClearFlags(WindowManagerFlags.DimBehind);
+				window.SetDimAmount(0f);
+
+				// The window itself does not animate (that moved the scrim with the dialog); the transition
+				// belongs to the views inside it.
+				window.SetWindowAnimations(0);
+			}
+
+			// The back key runs the closing transition instead of dropping the window in one frame.
+			dialog.SetOnKeyListener(new BackKeyListener(this));
+
+			return dialog;
+		}
+
+		public override AView OnCreateView(LayoutInflater inflater, ViewGroup? container, Bundle? savedInstanceState)
+		{
+			var context = RequireContext();
+
+			var root = new FrameLayout(context) { LayoutParameters = MatchParent() };
+
+			_scrim = new AView(context) { LayoutParameters = MatchParent() };
+			_scrim.SetBackgroundColor(AColor.Black);
+			_scrim.Alpha = 0f;
+			_scrim.Click += (_, _) => RequestClose();
+			root.AddView(_scrim);
+
+			_host = new FrameLayout(context)
+			{
+				LayoutParameters = new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MatchParent,
+					ViewGroup.LayoutParams.MatchParent)
+				{
+					Gravity = GravityFlags.Center,
+				},
+			};
+			root.AddView(_host);
+
+			_root = root;
+
+			if (ContentView is { } contentView)
+				SetContent(contentView);
+			return root;
+		}
+
+		public override void OnStart()
+		{
+			base.OnStart();
+
+			if (Dialog?.Window is { } window)
+			{
+				window.SetWindowAnimations(0);
+				window.SetLayout(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent);
+			}
+
+			Current = this;
+
+			// The first frame of the window is the first frame of the transition.
+			_scrimAlpha = 0f;
+			s_open.Add(this);
+			PaintSharedStatusBar();
+			AnimateIn();
+		}
+
+		public override void OnDestroyView()
+		{
+			if (ReferenceEquals(Current, this))
+				Current = null;
+
+			_root = null;
+			_scrim = null;
+			_host = null;
+			_content = null;
+
+			base.OnDestroyView();
+		}
+
+		public override void OnDismiss(global::Android.Content.IDialogInterface dialog)
+		{
+			base.OnDismiss(dialog);
+
+			if (ReferenceEquals(Current, this))
+				Current = null;
+
+			Dismissed?.Invoke(this, EventArgs.Empty);
+		}
+
+		/// <summary>Puts the MAUI view into the window and measures it.</summary>
+		public void SetContent(AView platformView)
+		{
+			_content = platformView;
+
+			if (_host is null)
+				return;
+
+			_host.RemoveAllViews();
+
+			var layout = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MatchParent,
+				ViewGroup.LayoutParams.MatchParent)
+			{
+				Gravity = GravityFlags.Center,
+			};
+
+			platformView.LayoutParameters = layout;
+			platformView.Alpha = 0f;
+			_startOffset = 18f * ((RequireContext().Resources?.DisplayMetrics?.Density) ?? 1f);
+			platformView.TranslationY = _startOffset;
+
+			_host.AddView(platformView);
+		}
+		public void RequestClose() => CloseRequested?.Invoke(this, EventArgs.Empty);
+
+		/// <summary>Runs the opening transition.</summary>
+		public void AnimateIn()
+		{
+			float scale = AnimationScale();
+
+			if (scale <= 0f)
+			{
+				Apply(1f);
+				return;
+			}
+
+			AnimateFrom(0f, 1f, (long)Math.Round(250 * scale), null);
+		}
+
+		/// <summary>
+		/// Runs the closing transition and dismisses the window when it ends.
+		/// </summary>
+		public void AnimateOutAndDismiss()
+		{
+			if (_closing)
+				return;
+
+			_closing = true;
+
+			float scale = AnimationScale();
+
+			if (scale <= 0f)
+			{
+				DismissNow();
+				return;
+			}
+
+			AnimateFrom(1f, 0f, (long)Math.Round(150 * scale), DismissNow, true);
+		}
+
+		/// <summary>
+		/// Moves the transition from one end to the other with a single animator: the scrim, the surface and
+		/// the status bar are all updated in the same frame, so a dropped frame cannot make one of them lag
+		/// behind the others.
+		/// </summary>
+		private void AnimateFrom(float from, float to, long duration, Action? onEnd, bool closing = false)
+		{
+			var animator = global::Android.Animation.ValueAnimator.OfFloat(from, to);
+			if (animator is null)
+			{
+				Apply(to);
+				onEnd?.Invoke();
+				return;
+			}
+
+			animator.SetDuration(duration);
+			animator.SetInterpolator(new global::Android.Views.Animations.LinearInterpolator());
+			animator.Update += (_, e) => Apply((float)(e.Animation?.AnimatedValue ?? to), closing);
+
+			if (onEnd is not null)
+				animator.AnimationEnd += (_, _) => onEnd();
+
+			animator.Start();
+		}
+
+		/// <summary>Puts every part of the transition at <paramref name="progress"/> (0 closed, 1 open).</summary>
+		private void Apply(float progress, bool closing = false)
+		{
+			float value = Math.Clamp(progress, 0f, 1f);
+
+			if (_scrim is not null)
+				_scrim.Alpha = DimOpacity * value;
+
+			if (_content is not null)
+			{
+				_content.Alpha = value;
+				_content.TranslationY = (closing ? -1 : 1) * _startOffset * MathF.Pow(1 - value, 3);
+			}
+
+			_scrimAlpha = DimOpacity * value;
+			PaintSharedStatusBar();
+		}
+		/// <summary>
+		/// Paints the status bar with the combined dim of the popups that are on screen: two popups that
+		/// overlap dim the bar as much as they dim the page, and the tone never jumps back when one closes
+		/// while the next opens.
+		/// </summary>
+		private static void PaintSharedStatusBar()
+		{
+			var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+			if (activity?.Window is not { } window)
+				return;
+
+			try
+			{
+				float clear = 1f;
+				foreach (NativePopupDialog popup in s_open)
+					clear *= 1f - Math.Clamp(popup._scrimAlpha, 0f, 1f);
+
+				float dim = 1f - clear;
+
+				// Icons and clock are white while the bar is dimmed, dark again when it is not.
+				AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
+					.AppearanceLightStatusBars = dim <= 0.02f;
+
+				var surface = new AColor(
+					AndroidX.Core.Content.ContextCompat.GetColor(activity, Resource.Color.colorSurface));
+
+				float factor = 1f - dim;
+
+				window.SetStatusBarColor(AColor.Argb(
+					255,
+					(int)Math.Round(surface.R * factor),
+					(int)Math.Round(surface.G * factor),
+					(int)Math.Round(surface.B * factor)));
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Painting the app status bar failed: {ex.Message}");
+			}
+		}
+
+		public void DismissNow()
+		{
+			s_open.Remove(this);
+			PaintSharedStatusBar();
+
+
+			try
+			{
+				DismissAllowingStateLoss();
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Dismissing the popup failed: {ex.Message}");
+			}
+		}
+
+		/// <summary>Paints the status bar of the window with the tone of the dimmed page behind the popup.</summary>
+		public void ApplyStatusBar(float fraction)
+		{
+			PaintActivityStatusBar(fraction);
+
+			if (Dialog?.Window is not { } window)
+				return;
+
+			try
+			{
+				var surface = SurfaceColor(window.Context);
+				float factor = 1f - DimOpacity * Math.Clamp(fraction, 0f, 1f);
+
+				window.SetStatusBarColor(AColor.Argb(
+					255,
+					(int)Math.Round(surface.R * factor),
+					(int)Math.Round(surface.G * factor),
+					(int)Math.Round(surface.B * factor)));
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Painting the popup status bar failed: {ex.Message}");
+			}
+		}
+
+		/// <summary>
+		/// Paints the status bar of the window of the activity: the window of the popup does not own the bar,
+		/// so its tone has to be set where the bar actually is.
+		/// </summary>
+		private void PaintActivityStatusBar(float fraction)
+		{
+			var activity = Activity;
+			if (activity?.Window is not { } window)
+				return;
+
+			try
+			{
+				// Icons and clock turn white while the bar is dimmed, and go back with RestoreStatusBar.
+				if (fraction > 0.02f)
+					AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
+						.AppearanceLightStatusBars = false;
+
+				var surface = SurfaceColor(activity);
+				float factor = 1f - DimOpacity * Math.Clamp(fraction, 0f, 1f);
+
+				window.SetStatusBarColor(AColor.Argb(
+					255,
+					(int)Math.Round(surface.R * factor),
+					(int)Math.Round(surface.G * factor),
+					(int)Math.Round(surface.B * factor)));
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Painting the app status bar failed: {ex.Message}");
+			}
+		}
+
+		/// <summary>
+		/// Moves the tone of the status bar with the same curve and duration as the scrim, so the two never
+		/// differ in opacity while they fade.
+		/// </summary>
+		private void AnimateStatusBar(float from, float to, long duration)
+		{
+			var animator = global::Android.Animation.ValueAnimator.OfFloat(from, to);
+			animator!.SetDuration(duration);
+			animator.SetInterpolator(new global::Android.Views.Animations.LinearInterpolator());
+			animator.Update += (_, e) => ApplyStatusBar((float)e.Animation!.AnimatedValue!);
+			animator.Start();
+		}
+
+		private static AColor SurfaceColor(Context? context)
+		{
+			if (context is null)
+				return AColor.White;
+
+			return new AColor(
+				AndroidX.Core.Content.ContextCompat.GetColor(context, Resource.Color.colorSurface));
+		}
+
+		private static float AnimationScale()
+		{
+			if (OperatingSystem.IsAndroidVersionAtLeast(26) && !global::Android.Animation.ValueAnimator.AreAnimatorsEnabled())
+				return 0f;
+
+			var context = global::Android.App.Application.Context;
+			return global::Android.Provider.Settings.Global.GetFloat(
+				context.ContentResolver,
+				global::Android.Provider.Settings.Global.AnimatorDurationScale,
+				1f);
+		}
+
+		private static FrameLayout.LayoutParams MatchParent() =>
+			new(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent);
+
+		private sealed class BackKeyListener : Java.Lang.Object, global::Android.Content.IDialogInterfaceOnKeyListener
+		{
+			private readonly NativePopupDialog _popup;
+
+			public BackKeyListener(NativePopupDialog popup) => _popup = popup;
+
+			public bool OnKey(global::Android.Content.IDialogInterface? dialog, Keycode keyCode, KeyEvent? e)
+			{
+				if (keyCode != Keycode.Back || e?.Action != KeyEventActions.Down)
+					return false;
+
+				_popup.RequestClose();
+				return true;
+			}
+		}
+	}
+}
