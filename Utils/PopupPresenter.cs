@@ -34,10 +34,16 @@ namespace WkcCommunicator.Utils
 		/// <returns><c>false</c> when another popup is on screen, so the caller does nothing.</returns>
 		public static Task<bool> ShowAsync(Page parent, View content)
 		{
-			if (s_dialog is not null)
+			// A popup that is still closing is dropped here: two windows would leave the old one on top, where
+			// it takes every touch of the new popup.
+			if (s_dialog is { IsClosing: true } closing)
 			{
-				return Task.FromResult(false);
+				closing.DismissNow();
+				s_dialog = null;
 			}
+
+			if (s_dialog is not null)
+				return Task.FromResult(false);
 
 			try
 			{
@@ -54,6 +60,10 @@ namespace WkcCommunicator.Utils
 
 				var dialog = new NativePopupDialog { ContentView = platformView };
 
+				// The caller waits for the popup the way it did with the toolkit: the task ends when the
+				// window of the popup is gone.
+				var dismissed = new TaskCompletionSource<bool>();
+
 				dialog.CloseRequested += (_, _) => CloseAsync(s_dialog);
 				dialog.Dismissed += (_, _) =>
 				{
@@ -61,11 +71,14 @@ namespace WkcCommunicator.Utils
 						ReleaseState();
 				};
 
+				dialog.Dismissed += (_, _) => dismissed.TrySetResult(true);
+
 				s_dialog = dialog;
 				s_hostPage = parent;
 
 				dialog.Show(activity.GetFragmentManager(), NativePopupDialog.Tag);
-				return Task.FromResult(true);
+
+				return dismissed.Task;
 			}
 			catch (Exception ex)
 			{
@@ -89,17 +102,28 @@ namespace WkcCommunicator.Utils
 		}
 
 		/// <summary>Closes the popup that is on screen, if there is one, and waits for it.</summary>
-		public static Task CloseAsync(NativePopupDialog? dialog)
+		public static async Task CloseAsync(NativePopupDialog? dialog)
 		{
 			if (dialog is null)
-				return Task.CompletedTask;
+				return;
 
 			if (ReferenceEquals(s_dialog, dialog))
 				s_dialog = null;
 
-			dialog.AnimateOutAndDismiss();
+			var dismissed = new TaskCompletionSource<bool>();
+			void OnDismissed(object? sender, EventArgs e) => dismissed.TrySetResult(true);
 
-			return Task.CompletedTask;
+			dialog.Dismissed += OnDismissed;
+
+			try
+			{
+				dialog.AnimateOutAndDismiss();
+				await dismissed.Task;
+			}
+			finally
+			{
+				dialog.Dismissed -= OnDismissed;
+			}
 		}
 
 		public static Task CloseCurrentAsync() => CloseAsync(s_dialog);

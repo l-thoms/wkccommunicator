@@ -40,6 +40,9 @@ namespace WkcCommunicator.Platforms.Android
 		/// <summary>The platform view of the MAUI content, set before the fragment is shown.</summary>
 		public AView? ContentView { get; set; }
 
+		/// <summary>Whether the popup is on its way out (its transition is running).</summary>
+		public bool IsClosing => _closing;
+
 		/// <summary>Called when the popup asked to be closed (scrim or back key).</summary>
 		public event EventHandler? CloseRequested;
 
@@ -140,6 +143,13 @@ namespace WkcCommunicator.Platforms.Android
 
 		public override void OnDismiss(global::Android.Content.IDialogInterface dialog)
 		{
+			// The window can be dismissed by the system at any time; the popup leaves the dim of the bar here
+			// as well, so a dismissal that did not come through DismissNow cannot leave the bar dimmed.
+			if (s_open.Remove(this))
+			{
+				PaintSharedStatusBar();
+			}
+
 			base.OnDismiss(dialog);
 
 			if (ReferenceEquals(Current, this))
@@ -207,6 +217,10 @@ namespace WkcCommunicator.Platforms.Android
 			}
 
 			AnimateFrom(1f, 0f, (long)Math.Round(150 * scale), DismissNow, true);
+
+			// The window has to go away even if the animator never reports its end (it is stopped when the
+			// window loses focus), otherwise it stays on top of the next popup and takes its touches.
+			_root?.PostDelayed(DismissNow, (long)Math.Round(150 * scale) + 250);
 		}
 
 		/// <summary>
@@ -254,36 +268,55 @@ namespace WkcCommunicator.Platforms.Android
 		/// <summary>
 		/// Paints the status bar with the combined dim of the popups that are on screen: two popups that
 		/// overlap dim the bar as much as they dim the page, and the tone never jumps back when one closes
-		/// while the next opens.
+		/// while the next opens. With no popup left the bar returns to the theme.
 		/// </summary>
 		private static void PaintSharedStatusBar()
 		{
+			float clear = 1f;
+			foreach (NativePopupDialog popup in s_open)
+				clear *= 1f - Math.Clamp(popup._scrimAlpha, 0f, 1f);
+
+			float dim = 1f - clear;
+
 			var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+
+			// Android 15 and later paint the bar transparent and let the app draw behind it, so there the tone
+			// is a band view of the activity; the colour of the window is ignored by those versions.
+			try
+			{
+				if (activity is MainActivity main)
+					main.SetPopupStatusBarDim(dim);
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Dimming the status bar band failed: {ex.Message}");
+			}
+
 			if (activity?.Window is not { } window)
 				return;
 
 			try
 			{
-				float clear = 1f;
-				foreach (NativePopupDialog popup in s_open)
-					clear *= 1f - Math.Clamp(popup._scrimAlpha, 0f, 1f);
+				bool night = (activity.Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask)
+					== global::Android.Content.Res.UiMode.NightYes;
 
-				float dim = 1f - clear;
-
-				// Icons and clock are white while the bar is dimmed, dark again when it is not.
+				// Icons are white while the bar is dimmed; without a dim they follow the theme.
 				AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
-					.AppearanceLightStatusBars = dim <= 0.02f;
+					.AppearanceLightStatusBars = dim <= 0.02f && !night;
 
-				var surface = new AColor(
-					AndroidX.Core.Content.ContextCompat.GetColor(activity, Resource.Color.colorSurface));
+				if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+				{
+					var surface = new AColor(
+						AndroidX.Core.Content.ContextCompat.GetColor(activity, Resource.Color.colorSurface));
 
-				float factor = 1f - dim;
+					float factor = 1f - dim;
 
-				window.SetStatusBarColor(AColor.Argb(
-					255,
-					(int)Math.Round(surface.R * factor),
-					(int)Math.Round(surface.G * factor),
-					(int)Math.Round(surface.B * factor)));
+					window.SetStatusBarColor(AColor.Argb(
+						255,
+						(int)Math.Round(surface.R * factor),
+						(int)Math.Round(surface.G * factor),
+						(int)Math.Round(surface.B * factor)));
+				}
 			}
 			catch (Exception ex)
 			{
@@ -291,10 +324,33 @@ namespace WkcCommunicator.Platforms.Android
 			}
 		}
 
+		/// <summary>
+		/// Puts the bar of the app back the way it is without a popup: the theme colour, the theme icons and no
+		/// band of its own (the last popup of a stack leaves it behind otherwise).
+		/// </summary>
+		private static void RestoreAppStatusBar()
+		{
+			try
+			{
+				if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity activity)
+					activity.SetPopupStatusBarDim(0f);
+
+				if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault() is MainWindow window)
+					window.ApplyStatusBarColor();
+			}
+			catch (Exception ex)
+			{
+				System.Diagnostics.Debug.WriteLine($"Restoring the app status bar failed: {ex.Message}");
+			}
+		}
+
 		public void DismissNow()
 		{
 			s_open.Remove(this);
-			PaintSharedStatusBar();
+			if (s_open.Count > 0)
+				PaintSharedStatusBar();
+			else
+				RestoreAppStatusBar();
 
 
 			try

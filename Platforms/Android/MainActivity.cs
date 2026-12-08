@@ -94,6 +94,73 @@ namespace WkcCommunicator
         /// The status bar color the app uses on its own window: the surface tone in the dark theme,
         /// the (darker) primary tone in the light theme.
         /// </summary>
+        private Android.Views.View? _popupStatusBarScrim;
+
+        /// <summary>
+        /// Dims the area of the status bar with the tone of the popup. Android 15 and later ignore the colour of
+        /// the bar and let the app draw behind it, so the dim of the popup cannot reach it through the window;
+        /// this translucent view covers that band instead.
+        /// </summary>
+        internal void SetPopupStatusBarDim(float dim)
+        {
+            // Below Android 15 the bar is painted with the tone of the dim; a band of its own over that
+            // would dim the bar twice and make it darker than the popup.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                if (_popupStatusBarScrim is { } existing)
+                    existing.Alpha = 0f;
+
+                return;
+            }
+
+            try
+            {
+                if (Window?.DecorView is not Android.Views.ViewGroup decor)
+                    return;
+
+                float alpha = Math.Clamp(dim, 0f, 1f);
+
+                if (_popupStatusBarScrim is null)
+                {
+                    var scrim = new Android.Views.View(this);
+                    scrim.SetBackgroundColor(AColor.Black);
+                    scrim.Clickable = false;
+                    scrim.Focusable = false;
+                    scrim.Alpha = 0f;
+
+                    if (decor is Android.Widget.FrameLayout frame)
+                    {
+                        frame.AddView(scrim, new Android.Widget.FrameLayout.LayoutParams(
+                            Android.Views.ViewGroup.LayoutParams.MatchParent, 0)
+                        {
+                            Gravity = Android.Views.GravityFlags.Top,
+                        });
+                    }
+                    else
+                    {
+                        decor.AddView(scrim);
+                    }
+
+                    _popupStatusBarScrim = scrim;
+                }
+
+                int height = Resources?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
+                int pixels = height > 0 ? (Resources?.GetDimensionPixelSize(height) ?? 0) : 0;
+
+                if (_popupStatusBarScrim.LayoutParameters is { } parameters && parameters.Height != pixels)
+                {
+                    parameters.Height = pixels;
+                    _popupStatusBarScrim.RequestLayout();
+                }
+
+                _popupStatusBarScrim.Alpha = alpha;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Dimming the status bar area failed: {ex.Message}");
+            }
+        }
+
         internal AColor StatusBarBaseColor()
         {
             // var night = (Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)

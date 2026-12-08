@@ -43,10 +43,12 @@ public partial class MainWindow
 		window.SetStatusBarColor(color);
 		window.DecorView?.SetBackgroundColor(color);
 
-		// Light icons and clock on the status bar in both themes.
-		// WindowCompat.GetInsetsController(window, window.DecorView).AppearanceLightStatusBars = false;
-#endif
+		// Dark icons on a light bar, light icons on a dark one: the theme decides, so a dark status bar in the
+		// dark theme does not keep the dark icons.
+		AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
+			.AppearanceLightStatusBars = !night;
 	}
+#endif
 
 	/// <summary>
 	/// Applies the status bar of the current theme, multiplied by <paramref name="factor"/>: 1 is the normal

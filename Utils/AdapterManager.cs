@@ -653,7 +653,7 @@ namespace WkcCommunicator.Utils
 			foreach (byte[] hash in images.PernamentKeys.ToArray())
 			{
 				if (!wanted.Contains(Convert.ToHexString(hash)))
-					images.Remove(hash);
+					images.RemovePernament(hash);
 			}
 		}
 

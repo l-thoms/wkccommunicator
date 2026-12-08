@@ -29,6 +29,11 @@ namespace WkcCommunicator.Utils
 	{
 		private const string PreferenceKey = "ImageResources";
 		private const string CacheDirectoryName = "images";
+
+		// A cached image that no device refers to right now is kept this long: the URL of a picture comes from
+		// the broadcast of the device, so a device that is off the air would otherwise lose its picture.
+		private static readonly TimeSpan UnusedImageLifetime = TimeSpan.FromDays(30);
+
 		private const string CachedExtension = ".webp";
 		private const string AlphaExtension = ".png";
 
@@ -240,6 +245,18 @@ namespace WkcCommunicator.Utils
 		public void Remove(string key) =>
 			Remove(Hash(key));
 
+		/// <summary>
+		/// Drops a permanent image from the list without deleting its file: the file stays cached until it
+		/// has been unused for <see cref="UnusedImageLifetime"/>, so a device that is off the air does not lose
+		/// its picture and has to download it again when it comes back.
+		/// </summary>
+		public void RemovePernament(byte[] hash)
+		{
+			if (_pernamentKeys.RemoveAll(key => SameHash(key, hash)) > 0)
+				SavePreference();
+		}
+
+
 		public ImageSource? GetImage(byte[] hash)
 		{
 			// If the hash or cached image not saved, return null
@@ -381,89 +398,140 @@ namespace WkcCommunicator.Utils
 				Debug.WriteLine($"Failed to delete cached image: {ex.Message}");
 			}
 		}
+		/// <summary>
+		/// The address the broadcast carried, ready for the request: the data of a broadcast is short, so the
+		/// scheme is often left out (and a bare host is meant to be a secure one).
+		/// </summary>
+		private static string NormalizeUrl(string url)
+		{
+			string trimmed = url.Trim();
+
+			if (trimmed.StartsWith("//", StringComparison.Ordinal))
+				return "https:" + trimmed;
+
+			return trimmed.Contains("://", StringComparison.Ordinal) ? trimmed : "https://" + trimmed;
+		}
+
 
 		private static async Task<bool> DownloadAsync(string url, byte[] hash)
 		{
 			try
 			{
-				using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-				if (!response.IsSuccessStatusCode)
+				// The broadcast carries a short address, so a scheme-less one is completed here; a bare host is
+				// tried as a secure one first and as a plain one next.
+				string address = NormalizeUrl(url);
+				HttpResponseMessage? response = await TryGetAsync(address);
+
+				if ((response is null || !response.IsSuccessStatusCode)
+					&& address.StartsWith("https://", StringComparison.Ordinal))
 				{
-					Debug.WriteLine($"Image download failed: {response.StatusCode} {url} (final: {response.RequestMessage?.RequestUri})");
-					return false;
-				}
-
-				using var buffer = new MemoryStream();
-				using (var stream = await response.Content.ReadAsStreamAsync())
-					await stream.CopyToAsync(buffer);
-
-				byte[] data = buffer.ToArray();
-
-				// The alpha channel has to survive the decode: Android 13 answers some WebP images with a
-				// bitmap that has no alpha when the decoder is left to choose the pixel format, and the
-				// colour of the cut-out pixels (a green background behind the subject, for example) then
-				// reached the stored image, which made the whole card green.
-				using var options = new ABitmapFactory.Options
-				{
-					InPreferredConfig = ABitmap.Config.Argb8888!,
-					InScaled = false,
-					InMutable = false,
-				};
-
-				using var decoded = ABitmapFactory.DecodeByteArray(data, 0, data.Length, options);
-				if (decoded == null)
-				{
-					Debug.WriteLine($"Image could not be decoded: {url} (final: {response.RequestMessage?.RequestUri})");
-					return false;
-				}
-
-				// A transparent image that has to fall back to PNG is kept smaller: a PNG of a large
-				// picture would need more space than the picture is worth.
-				bool asPng = decoded.HasAlpha && !WebpKeepsAlpha.Value;
-				int maxSize = asPng ? MaxFallbackImageSize : MaxImageSize;
-
-				double scale = 1.0;
-				int longestSide = Math.Max(decoded.Width, decoded.Height);
-				if (longestSide > maxSize)
-					scale = (double)maxSize / longestSide;
-
-				int width = Math.Max(1, (int)Math.Round(decoded.Width * scale));
-				int height = Math.Max(1, (int)Math.Round(decoded.Height * scale));
-
-				ABitmap? scaled = null;
-				try
-				{
-					ABitmap output = decoded;
-					if (width != decoded.Width || height != decoded.Height)
+					HttpResponseMessage? plain = await TryGetAsync("http://" + address["https://".Length..]);
+					if (plain is { IsSuccessStatusCode: true })
 					{
-						// The scaled copy stays transparent: the image is not composited on a colour, so
-						// the card background shows through it.
-						scaled = ABitmap.CreateBitmap(width, height, ABitmap.Config.Argb8888!)!;
-						using var canvas = new ACanvas(scaled);
-						using var paint = new APaint { FilterBitmap = true };
-						canvas.DrawBitmap(decoded, null, new ARect(0, 0, width, height), paint);
-						output = scaled;
+						response?.Dispose();
+						response = plain;
 					}
-
-					Directory.CreateDirectory(CacheDirectory);
-					string extension = Store(output, hash);
-					if (extension.Length == 0)
+					else
 					{
-						Debug.WriteLine($"Image could not be stored: {url}");
+						plain?.Dispose();
+					}
+				}
+
+				if (response is null || !response.IsSuccessStatusCode)
+				{
+					Debug.WriteLine($"Image download failed: {response?.StatusCode} {url}");
+					response?.Dispose();
+					return false;
+				}
+
+				using (response)
+				{
+					using var buffer = new MemoryStream();
+					using (var stream = await response.Content.ReadAsStreamAsync())
+						await stream.CopyToAsync(buffer);
+
+					byte[] data = buffer.ToArray();
+
+					// The alpha channel has to survive the decode: Android 13 answers some WebP images with a
+					// bitmap that has no alpha when the decoder is left to choose the pixel format, and the
+					// colour of the cut-out pixels (a green background behind the subject, for example) then
+					// reached the stored image, which made the whole card green.
+					using var options = new ABitmapFactory.Options
+					{
+						InPreferredConfig = ABitmap.Config.Argb8888!,
+						InScaled = false,
+						InMutable = false,
+					};
+
+					using var decoded = ABitmapFactory.DecodeByteArray(data, 0, data.Length, options);
+					if (decoded == null)
+					{
+						Debug.WriteLine($"Image could not be decoded: {url}");
 						return false;
 					}
 
-					return true;
-				}
-				finally
-				{
-					scaled?.Dispose();
+					// A transparent image that has to fall back to PNG is kept smaller: a PNG of a large
+					// picture would need more space than the picture is worth.
+					bool asPng = decoded.HasAlpha && !WebpKeepsAlpha.Value;
+					int maxSize = asPng ? MaxFallbackImageSize : MaxImageSize;
+
+					double scale = 1.0;
+					int longestSide = Math.Max(decoded.Width, decoded.Height);
+					if (longestSide > maxSize)
+						scale = (double)maxSize / longestSide;
+
+					int width = Math.Max(1, (int)Math.Round(decoded.Width * scale));
+					int height = Math.Max(1, (int)Math.Round(decoded.Height * scale));
+
+					ABitmap? scaled = null;
+					try
+					{
+						ABitmap output = decoded;
+						if (width != decoded.Width || height != decoded.Height)
+						{
+							// The scaled copy stays transparent: the image is not composited on a colour, so
+							// the card background shows through it.
+							scaled = ABitmap.CreateBitmap(width, height, ABitmap.Config.Argb8888!)!;
+							using var canvas = new ACanvas(scaled);
+							using var paint = new APaint { FilterBitmap = true };
+							canvas.DrawBitmap(decoded, null, new ARect(0, 0, width, height), paint);
+							output = scaled;
+						}
+
+						Directory.CreateDirectory(CacheDirectory);
+						string extension = Store(output, hash);
+						if (extension.Length == 0)
+						{
+							Debug.WriteLine($"Image could not be stored: {url}");
+							return false;
+						}
+
+						return true;
+					}
+					finally
+					{
+						scaled?.Dispose();
+					}
 				}
 			}
 			catch (Exception ex)
 			{
 				Debug.WriteLine($"Image download failed: {ex.Message} ({url})");
 				return false;
+			}
+		}
+
+		/// <summary>The request of one address; a failure is reported as <c>null</c>.</summary>
+		private static async Task<HttpResponseMessage?> TryGetAsync(string address)
+		{
+			try
+			{
+				return await Http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead);
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Image request failed: {ex.Message} ({address})");
+				return null;
 			}
 		}
 		/// <summary>
@@ -625,6 +693,21 @@ namespace WkcCommunicator.Utils
 						string name = Path.GetFileNameWithoutExtension(file);
 						if (knownHashes.Contains(name))
 							continue;
+
+						// An image that no device refers to right now is only deleted once it stayed unused for a
+						// long time: the URL of a picture comes from the broadcast of the device, so a device that
+						// is off the air must not lose the picture it already downloaded.
+						try
+						{
+							if (now - File.GetLastWriteTimeUtc(file) < UnusedImageLifetime)
+								continue;
+						}
+						catch (Exception ex)
+						{
+							Debug.WriteLine($"Could not read the age of an image: {ex.Message}");
+							continue;
+						}
+
 						try
 						{
 							File.Delete(file);
@@ -633,6 +716,7 @@ namespace WkcCommunicator.Utils
 						{
 							Debug.WriteLine($"Failed to delete unused image: {ex.Message}");
 						}
+
 					}
 
 					// Images of an older cache format (the cache was stored as jpg) are not read anymore;
