@@ -1,4 +1,4 @@
-﻿using Android.OS.Strictmode;
+using Android.OS.Strictmode;
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Behaviors;
 using CommunityToolkit.Maui.Extensions;
@@ -465,9 +465,22 @@ namespace WkcCommunicator.Utils.Protocol
 		private void ExtractPreference(string name, List<WkcDeviceInfo> preferenceList)
 		{
 			string preference = Preferences.Get(name, "[]");
-			WkcDeviceInfo[]? infos = JsonConvert.DeserializeObject<WkcDeviceInfo[]>(preference);
+
+			WkcDeviceInfo[]? infos = null;
+			try
+			{
+				infos = JsonConvert.DeserializeObject<WkcDeviceInfo[]>(preference);
+			}
+			catch (Exception ex)
+			{
+				// A preference that does not hold the expected list (an older version, or an entry that was
+				// damaged by a crash) must not keep the application from starting: the manager is created in a
+				// static field, so an exception here ends in a TypeInitializationException on startup.
+				Debug.WriteLine($"Saved device preference '{name}' cannot be read, starting empty: {ex.Message}");
+			}
+
 			if (infos != null)
-			preferenceList.AddRange(infos);
+				preferenceList.AddRange(infos);
 
 			// Every address is one instance: an older preference file may still hold the same address twice,
 			// and those entries are collapsed here so the rest of the code can rely on that invariant.
@@ -985,6 +998,12 @@ namespace WkcCommunicator.Utils.Protocol
 			// page, a stale menu): only a fresh application, which needs the device passkey, may use it again.
 			deviceInfo.Key = null;
 			deviceInfo.KeyType = KeyType.None;
+
+			// The picture of the device is cached under the URL it advertised: deleting the device drops the
+			// picture with it instead of leaving it until the cache expires.
+			if (deviceInfo.BackgroundImageUrl is { Length: > 0 } imageUrl)
+				ImageResourcesManager.Current.Remove(imageUrl);
+
 			ForgetDevice(deviceInfo);
 			SaveDevicePreference();
 

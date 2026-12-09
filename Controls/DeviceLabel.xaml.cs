@@ -1,4 +1,4 @@
-﻿using Android.App;
+using Android.App;
 using CommunityToolkit.Maui.Alerts;
 using Microsoft.Maui.Controls;
 using System.Diagnostics;
@@ -76,6 +76,7 @@ public partial class DeviceLabel : ContentView
 
 	private ImageSource? _backgroundImage = null;
 	private string? _backgroundImageUrl = null;
+	private DateTime _backgroundImageRetryAfter = DateTime.MinValue;
 	private double? _backgroundImageLuma = null;
 	private Color _cardColor = Colors.Transparent;
 	private Color _iconThemeColor = Colors.Black;
@@ -262,15 +263,25 @@ public partial class DeviceLabel : ContentView
 	/// <summary>
 	/// Loads the background image advertised by the device (through <see cref="ImageResourcesManager"/>,
 	/// which also caches it) and applies it to the card.
+	///
+	/// A failed download is not kept: the address is forgotten after a short pause, so the next
+	/// advertisement of the device tries again. A device that has just been scanned for the first time may
+	/// advertise an address the phone is not ready for yet (the radio has only just come up, or the URL was
+	/// still arriving in pieces), and before this the card stayed empty until the URL changed or the cache
+	/// was cleared, because the failure was remembered for the lifetime of the card.
 	/// </summary>
 	private async void UpdateBackgroundImage()
 	{
 		string? url = DeviceInfo?.BackgroundImageUrl;
 		if (url == _backgroundImageUrl)
 		{
-			// Same image as last time, only the rest of the card changed.
-			ApplyCardImage();
-			return;
+			// Same image as last time, only the rest of the card changed. A previous attempt that has not
+			// produced an image yet is repeated once the pause is over.
+			if (_backgroundImage != null || DateTime.UtcNow < _backgroundImageRetryAfter)
+			{
+				ApplyCardImage();
+				return;
+			}
 		}
 
 		_backgroundImageUrl = url;
@@ -290,6 +301,18 @@ public partial class DeviceLabel : ContentView
 		// A newer device info superseded this request while the image was loading.
 		if (url != _backgroundImageUrl)
 			return;
+
+		if (image == null && !string.IsNullOrWhiteSpace(url))
+		{
+			// The download failed: forget the address so a later advertisement of the device downloads the
+			// picture again, but not before the pause is over (a device advertises many times per second).
+			_backgroundImageUrl = null;
+			_backgroundImageRetryAfter = DateTime.UtcNow.AddSeconds(30);
+		}
+		else
+		{
+			_backgroundImageRetryAfter = DateTime.MinValue;
+		}
 
 		_backgroundImageLuma = luma;
 		_backgroundDrawable.Image = bitmap;

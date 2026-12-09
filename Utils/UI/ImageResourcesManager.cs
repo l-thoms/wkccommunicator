@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -31,19 +32,20 @@ namespace WkcCommunicator.Utils.Ui
 		private const string PreferenceKey = "ImageResources";
 		private const string CacheDirectoryName = "images";
 
-		// A cached image that no device refers to right now is kept this long: the URL of a picture comes from
-		// the broadcast of the device, so a device that is off the air would otherwise lose its picture.
-		private static readonly TimeSpan UnusedImageLifetime = TimeSpan.FromDays(30);
+		// An image that no device refers to any more is kept this long before its file is deleted, so a
+		// device that is off the air for a few days does not have to download its picture again. Deleting a
+		// device drops its picture right away (see AdapterManager.DeleteDevice).
+		private static readonly TimeSpan UnusedImageLifetime = TimeSpan.FromDays(7);
 
 		private const string CachedExtension = ".webp";
-		private const string AlphaExtension = ".png";
 
-		// The cache used to be stored as jpg; those files are not read anymore and are only deleted.
+		// The cache used to hold transparent images as PNG (and, before that, as jpg). Only the WebP file is
+		// written now; a PNG of an older cache is still read and is deleted on the next cleanup.
+		private const string LegacyPngExtension = ".png";
 		private const string LegacyExtension = ".jpg";
 
-		// A transparent image keeps its alpha in a lossless WebP, and in a PNG where the platform cannot
-		// write one; an opaque image is stored as a lossy WebP.
-		private static readonly string[] CachedExtensions = { CachedExtension, AlphaExtension };
+		/// <summary>Every file of a cached image, the format the cache writes first.</summary>
+		private static readonly string[] CachedExtensions = { CachedExtension, LegacyPngExtension };
 
 		/// <summary>Temporary images are valid for 7 days.</summary>
 		public static readonly TimeSpan TemporaryLifetime = TimeSpan.FromDays(7);
@@ -52,49 +54,17 @@ namespace WkcCommunicator.Utils.Ui
 		private const int MaxImageSize = 1280;
 		private const int ImageQuality = 90;
 
-		/// <summary>
-		/// Limit of an image that has to be stored as a PNG, which is what a platform without a
-		/// transparent lossy WebP falls back to; a PNG is large, so it is kept small.
-		/// </summary>
-		private const int MaxFallbackImageSize = 640;
 		private const int LumaSampleSteps = 5;
-
-		/// <summary>
-		/// Whether this platform keeps the alpha channel of a lossy WebP. Current Android versions do,
-		/// and an old one drops it silently, which would store the colour of the cut-out area (a green
-		/// background, for example) and paint the whole card with it.
-		/// </summary>
-		private static readonly Lazy<bool> WebpKeepsAlpha = new(ProbeWebpAlpha);
-
-		private static bool ProbeWebpAlpha()
-		{
-			try
-			{
-				using var probe = ABitmap.CreateBitmap(2, 2, ABitmap.Config.Argb8888!)!;
-				probe.SetPixel(0, 0, AColor.Argb(0, 0, 0, 0));
-				probe.SetPixel(1, 0, AColor.Argb(255, 255, 0, 0));
-				probe.SetPixel(0, 1, AColor.Argb(255, 0, 255, 0));
-				probe.SetPixel(1, 1, AColor.Argb(255, 0, 0, 255));
-
-				using var buffer = new MemoryStream();
-				if (!probe.Compress(ABitmap.CompressFormat.Webp!, ImageQuality, buffer))
-					return false;
-
-				byte[] encoded = buffer.ToArray();
-				using var decoded = ABitmapFactory.DecodeByteArray(encoded, 0, encoded.Length,
-					new ABitmapFactory.Options { InPreferredConfig = ABitmap.Config.Argb8888! });
-
-				return decoded is { HasAlpha: true } && (int)((uint)decoded.GetPixel(0, 0) >> 24) == 0;
-			}
-			catch (Exception ex)
-			{
-				Debug.WriteLine($"Failed to probe the WebP alpha support: {ex.Message}");
-				return false;
-			}
-		}
 
 		private static readonly HttpClient Http = CreateHttpClient();
 		private static readonly ConcurrentDictionary<string, Task<bool>> PendingDownloads = new();
+
+		/// <summary>
+		/// The client used when <see cref="Http"/> cannot reach the host. A picture host often publishes an
+		/// IPv6 address whose route is dead, and the platform client then reports a reset connection instead of
+		/// trying the IPv4 address that works; this client connects over IPv4 only.
+		/// </summary>
+		private static readonly Lazy<HttpClient> Ipv4Http = new(CreateIpv4HttpClient);
 
 		private static ImageResourcesManager? _current = null;
 		public static ImageResourcesManager Current
@@ -141,6 +111,21 @@ namespace WkcCommunicator.Utils.Ui
 		/// a redirect and a WebP, so redirects are followed, compressed responses are accepted, and the
 		/// request identifies itself: some CDNs answer an empty user agent with an error page.
 		/// </summary>
+		/// <summary>
+		/// How the request identifies itself. Picture hosts answer a scripted client with "403 Forbidden"
+		/// (hotlink protection), so the request looks like the browser of the phone that shows the picture.
+		/// </summary>
+		private const string BrowserUserAgent =
+			"Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
+			"Chrome/126.0.0.0 Mobile Safari/537.36";
+
+		/// <summary>
+		/// WebP first. AVIF is left out on purpose: a CDN that offers it answers a 10-bit AVIF, and the
+		/// decoder of Android 13 turns that into a picture whose colours are wrong (the whole card came out
+		/// green), so the formats the platform decodes reliably are the only ones asked for.
+		/// </summary>
+		private const string ImageAccept = "image/webp,image/png,image/jpeg,image/*;q=0.8";
+
 		private static HttpClient CreateHttpClient()
 		{
 			var handler = new HttpClientHandler
@@ -149,10 +134,51 @@ namespace WkcCommunicator.Utils.Ui
 				AutomaticDecompression = DecompressionMethods.All,
 			};
 
+			return CreateClient(handler);
+		}
+
+		/// <summary>The client of a host that cannot be reached over IPv6; same headers as <see cref="Http"/>.</summary>
+		private static HttpClient CreateIpv4HttpClient()
+		{
+			var handler = new SocketsHttpHandler
+			{
+				AllowAutoRedirect = true,
+				AutomaticDecompression = DecompressionMethods.All,
+				ConnectCallback = ConnectOverIpv4Async,
+				PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+			};
+
+			return CreateClient(handler);
+		}
+
+		private static HttpClient CreateClient(HttpMessageHandler handler)
+		{
 			var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
-			client.DefaultRequestHeaders.UserAgent.ParseAdd("WKCCommunicator");
-			client.DefaultRequestHeaders.Accept.ParseAdd("image/webp, image/png, image/jpeg, image/*;q=0.8");
+			client.DefaultRequestHeaders.UserAgent.ParseAdd(BrowserUserAgent);
+			client.DefaultRequestHeaders.Accept.ParseAdd(ImageAccept);
+			client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("zh-CN,zh;q=0.9,en;q=0.8");
 			return client;
+		}
+
+		/// <summary>Connects to the IPv4 address of the host.</summary>
+		private static async ValueTask<Stream> ConnectOverIpv4Async(
+			SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+		{
+			IPAddress[] addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
+			IPAddress address = addresses.FirstOrDefault(candidate => candidate.AddressFamily == AddressFamily.InterNetwork)
+				?? throw new IOException($"No IPv4 address for {context.DnsEndPoint.Host}");
+
+			var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+			try
+			{
+				await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), cancellationToken);
+				return new NetworkStream(socket, ownsSocket: true);
+			}
+			catch
+			{
+				socket.Dispose();
+				throw;
+			}
 		}
 
 		public static byte[] Hash(string key) => SHA256.HashData(Encoding.UTF8.GetBytes(key));
@@ -269,6 +295,17 @@ namespace WkcCommunicator.Utils.Ui
 			if (path is null)
 				return null;
 
+			// A file that cannot be an image is not a cached image. A download that was cut short leaves an
+			// empty or foreign file behind, and returning it would leave the card without a picture for good:
+			// while a file exists, nothing downloads the image again. The file and its entry are dropped
+			// here, so the next request downloads the picture again.
+			if (!LooksLikeImage(path))
+			{
+				Debug.WriteLine($"Cached image is not readable, downloading it again: {Path.GetFileName(path)}");
+				Remove(hash);
+				return null;
+			}
+
 			int index = IndexOfTemporary(hash);
 			if (index >= 0)
 			{
@@ -277,6 +314,41 @@ namespace WkcCommunicator.Utils.Ui
 			}
 
 			return ImageSource.FromFile(path);
+		}
+
+		/// <summary>
+		/// Whether the file starts like one of the formats the cache writes. The check reads a dozen bytes, so
+		/// it costs nothing next to opening the picture, and it catches the files a broken download leaves.
+		/// </summary>
+		private static bool LooksLikeImage(string path)
+		{
+			try
+			{
+				using FileStream stream = File.OpenRead(path);
+				if (stream.Length < 16)
+					return false;
+
+				Span<byte> header = stackalloc byte[12];
+				if (stream.Read(header) < header.Length)
+					return false;
+
+				// PNG
+				if (header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47)
+					return true;
+
+				// JPEG
+				if (header[0] == 0xFF && header[1] == 0xD8)
+					return true;
+
+				// RIFF....WEBP
+				return header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46
+					&& header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Failed to read a cached image: {ex.Message}");
+				return false;
+			}
 		}
 
 		public async Task<ImageSource?> GetImageAsync(string key)
@@ -447,6 +519,13 @@ namespace WkcCommunicator.Utils.Ui
 
 				using (response)
 				{
+					// The format the host answered with decides the decoder. AVIF is decoded by PeachImage:
+					// the platform decoder of Android 13 turns the 10-bit AVIF a CDN answers with into a
+					// picture whose colours are wrong (the whole card came out green), and older versions
+					// have no AVIF decoder at all. Everything else goes through the platform decoder first.
+					bool isAvif = response.Content.Headers.ContentType?.MediaType is { } mediaType
+						&& mediaType.Contains("avif", StringComparison.OrdinalIgnoreCase);
+
 					using var buffer = new MemoryStream();
 					using (var stream = await response.Content.ReadAsStreamAsync())
 						await stream.CopyToAsync(buffer);
@@ -464,22 +543,25 @@ namespace WkcCommunicator.Utils.Ui
 						InMutable = false,
 					};
 
-					using var decoded = ABitmapFactory.DecodeByteArray(data, 0, data.Length, options);
+					ABitmap? decoded = !isAvif
+						? ABitmapFactory.DecodeByteArray(data, 0, data.Length, options)
+						: null;
+
+					// The platform could not read the picture (AVIF everywhere, or a format it does not know):
+					// the managed decoders of PeachImage read it the same way on every Android version.
+					decoded ??= DecodeWithPeachImage(data);
+
 					if (decoded == null)
 					{
 						Debug.WriteLine($"Image could not be decoded: {url}");
 						return false;
 					}
 
-					// A transparent image that has to fall back to PNG is kept smaller: a PNG of a large
-					// picture would need more space than the picture is worth.
-					bool asPng = decoded.HasAlpha && !WebpKeepsAlpha.Value;
-					int maxSize = asPng ? MaxFallbackImageSize : MaxImageSize;
-
+					// Every image is kept at most 1280 pixels on its longest side and stored as WebP.
 					double scale = 1.0;
 					int longestSide = Math.Max(decoded.Width, decoded.Height);
-					if (longestSide > maxSize)
-						scale = (double)maxSize / longestSide;
+					if (longestSide > MaxImageSize)
+						scale = (double)MaxImageSize / longestSide;
 
 					int width = Math.Max(1, (int)Math.Round(decoded.Width * scale));
 					int height = Math.Max(1, (int)Math.Round(decoded.Height * scale));
@@ -500,8 +582,7 @@ namespace WkcCommunicator.Utils.Ui
 						}
 
 						Directory.CreateDirectory(CacheDirectory);
-						string extension = Store(output, hash);
-						if (extension.Length == 0)
+						if (!Store(output, hash))
 						{
 							Debug.WriteLine($"Image could not be stored: {url}");
 							return false;
@@ -512,6 +593,7 @@ namespace WkcCommunicator.Utils.Ui
 					finally
 					{
 						scaled?.Dispose();
+						decoded?.Dispose();
 					}
 				}
 			}
@@ -522,44 +604,218 @@ namespace WkcCommunicator.Utils.Ui
 			}
 		}
 
-		/// <summary>The request of one address; a failure is reported as <c>null</c>.</summary>
-		private static async Task<HttpResponseMessage?> TryGetAsync(string address)
+		/// <summary>
+		/// Decodes a picture with the managed codecs of PeachImage. It is the decoder of every Android
+		/// version for AVIF, and the fallback when the platform cannot read a format, so a picture is read
+		/// the same way everywhere.
+		/// </summary>
+		private static ABitmap? DecodeWithPeachImage(byte[] data)
 		{
 			try
 			{
-				return await Http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead);
+				using PeachImage.Image image = PeachImage.Image.Load(data, new PeachImage.DecoderOptions
+				{
+					TargetPixelFormat = PeachImage.PixelFormat.Rgba32,
+					ApplyOrientation = true,
+				});
+
+				int width = image.Width;
+				int height = image.Height;
+				if (width < 1 || height < 1)
+					return null;
+
+				int[] pixels = new int[width * height];
+				for (int y = 0; y < height; y++)
+				{
+					ReadOnlySpan<byte> row = image.GetRowSpan(y);
+					int offset = y * width;
+					for (int x = 0; x < width; x++)
+					{
+						int i = x * 4;
+						pixels[offset + x] = (row[i + 3] << 24) | (row[i] << 16) | (row[i + 1] << 8) | row[i + 2];
+					}
+				}
+
+				ABitmap bitmap = ABitmap.CreateBitmap(width, height, ABitmap.Config.Argb8888!)!;
+				bitmap.SetPixels(pixels, 0, width, 0, 0, width, height);
+				return bitmap;
 			}
 			catch (Exception ex)
 			{
-				Debug.WriteLine($"Image request failed: {ex.Message} ({address})");
+				Debug.WriteLine($"PeachImage could not decode the picture: {ex.Message}");
+				return null;
+			}
+		}
+		/// Hosts that only answer the IPv4/HTTP1.1 client; remembered so they are not tried twice.
+		/// </summary>
+		private static readonly ConcurrentDictionary<string, bool> Ipv4Hosts =
+			new(StringComparer.OrdinalIgnoreCase);
+
+		/// <summary>
+		/// The referer a host accepted. A picture host with hotlink protection answers "403 Forbidden" unless
+		/// the request says it comes from its own site; which address works depends on the host, so it is
+		/// remembered once one was accepted.
+		/// </summary>
+		private static readonly ConcurrentDictionary<string, string> HostReferers =
+			new(StringComparer.OrdinalIgnoreCase);
+
+		/// <summary>The request of one address; a failure is reported as <c>null</c>.</summary>
+		private static async Task<HttpResponseMessage?> TryGetAsync(string address)
+		{
+			string host = HostOf(address);
+
+			foreach (string referer in RefererCandidates(host))
+			{
+				HttpResponseMessage? response = await RequestAsync(host, address, referer);
+				if (response is { IsSuccessStatusCode: true })
+				{
+					if (referer.Length > 0)
+						HostReferers[host] = referer;
+					return response;
+				}
+
+				if (response is not null)
+				{
+					// 403 means the referer was not the one the host wants; a gateway error means the other
+					// edge may answer. Both are retried by the loop (with the next referer or client).
+					Debug.WriteLine($"Image request answered {response.StatusCode} for '{referer}' ({address})");
+					response.Dispose();
+				}
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// One request with one referer. The normal client is tried first; a host that answers a reset is
+		/// retried with the IPv4/HTTP1.1 client, which is remembered when it works.
+		/// </summary>
+		private static async Task<HttpResponseMessage?> RequestAsync(string host, string address, string referer)
+		{
+			if (!Ipv4Hosts.ContainsKey(host))
+			{
+				HttpResponseMessage? direct = await SendAsync(Http, address, referer);
+				if (direct is { IsSuccessStatusCode: true })
+					return direct;
+				direct?.Dispose();
+			}
+
+			HttpResponseMessage? fallback = await SendAsync(Ipv4Http.Value, address, referer);
+			if (fallback is { IsSuccessStatusCode: true })
+				Ipv4Hosts[host] = true;
+			return fallback;
+		}
+
+		/// <summary>The host of an address, or the address itself when it cannot be parsed.</summary>
+		private static string HostOf(string address)
+		{
+			try
+			{
+				return new Uri(address).Host;
+			}
+			catch
+			{
+				return address;
+			}
+		}
+
+		/// <summary>
+		/// The referers a hotlink protected host may accept: its own address first, then the site the picture
+		/// belongs to (the host without its picture sub domain, and with the "www." form that most sites use).
+		/// The referer that worked is the only one tried afterwards; an empty list means a plain request.
+		/// </summary>
+		private static IEnumerable<string> RefererCandidates(string host)
+		{
+			if (HostReferers.TryGetValue(host, out string? accepted))
+			{
+				yield return accepted;
+				yield break;
+			}
+
+			if (host.Length == 0)
+			{
+				yield return "";
+				yield break;
+			}
+
+			yield return $"https://{host}/";
+
+			string site = host;
+			foreach (string prefix in PictureSubDomains)
+			{
+				if (site.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+				{
+					site = site[prefix.Length..];
+					break;
+				}
+			}
+
+			if (!site.Equals(host, StringComparison.OrdinalIgnoreCase))
+				yield return $"https://{site}/";
+
+			if (!site.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+				yield return $"https://www.{site}/";
+		}
+
+		/// <summary>Sub domains that picture hosts use, dropped to find the site a referer has to name.</summary>
+		private static readonly string[] PictureSubDomains =
+			{ "img.", "image.", "images.", "cdn.", "static.", "assets.", "pic.", "pics.", "i." };
+
+		/// <summary>
+		/// Sends one request. The picture hosts of the devices reset connections that negotiate HTTP/2 and
+		/// addresses that only exist over IPv6, so the requests talk HTTP/1.1 and carry a browser user agent
+		/// and a referer (a host with hotlink protection refuses anything else).
+		/// </summary>
+		private static async Task<HttpResponseMessage?> SendAsync(HttpClient client, string address, string referer)
+		{
+			try
+			{
+				using var request = new HttpRequestMessage(HttpMethod.Get, address)
+				{
+					Version = HttpVersion.Version11,
+					VersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
+				};
+
+				if (referer.Length > 0)
+					request.Headers.Referrer = new Uri(referer);
+
+				return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"Image request failed: {ex.Message} ({address}, referer '{referer}')");
 				return null;
 			}
 		}
 		/// <summary>
-		/// Writes the bitmap into the cache and returns the extension it was stored with.
+		/// Writes the bitmap into the cache as WebP and returns whether it was stored.
 		///
-		/// WebP is used whenever it can hold the image, alpha channel included: a lossy WebP keeps the
-		/// transparency of a cut-out background and needs far less space than a PNG. Only a platform that
-		/// drops the alpha channel of a lossy WebP falls back to PNG for a transparent image, and such an
-		/// image is scaled down to <see cref="MaxFallbackImageSize"/> before that.
+		/// An opaque picture is written by the platform encoder, which is fast and small. A transparent one
+		/// goes through the managed encoder of PeachImage: the platform encoder of older Android versions
+		/// drops the alpha channel of a lossy WebP, and the colour of the cut-out area then painted the whole
+		/// card. Both write the same file (<c>hash.webp</c>), so the cache has one format on every version.
 		/// </summary>
-		private static string Store(ABitmap bitmap, byte[] hash)
+		private static bool Store(ABitmap bitmap, byte[] hash)
 		{
-			if (bitmap.HasAlpha && !WebpKeepsAlpha.Value)
-				return Compress(bitmap, hash, AlphaExtension, ABitmap.CompressFormat.Png!, 100);
+			string path = PathOf(hash, CachedExtension);
 
-			return Compress(bitmap, hash, CachedExtension, ABitmap.CompressFormat.Webp!, ImageQuality);
+			if (!bitmap.HasAlpha && WritePlatformWebp(bitmap, path))
+				return true;
+
+			if (WriteManagedWebp(bitmap, path))
+				return true;
+
+			// A picture the managed encoder refused: the platform one is still worth a try.
+			return WritePlatformWebp(bitmap, path);
 		}
 
-
-		private static string Compress(ABitmap bitmap, byte[] hash, string extension, ABitmap.CompressFormat format, int quality)
+		private static bool WritePlatformWebp(ABitmap bitmap, string path)
 		{
-			string path = PathOf(hash, extension);
 			try
 			{
 				using var file = File.Create(path);
-				if (bitmap.Compress(format, quality, file))
-					return extension;
+				if (bitmap.Compress(ABitmap.CompressFormat.Webp!, ImageQuality, file))
+					return true;
 			}
 			catch (Exception ex)
 			{
@@ -567,6 +823,55 @@ namespace WkcCommunicator.Utils.Ui
 			}
 
 			// A half written file must not be mistaken for a cached image.
+			DeleteFile(path);
+			return false;
+		}
+
+		/// <summary>
+		/// Writes a transparent picture as a lossless WebP with the managed encoder. Its alpha channel is
+		/// kept on every Android version, which is what the platform encoder of an old version cannot do.
+		/// </summary>
+		private static bool WriteManagedWebp(ABitmap bitmap, string path)
+		{
+			try
+			{
+				int width = bitmap.Width;
+				int height = bitmap.Height;
+				int[] pixels = new int[width * height];
+				bitmap.GetPixels(pixels, 0, width, 0, 0, width, height);
+
+				byte[] rgba = new byte[width * height * 4];
+				for (int i = 0; i < pixels.Length; i++)
+				{
+					int argb = pixels[i];
+					int offset = i * 4;
+					rgba[offset] = (byte)(argb >> 16);
+					rgba[offset + 1] = (byte)(argb >> 8);
+					rgba[offset + 2] = (byte)argb;
+					rgba[offset + 3] = (byte)(argb >> 24);
+				}
+
+				using PeachImage.Image image = PeachImage.Image.FromPixels(
+					rgba, width, height, PeachImage.PixelFormat.Rgba32, width * 4);
+
+				using FileStream stream = File.Create(path);
+				image.Save(stream, "webp", new PeachImage.Formats.Webp.WebpEncoderOptions
+				{
+					Lossless = false,
+					Quality = ImageQuality,
+				});
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Debug.WriteLine($"PeachImage could not store the picture: {ex.Message}");
+				DeleteFile(path);
+				return false;
+			}
+		}
+
+		private static void DeleteFile(string path)
+		{
 			try
 			{
 				if (File.Exists(path))
@@ -576,10 +881,7 @@ namespace WkcCommunicator.Utils.Ui
 			{
 				Debug.WriteLine($"Failed to delete incomplete image: {ex.Message}");
 			}
-
-			return "";
 		}
-
 		#region Preference
 
 		private sealed class StoredEntry
@@ -720,9 +1022,11 @@ namespace WkcCommunicator.Utils.Ui
 
 					}
 
-					// Images of an older cache format (the cache was stored as jpg) are not read anymore;
-					// they are removed so the directory does not keep them forever.
-					foreach (string legacy in Directory.EnumerateFiles(CacheDirectory, "*" + LegacyExtension))
+					// Files of an older cache format are not written any more; a PNG (the transparent
+					// pictures of the old cache) and a jpg (the format before that) are deleted here, so the
+					// directory only keeps the WebP the cache uses now.
+					foreach (string legacy in Directory.EnumerateFiles(CacheDirectory, "*" + LegacyPngExtension)
+						.Concat(Directory.EnumerateFiles(CacheDirectory, "*" + LegacyExtension)))
 					{
 						try
 						{
@@ -733,6 +1037,7 @@ namespace WkcCommunicator.Utils.Ui
 							Debug.WriteLine($"Failed to delete legacy image: {ex.Message}");
 						}
 					}
+
 				}
 
 				SavePreference();

@@ -55,8 +55,8 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net10.0-android|AnyCPU'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
-	  <ApplicationVersion>13</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.3.0.4</ApplicationDisplayVersion>
+	  <ApplicationVersion>14</ApplicationVersion>
+	  <ApplicationDisplayVersion>0.3.0.5</ApplicationDisplayVersion>
 	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <ApplicationId>com.lthoms.wkccomm</ApplicationId>
 	  <ApplicationTitle>WKC Communicator</ApplicationTitle>
@@ -65,8 +65,8 @@
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
 	  <AndroidPackageFormat>apk</AndroidPackageFormat>
 	  <EnableLLVM>False</EnableLLVM>
-	  <ApplicationVersion>13</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.3.0.4</ApplicationDisplayVersion>
+	  <ApplicationVersion>14</ApplicationVersion>
+	  <ApplicationDisplayVersion>0.3.0.5</ApplicationDisplayVersion>
 	  <PublishTrimmed>True</PublishTrimmed>
 	  <RunAOTCompilation>False</RunAOTCompilation>
 	  <AndroidLinkTool>r8</AndroidLinkTool>
@@ -130,6 +130,10 @@
 		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.80" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.9" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+		<PackageReference Include="PeachImage" Version="0.8.1" />
+		<!-- The managed codecs of PeachImage are kept whole: trimming could remove the decoder a format is
+		     found through reflection, which would only show at runtime. -->
+		<TrimmerRootAssembly Include="PeachImage" />
 		<PackageReference Include="Plugin.BLE" Version="3.2.1" />
 	</ItemGroup>
 

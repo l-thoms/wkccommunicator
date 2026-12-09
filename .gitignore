@@ -430,3 +430,6 @@ FodyWeavers.xsd
 # Signing material: the release keystore and its export must never be committed
 *.jks
 *.keystore
+
+# Changelog should be uploaded to release manually and should not be tracked into the repository
+CHANGELOG.md
