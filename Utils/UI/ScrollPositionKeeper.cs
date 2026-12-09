@@ -1,4 +1,4 @@
-namespace WkcCommunicator.Utils;
+namespace WkcCommunicator.Utils.UI;
 
 /// <summary>
 /// Keeps the scroll position of the page that a full screen Shell page covers.

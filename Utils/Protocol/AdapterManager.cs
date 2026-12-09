@@ -18,9 +18,10 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
+using WkcCommunicator.Utils.UI;
 using System.Threading.Tasks.Dataflow;
 
-namespace WkcCommunicator.Utils
+namespace WkcCommunicator.Utils.Protocol
 {
 	internal class CheckPermissions : Permissions.BasePlatformPermission
 	{

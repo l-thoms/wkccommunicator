@@ -1,4 +1,4 @@
-﻿namespace WkcCommunicator.Utils
+﻿namespace WkcCommunicator.Utils.Protocol
 {
 	/// <summary>
 	/// Attribute and advertising identifiers of the WKC protocol.

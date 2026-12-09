@@ -1,4 +1,4 @@
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 using WkcCommunicator.Types;
 using System.Text;
 

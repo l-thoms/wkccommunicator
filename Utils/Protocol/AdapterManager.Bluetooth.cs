@@ -8,7 +8,7 @@ using System.Text;
 using WkcCommunicator.Types;
 using static KotlinX.Serialization.Descriptors.PrimitiveKind;
 
-namespace WkcCommunicator.Utils
+namespace WkcCommunicator.Utils.Protocol
 {
 	/// <summary>
 	/// Raised when the connection flow needs the pairing code from the user. The page that shows the

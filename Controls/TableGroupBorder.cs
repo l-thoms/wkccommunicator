@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Json.Nodes;
 using WkcCommunicator.Types;
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 
 namespace WkcCommunicator.Controls
 {

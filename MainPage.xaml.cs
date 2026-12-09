@@ -2,7 +2,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 
 namespace WkcCommunicator
 {

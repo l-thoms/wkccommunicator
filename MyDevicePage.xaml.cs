@@ -2,7 +2,7 @@
 using Plugin.BLE.Android;
 using System.Diagnostics;
 using System.Text;
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
 
@@ -73,7 +73,7 @@ public partial class MyDevicePage : ContentPage
 			return;
 		}
 
-		
+
 		if (Manager.ConnectedDevice == null)
 		{
 			MyDeviceDisconnectedSign.IsVisible = true;

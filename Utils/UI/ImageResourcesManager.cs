@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
 using WkcCommunicator.Types;
+using WkcCommunicator.Utils.Protocol;
 using ABitmap = Android.Graphics.Bitmap;
 using ABitmapFactory = Android.Graphics.BitmapFactory;
 using ACanvas = Android.Graphics.Canvas;
@@ -12,7 +13,7 @@ using AColor = Android.Graphics.Color;
 using APaint = Android.Graphics.Paint;
 using ARect = Android.Graphics.Rect;
 
-namespace WkcCommunicator.Utils
+namespace WkcCommunicator.Utils.UI
 {
 	/// <summary>
 	/// Downloads and caches the card background images advertised by the devices.

@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Maui.Extensions;
 using WkcCommunicator.Types;
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 
 namespace WkcCommunicator.Controls;
 

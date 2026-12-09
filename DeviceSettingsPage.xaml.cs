@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
 
@@ -79,7 +79,7 @@ public partial class DeviceSettingsPage : ContentPage
 			return;
 		}
 
-		
+
 		if (Manager.ConnectedDevice == null)
 		{
 			DeviceSettingsDisconnectedSign.IsVisible = true;

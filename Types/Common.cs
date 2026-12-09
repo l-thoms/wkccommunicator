@@ -1,12 +1,3 @@
-using Android.Preferences;
-using Newtonsoft.Json;
-using Plugin.BLE;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace WkcCommunicator.Types
 {
 	public enum CommandType
@@ -49,7 +40,7 @@ namespace WkcCommunicator.Types
 
 	public enum DeviceLabelAppearance
 	{
-		Card, 
+		Card,
 		Classic
 	}
 
@@ -83,36 +74,6 @@ namespace WkcCommunicator.Types
 		public byte[]? MfgData{ get; set; }
 	}
 
-	public class AppPreference
-	{
-		private static AppPreference? _current = null;
-		public static AppPreference Current
-		{
-			get
-			{
-				if (_current == null)
-				{
-					var deserialized = JsonConvert.DeserializeObject<AppPreference>(Preferences.Get("AppPreference", "{}"));
-					if (deserialized != null) _current = deserialized;
-					else _current = new AppPreference();
-					if (_current.CardElements.Count > 2) _current.CardElements.RemoveRange(2, _current.CardElements.Count - 2);
-				}
-				return _current;
-			}
-		}
-
-		public void Save()
-		{
-			if (App.Current as App != null)
-				Preferences.Set("AppPreference", JsonConvert.SerializeObject(this));
-		}
-
-		public DeviceLabelAppearance Appearance { get; set; } = DeviceLabelAppearance.Card;
-		public CardTitle CardTitle { get; set; } = CardTitle.DeviceName;
-		public List<CardElement> CardElements { get; } = [CardElement.Owner, CardElement.PersonalSignature];
-		public CardStyle CardStyle { get; set; } = CardStyle.Half;
-	}
-
 	public class TableItem
 	{
 		public TableItemType Type { get; set; }
@@ -139,16 +100,4 @@ namespace WkcCommunicator.Types
 		Shortcut,
 		Settings
 	}
-
-	public class DeviceInfoEventArgs : EventArgs
-	{
-		public WkcDeviceInfo? DeviceInfo { get; set; }
-		public DeviceInfoEventArgs(WkcDeviceInfo? deviceInfo)
-		{
-			DeviceInfo = deviceInfo;
-		}
-		private DeviceInfoEventArgs() { }
-	}
-
-	public delegate void DeviceInfoEventHandler(object? sender, DeviceInfoEventArgs e);
 }

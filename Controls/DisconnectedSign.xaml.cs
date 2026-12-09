@@ -1,4 +1,4 @@
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 
 namespace WkcCommunicator.Controls;
 

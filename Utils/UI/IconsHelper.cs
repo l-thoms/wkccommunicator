@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.Maui.Controls;
 
-namespace WkcCommunicator.Utils
+namespace WkcCommunicator.Utils.UI
 {
 	/// <summary>
 	/// Icons of the app, drawn from the Material Symbols font <b>while building</b> (see tools/IconPack).

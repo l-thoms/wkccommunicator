@@ -30,7 +30,7 @@ namespace WkcCommunicator
 
             // A popup cannot be used once the app left the foreground (its window belongs to the old
             // activity), so it is dropped instead of coming back as a dead layer over the page.
-            _ = WkcCommunicator.Utils.PopupPresenter.DismissForBackgroundAsync();
+            _ = WkcCommunicator.Utils.UI.PopupPresenter.DismissForBackgroundAsync();
 
             // Every dialog and popup gets its own window, and the status bar appearance is taken
             // from whichever window is on top. Their themes default to dark status bar icons, and a
@@ -84,7 +84,7 @@ namespace WkcCommunicator
         internal void RefreshStatusBar()
         {
             // A popup of the previous window cannot be used after the activity comes back.
-            _ = WkcCommunicator.Utils.PopupPresenter.DismissForBackgroundAsync();
+            _ = WkcCommunicator.Utils.UI.PopupPresenter.DismissForBackgroundAsync();
 
             if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault() is MainWindow window)
                 window.ApplyStatusBarColor();

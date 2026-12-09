@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using WkcCommunicator.Utils;
+using WkcCommunicator.Utils.Protocol;
 using WkcCommunicator.Types;
 
 namespace WkcCommunicator.Controls
@@ -155,7 +155,7 @@ namespace WkcCommunicator.Controls
 			itemGrid.Add(displayNameLabel);
 			itemGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
 			itemGrid.ColumnSpacing = 12;
-			
+
 			switch (item.Type)
 			{
 				case TableItemType.Action:
