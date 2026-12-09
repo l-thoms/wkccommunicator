@@ -1,10 +1,10 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.MyDevicePage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
-             xmlns:utils="clr-namespace:WkcCommunicator.Utils">
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 	<Grid>
 		<VerticalStackLayout VerticalOptions="Center">
 			<controls:DisconnectedSign x:Name="MyDeviceDisconnectedSign" IsVisible="Visible"/>
@@ -17,7 +17,7 @@
 						<RoundRectangle CornerRadius="12"/>
 					</Border.StrokeShape>
 					<VerticalStackLayout Spacing="12">
-						<Label Text="{x:Static res:AppResources.MyDevicePage_Keys}" FontSize="Medium" 
+						<Label Text="{x:Static res:AppResources.MyDevicePage_Keys}" FontSize="Medium"
 						TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" FontAttributes="Bold"/>
 						<Grid ColumnDefinitions="80, 80, 80" RowDefinitions="80, 80, 80" RowSpacing="16" ColumnSpacing="16" HorizontalOptions="Center" Margin="0,0,0,12">
 							<Grid  Grid.Column="1" Grid.Row="0">

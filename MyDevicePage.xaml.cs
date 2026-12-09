@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.Messaging;
+using WkcCommunicator.Utils.Ui;
 using Plugin.BLE.Android;
 using System.Diagnostics;
 using System.Text;
@@ -53,7 +54,7 @@ public partial class MyDevicePage : ContentPage
 				string fetchString = Encoding.UTF8.GetString(fetchResult);
 				TableGroup[]? groups = Manager.ParseTableGroups(fetchString);
 				if (groups is null) return;
-				Dispatcher.Dispatch(() => Manager.InsetTableToLayout(groups, ShortcutTableLayout, TableGroupType.Shortcut));
+				Dispatcher.Dispatch(() => DeviceTableUi.InsetTableToLayout(groups, ShortcutTableLayout, TableGroupType.Shortcut));
 			}
 			else currentDevice.ReleaseQueue();
 		}
@@ -102,6 +103,13 @@ public partial class MyDevicePage : ContentPage
 	private bool _isReloading;
 	private bool _isReloadPending;
 
+	private void ReloadRequested(object? sender, TableReloadEventArgs e)
+	{
+		if (e.Type != TableGroupType.Shortcut) return;
+
+		ReloadShortcut(sender, EventArgs.Empty);
+	}
+
 	private void ReloadShortcut(object? sender, EventArgs e)
 	{
 		// The notifications can arrive from the bluetooth thread, but the table is a view tree.
@@ -145,7 +153,7 @@ public partial class MyDevicePage : ContentPage
 	{
 		Manager.Connected -= Connected;
 		Manager.Disconnected -= Disconnected;
-		Manager.ReloadShortcut -= ReloadShortcut;
+		DeviceTableUi.ReloadRequested -= ReloadRequested;
 	}
 
 	public MyDevicePage()
@@ -161,7 +169,7 @@ public partial class MyDevicePage : ContentPage
 		// The Manager reports both directions separately; the page refreshes for either of them.
 		Manager.Connected += Connected;
 		Manager.Disconnected += Disconnected;
-		Manager.ReloadShortcut += ReloadShortcut;
+		DeviceTableUi.ReloadRequested += ReloadRequested;
 		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
 	}
 

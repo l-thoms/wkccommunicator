@@ -4,7 +4,7 @@
              x:Class="WkcCommunicator.ChatPage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
-             xmlns:utils="clr-namespace:WkcCommunicator.Utils">
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 	<Grid>
 		<VerticalStackLayout VerticalOptions="Center">
 			<controls:DisconnectedSign x:Name="ChatDisconnectedSign" IsVisible="Visible" IsChat="True"/>

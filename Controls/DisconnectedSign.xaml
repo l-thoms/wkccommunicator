@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.Controls.DisconnectedSign"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
-             xmlns:utils="clr-namespace:WkcCommunicator.Utils">
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
     <VerticalStackLayout Spacing="30">
 		<!-- One image per state: the icon of a state is rendered by the icon generator for the size it is
 		     drawn with, so both names have to be declared here. The code only switches the visibility. -->

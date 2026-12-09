@@ -1,5 +1,5 @@
 ﻿using WkcCommunicator.Resources;
-using WkcCommunicator.Utils.UI;
+using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator.Controls
 {

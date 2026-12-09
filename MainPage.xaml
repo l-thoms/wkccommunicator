@@ -1,9 +1,9 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.MainPage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls" Loaded="ContentPage_Loaded"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources" xmlns:utils="clr-namespace:WkcCommunicator.Utils">
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources" xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 
 	<RefreshView Refreshing="RefreshView_Refreshing" x:Name="MainRefreshView">
 		<ScrollView>

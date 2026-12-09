@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Maui.Alerts;
+using WkcCommunicator.Utils.Ui;
 using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
@@ -39,7 +40,7 @@ namespace WkcCommunicator
 
 			s_current?.DetachHandlers();
 			s_current = this;
-			manager.ResetUiState();
+			manager.ResetTimestamps();
 
 			// A page that is built again means the previous window is gone: its popup (if any) will never
 			// report a dismissal, so the popup lease it held is dropped here.
@@ -324,7 +325,7 @@ namespace WkcCommunicator
 		{
 			try
 			{
-				(bool Confirmed, int Key) result = await manager.ShowPairingPopupAsync(this);
+				(bool Confirmed, int Key) result = await DevicePopupActions.ShowPairingPopupAsync(this);
 				e.Result.TrySetResult(result);
 			}
 			catch

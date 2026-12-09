@@ -10,34 +10,6 @@ using static KotlinX.Serialization.Descriptors.PrimitiveKind;
 
 namespace WkcCommunicator.Utils.Protocol
 {
-	/// <summary>
-	/// Raised when the connection flow needs the pairing code from the user. The page that shows the
-	/// prompt completes <see cref="Result"/>; the flow waits for it (and gives up after a timeout, so a
-	/// page that disappears cannot block the request queue).
-	/// </summary>
-	public class PairingRequestedEventArgs : EventArgs
-	{
-		public PairingRequestedEventArgs(WkcDeviceInfo device) => Device = device;
-
-		public WkcDeviceInfo Device { get; }
-
-		public TaskCompletionSource<(bool Confirmed, int Key)> Result { get; } =
-			new(TaskCreationOptions.RunContinuationsAsynchronously);
-	}
-
-	/// <summary>Raised when the connection flow wants to tell the user something (shown as a toast).</summary>
-	public class ManagerMessageEventArgs : EventArgs
-	{
-		public ManagerMessageEventArgs(string message, bool isError = false)
-		{
-			Message = message;
-			IsError = isError;
-		}
-
-		public string Message { get; }
-
-		public bool IsError { get; }
-	}
 
 	/// <summary>
 	/// Scanning, advertisement parsing and the connection flow.

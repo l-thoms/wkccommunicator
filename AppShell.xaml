@@ -6,7 +6,7 @@
     xmlns:local="clr-namespace:WkcCommunicator"
     xmlns:controls="clr-namespace:WkcCommunicator.Controls"
     xmlns:res="clr-namespace:WkcCommunicator.Resources"
-    xmlns:utils="clr-namespace:WkcCommunicator.Utils"
+    xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui"
     Title="WKC Communicator"
     FlyoutBehavior="Disabled"
     FlyoutBackdrop="Transparent"

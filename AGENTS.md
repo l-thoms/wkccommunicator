@@ -2,7 +2,7 @@
 
 **WKC (Walking Kiger Camera)** is an open standard for the link between a controller (a phone) and
 smart Kigurumi gear (the device). This repository is the **reference controller implementation**:
-.NET MAUI, currently built for `net10.0-android` only.
+.NET MAUI, currently built for Android only.
 
 Android is the supported platform. Platform-specific code lives in `Platforms/`; contributions that
 add other platforms are welcome as long as the Android build and the protocol behaviour stay intact.

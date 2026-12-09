@@ -1,5 +1,5 @@
 ﻿using System.Diagnostics;
-using WkcCommunicator.Utils.UI;
+using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
 {

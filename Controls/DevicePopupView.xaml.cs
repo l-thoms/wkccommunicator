@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Maui.Extensions;
 using WkcCommunicator.Types;
+using WkcCommunicator.Utils.Ui;
 using WkcCommunicator.Utils.Protocol;
 
 namespace WkcCommunicator.Controls;
@@ -20,7 +21,7 @@ public partial class DevicePopupView : ContentView
 	private void UpdateByDeviceInfo(WkcDeviceInfo deviceInfo)
 	{
 		DeviceInfo = deviceInfo;
-		TitleGrid.BackgroundColor = AdapterManager.GetBackgroundColor(deviceInfo);
+		TitleGrid.BackgroundColor = DeviceVisuals.GetBackgroundColor(deviceInfo);
 		TitleGrid.Shadow = new Shadow() { Radius = 8, Opacity = 0.5f, Brush = new SolidColorBrush(Colors.Black), Offset = new Point(0, 0) };
 		DeviceNameLabel.TextColor = TitleGrid.BackgroundColor.GetLuma() > 0.5 ? Colors.Black : Colors.White;
 		DeviceNameLabel.Text = deviceInfo.Name;
@@ -167,6 +168,6 @@ public partial class DevicePopupView : ContentView
 	{
 		await CloseAsync();
 		if (ParentPage != null && DeviceInfo != null)
-		await Manager.ShowDeletePopupAsync(ParentPage, DeviceInfo);
+		await DevicePopupActions.ShowDeletePopupAsync(ParentPage, DeviceInfo);
 	}
 }

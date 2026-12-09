@@ -13,7 +13,7 @@ using AColor = Android.Graphics.Color;
 using APaint = Android.Graphics.Paint;
 using ARect = Android.Graphics.Rect;
 
-namespace WkcCommunicator.Utils.UI
+namespace WkcCommunicator.Utils.Ui
 {
 	/// <summary>
 	/// Downloads and caches the card background images advertised by the devices.

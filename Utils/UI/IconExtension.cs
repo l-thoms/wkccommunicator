@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace WkcCommunicator.Utils.UI
+namespace WkcCommunicator.Utils.Ui
 {
 	/// <summary>
 	/// XAML support for the icons that are rendered at build time: <c>{utils:Icon Name=wifi, Size=24}</c>.

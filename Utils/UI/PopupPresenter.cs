@@ -4,7 +4,7 @@ using AndroidX.Fragment.App;
 using Microsoft.Maui.Platform;
 using WkcCommunicator.Platforms.Android;
 
-namespace WkcCommunicator.Utils.UI
+namespace WkcCommunicator.Utils.Ui
 {
 	/// <summary>
 	/// Shows and closes the popups of the app.

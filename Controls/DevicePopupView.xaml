@@ -4,7 +4,7 @@
              x:Class="WkcCommunicator.Controls.DevicePopupView"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-             xmlns:utils="clr-namespace:WkcCommunicator.Utils"
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui"
 			 BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
 	<ScrollView MaximumWidthRequest="420" VerticalOptions="Center">
 		<VerticalStackLayout Padding="0, 0, 0, 12">

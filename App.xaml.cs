@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Newtonsoft.Json;
-using WkcCommunicator.Utils.UI;
+using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
 {

@@ -16,9 +16,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
-using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
-using WkcCommunicator.Utils.UI;
+using WkcCommunicator.Utils.Ui;
 using System.Threading.Tasks.Dataflow;
 
 namespace WkcCommunicator.Utils.Protocol
@@ -100,44 +99,11 @@ namespace WkcCommunicator.Utils.Protocol
 		/// <summary>Preference key of the chat-only devices; the image cache reads it too.</summary>
 		internal const string ChatOnlyDevicesPreference = "ChatOnlyDevices";
 
-		// One pending reload per table type (see RequestTableReload).
-		private readonly Dictionary<TableGroupType, CancellationTokenSource> ReloadDebounce = new();
-
-		private static readonly TimeSpan ReloadDebounceDelay = TimeSpan.FromMilliseconds(250);
 		private WkcDeviceInfo? _connectedDevice;
-		private WkcDeviceInfo? _chatDevice;
+		/// <summary>Whether a disconnect from the device is reported as such (some flows want it silent).</summary>
 		public bool AllowDisconnect { get; set; } = true;
-		private List<TableGroupBorder> RegisteredShortcutGroups { get; } = new List<TableGroupBorder>();
-		private List<TableGroupBorder> RegisteredSettingsGroups { get; } = new List<TableGroupBorder>();
-		private IReadOnlyList<TableGroupBorder> RegisteredGroups
-		{
-			get => [.. RegisteredShortcutGroups, .. RegisteredSettingsGroups];
-		}
 
-		private IReadOnlyList<TableItemControl> RegisteredShortcutControls
-		{
-			get
-			{
-				List<TableItemControl> result = new List<TableItemControl>();
-				foreach (var group in RegisteredShortcutGroups)
-					result.AddRange(GetTableControlsFromGroup(group));
-				return result.AsReadOnly();
-			}
-		}
-		private IReadOnlyList<TableItemControl> RegisteredSettingsControls
-		{
-			get
-			{
-				List<TableItemControl> result = new List<TableItemControl>();
-				foreach (var group in RegisteredSettingsGroups)
-					result.AddRange(GetTableControlsFromGroup(group));
-				return result.AsReadOnly();
-			}
-		}
-		private IReadOnlyList<TableItemControl> RegisteredControls
-		{
-			get => [.. RegisteredShortcutControls, .. RegisteredSettingsControls];
-		}
+		private WkcDeviceInfo? _chatDevice;
 
 		public byte[]? AES { get; set; }
 		public DateTime NotifyTimestamp{ get; set; }
@@ -151,8 +117,15 @@ namespace WkcCommunicator.Utils.Protocol
 		public event DeviceInfoEventHandler? DeviceDeleted;
 		public event DeviceInfoEventHandler? ChatStarted;
 		public event DeviceInfoEventHandler? ChatStopped;
-		public event EventHandler? ReloadShortcut;
-		public event EventHandler? ReloadSettings;
+
+		/// <summary>A whole table of the device changed and has to be loaded again.</summary>
+		public event EventHandler<TableReloadEventArgs>? TableReloadRequested;
+
+		/// <summary>One item of a table changed; its row refreshes itself.</summary>
+		public event EventHandler<TableItemChangedEventArgs>? TableItemChanged;
+
+		/// <summary>One group of a table changed; that group refreshes itself.</summary>
+		public event EventHandler<TableGroupChangedEventArgs>? TableGroupChanged;
 
 		/// <summary>
 		/// The device the app is connected to. Changing it raises <see cref="Disconnected"/> for the device
@@ -175,7 +148,6 @@ namespace WkcCommunicator.Utils.Protocol
 					if (previous != null)
 					{
 						Disconnected?.Invoke(this, new DeviceInfoEventArgs(previous));
-						ClearAllGroups();
 					}
 					if (value != null)
 						Connected?.Invoke(this, new DeviceInfoEventArgs(value));
@@ -197,7 +169,7 @@ namespace WkcCommunicator.Utils.Protocol
 			}
 		}
 
-		private async void CommandCharacteristic_ValueUpdated(object? sender, Plugin.BLE.Abstractions.EventArgs.CharacteristicUpdatedEventArgs e)
+		private void CommandCharacteristic_ValueUpdated(object? sender, Plugin.BLE.Abstractions.EventArgs.CharacteristicUpdatedEventArgs e)
 		{
 			if (ConnectedDevice == null) return;
 			byte[]? result = DecodeResult(ConnectedDevice, e.Characteristic.Value, true, false);
@@ -208,127 +180,41 @@ namespace WkcCommunicator.Utils.Protocol
 				return;
 			}
 			if (result == null || result.Length < 1 || ConnectedDevice.ProtocolVersion == null) return;
-			if (ConnectedDevice.ProtocolVersion[1] >= 2)
+			if (ConnectedDevice.ProtocolVersion[1] < 2) return;
+
+			switch (result[0])
 			{
-				switch (result[0])
-				{
-					case 0x10:
-						if (ConnectedDevice.ProtocolVersion[1] >= 3 && result.Length < 2) return;
-						string itemName = Encoding.UTF8.GetString(result.Skip(ConnectedDevice.ProtocolVersion[1] >= 3 ? 2 : 1).ToArray());
-						IEnumerable<TableItemControl> registered = ConnectedDevice.ProtocolVersion[1] <= 2 ? RegisteredControls :
-												 result[1] == 0 ? RegisteredShortcutControls :
-												 result[1] == 1 ? RegisteredSettingsControls :
-												 Array.Empty<TableItemControl>();
-						foreach (var control in registered)
-							if (control.Name == itemName)
-							{
-								await control.UpdateAsync();
-							}
-						break;
-					case 0x11:
-						if (ConnectedDevice.ProtocolVersion[1] <= 2 || result.Length < 2) return;
-						string groupName = Encoding.UTF8.GetString(result.Skip(2).ToArray());
-						List<TableGroupBorder> groups = result[1] switch
-						{
-							0 => RegisteredShortcutGroups,
-							1 => RegisteredSettingsGroups,
-							_ => new List<TableGroupBorder>()
-						};
-						if (groupName == "")
-						{
-							// Reload all tables. A burst of these notifications (rapid language changes on the
-							// device) is coalesced into a single reload, and the table is cleared and reloaded on the
-							// UI thread because clearing disconnects the handlers of its views.
-							RequestTableReload(result[1] == 0 ? TableGroupType.Shortcut : TableGroupType.Settings);
-						}
-						else
-						{
-							// Reload a table
-							foreach (var group in groups)
-							{
-								if (groupName == group.Name)
-								{
-									await group.UpdateAsync();
-								}
-							}
-						}
-						break;
-				}
-			}
-		}
-
-		/// <summary>
-		/// Coalesces whole table notifications into one reload. Pressing left and right on the device to change
-		/// the language sends a notification per key press, and one reload per notification made the page
-		/// append the table again while the previous load was still running.
-		/// </summary>
-		private void RequestTableReload(TableGroupType type)
-		{
-			CancellationTokenSource cts = new();
-			lock (ReloadDebounce)
-			{
-				if (ReloadDebounce.TryGetValue(type, out CancellationTokenSource? previous))
-					previous.Cancel();
-
-				ReloadDebounce[type] = cts;
-			}
-
-			_ = Task.Run(async () =>
-			{
-				try
-				{
-					await Task.Delay(ReloadDebounceDelay, cts.Token);
-				}
-				catch (OperationCanceledException)
-				{
-					return;
-				}
-
-				await MainThread.InvokeOnMainThreadAsync(() =>
-				{
-					lock (ReloadDebounce)
+				case 0x10:
+					// One row changed. The protocol of older devices does not say which table it belongs to.
+					if (ConnectedDevice.ProtocolVersion[1] >= 3 && result.Length < 2) return;
+					string itemName = Encoding.UTF8.GetString(result.Skip(ConnectedDevice.ProtocolVersion[1] >= 3 ? 2 : 1).ToArray());
+					TableGroupType? table = ConnectedDevice.ProtocolVersion[1] <= 2 ? null : result[1] switch
 					{
-						if (!ReloadDebounce.TryGetValue(type, out CancellationTokenSource? current) || !ReferenceEquals(current, cts))
-							return;
+						0 => TableGroupType.Shortcut,
+						1 => TableGroupType.Settings,
+						_ => null
+					};
+					Post(() => TableItemChanged?.Invoke(this, new TableItemChangedEventArgs(table, itemName)));
+					break;
 
-						ReloadDebounce.Remove(type);
-					}
-
-					ClearGroup(type);
-					if (type == TableGroupType.Shortcut)
-						ReloadShortcut?.Invoke(this, new EventArgs());
+				case 0x11:
+					// A group changed; an empty name means the whole table changed (all labels were rewritten).
+					if (ConnectedDevice.ProtocolVersion[1] <= 2 || result.Length < 2) return;
+					string groupName = Encoding.UTF8.GetString(result.Skip(2).ToArray());
+					TableGroupType groupType = result[1] == 1 ? TableGroupType.Settings : TableGroupType.Shortcut;
+					if (groupName.Length == 0)
+						Post(() => TableReloadRequested?.Invoke(this, new TableReloadEventArgs(groupType)));
 					else
-						ReloadSettings?.Invoke(this, new EventArgs());
-				});
-			});
-		}
-
-		private void ClearGroup(TableGroupType groupType)
-		{
-			// Only the registry is dropped here. The views belong to the page that shows them, and a view that
-			// is disconnected while it is still in a layout can no longer be removed from it (its MauiContext
-			// dies with the handler), so detaching and disconnecting is left to that page.
-			List<TableGroupBorder> groups = groupType switch
-			{
-				TableGroupType.Shortcut => RegisteredShortcutGroups,
-				TableGroupType.Settings => RegisteredSettingsGroups,
-				_ => new List<TableGroupBorder>()
-			};
-			groups.Clear();
-		}
-
-		public void ClearAllGroups()
-		{
-			ClearGroup(TableGroupType.Shortcut);
-			ClearGroup(TableGroupType.Settings);
+						Post(() => TableGroupChanged?.Invoke(this, new TableGroupChangedEventArgs(groupType, groupName)));
+					break;
+			}
 		}
 
 		/// <summary>
-		/// Drops the state that belonged to a UI which no longer exists (see <see cref="Current"/>):
-		/// the pending requests, which would otherwise block every later request, and the controls the
-		/// old page registered for update notifications.
+		/// Drops the protocol state that belonged to the previous session of the app (see <see cref="Current"/>):
+		/// the timestamps that say when the device last sent a notification.
 		/// </summary>
-		internal void ResetUiState()
+		internal void ResetTimestamps()
 		{
 			NotifyTimestamp = InitTime();
 			ValueTimestamp = InitTime();
@@ -892,106 +778,6 @@ namespace WkcCommunicator.Utils.Protocol
 			return result.ToArray();
 		}
 
-		public void ParseGroupToBorder(TableGroupBorder groupBorder, TableGroup group, TableGroupType type)
-		{
-			StackBase? stack = groupBorder.Content as StackBase;
-			if (stack != null)
-			{
-				foreach (var control in stack)
-					control.DisconnectHandlers();
-				stack.Clear();
-			}
-			else
-			{
-				groupBorder.Content?.DisconnectHandlers();
-				groupBorder.Content = stack = new VerticalStackLayout()
-				{
-					Spacing = 12
-				};
-			}
-
-
-			Label groupTitle = new Label()
-			{
-				FontSize = Convert.ToDouble(new FontSizeConverter().ConvertFromString("Medium")),
-				FontAttributes = FontAttributes.Bold,
-				Text = group.DisplayName ?? Resources.AppResources.Table_UnnamedGroup
-			};
-			if (Application.Current != null)
-				groupTitle.SetAppTheme(Label.TextColorProperty, Application.Current.Resources["Primary"], Application.Current.Resources["PrimaryDark"]);
-			stack.Add(groupTitle);
-			if (group.Items != null)
-				foreach (var item in group.Items)
-				{
-					if (item == null) continue;
-					TableItemControl control = new TableItemControl(item, type);
-					if (control.Name != null)
-					{
-						stack.Add(control);
-					}
-					else
-					{
-						control.DisconnectHandlers();
-					}
-				}
-			groupBorder.Content = stack;
-		}
-
-		public void InsetTableToLayout(TableGroup[]? groups, Layout layout, TableGroupType type)
-		{
-			if (groups == null) return;
-
-
-			// A reload that overlapped the clear can leave the previous table in the layout: drop it first so
-			// the same groups can never be appended twice.
-			for (int i = layout.Count - 1; i >= 0; i--)
-			{
-				if (layout[i] is not TableGroupBorder previousBorder || previousBorder.GroupType != type)
-					continue;
-
-				// Detach first: a disconnected view can no longer be removed from its layout (MAUI needs its
-				// MauiContext, which dies with the handler) and the removal would throw.
-				layout.RemoveAt(i);
-				previousBorder.DisconnectHandlers();
-			}
-			foreach (var group in groups)
-			{
-				TableGroupBorder groupBorder = new TableGroupBorder(group.Name, type)
-				{
-					Margin = new Thickness(24, 0),
-					Padding = new Thickness(12),
-					StrokeThickness = 0,
-					StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle()
-					{
-						CornerRadius = 12
-					},
-
-				};
-				if (Application.Current != null)
-					groupBorder.SetAppTheme(VisualElement.BackgroundColorProperty, Application.Current.Resources["SurfaceContainerLight"],
-					Application.Current.Resources["SurfaceContainerDark"]);
-
-				ParseGroupToBorder(groupBorder, group, type);
-
-				(type == TableGroupType.Settings ? RegisteredSettingsGroups : RegisteredShortcutGroups).Add(groupBorder);
-				layout.Add(groupBorder);
-			}
-		}
-
-		private IReadOnlyList<TableItemControl> GetTableControlsFromGroup(TableGroupBorder group)
-		{
-			List<TableItemControl> result = new List<TableItemControl>();
-			if (group.Content is StackBase stack)
-			{
-				foreach(var control in stack)
-				{
-					if (control is TableItemControl item)
-						result.Add(item);
-				}
-			}
-			return result.AsReadOnly();
-		}
-
 		public async Task DisconnectToDeviceForce(WkcDeviceInfo? deviceInfo, bool connectionLost = false, bool requestQueue = true)
 		{
 			// Work on the instance of that address when it is a known device (a stale copy compares unequal).
@@ -1088,7 +874,7 @@ namespace WkcCommunicator.Utils.Protocol
 		public byte[]? DecodeResult(WkcDeviceInfo? device, byte[]? source, bool appendNotify, bool appendValue)
 		{
 			if (device == null) return null;
-			if (IsDeviceLegacy(device) || source == null) 
+			if (IsDeviceLegacy(device) || source == null)
 				return source;
 			// Data format: 12-byte IV, AES(Data, Timestamp(microseconds from 1970/1/1)), 16-byte tag
 			if (source.Length <= 36 || AES == null) return null;
@@ -1205,20 +991,6 @@ namespace WkcCommunicator.Utils.Protocol
 			Post(() => DeviceDeleted?.Invoke(this, new DeviceInfoEventArgs(deviceInfo)));
 		}
 
-		public async Task<(bool Confirmed, int Key)> ShowPairingPopupAsync(Page parent)
-		{
-			var pairingView = new PairingView(parent);
-			await App.ShowCommonPopupAsync(parent, pairingView);
-			return (pairingView.Confirmed, pairingView.Key);
-		}
-
-		public async Task ShowDeletePopupAsync(Page parent, WkcDeviceInfo deviceInfo)
-		{
-			var deleteView = new DeleteView(parent);
-			await App.ShowCommonPopupAsync(parent, deleteView);
-			if (deleteView.Confirmed) await DeleteDevice(deviceInfo);
-		}
-
 		public static string VersionToString(byte[]? version)
 		{
 			if (version == null || version.Length < 4)
@@ -1228,7 +1000,6 @@ namespace WkcCommunicator.Utils.Protocol
 				result += $"{(i == 0 ? "" : ".")}{Convert.ToString(version[i])}";
 			return result;
 		}
-
 		public static int? CompareVersion(byte[]? v1, byte[]? v2)
 		{
 			if (v1 is null or { Length: < 4 } || v2 is null or { Length: < 4 })
@@ -1241,24 +1012,5 @@ namespace WkcCommunicator.Utils.Protocol
 			return 0;
 		}
 
-		public static Color GetBackgroundColor(WkcDeviceInfo? deviceInfo)
-		{
-			if (deviceInfo == null) return Colors.Transparent;
-			byte[] calculatedColorBytes = Array.Empty<byte>();
-			if (deviceInfo.BackgroundColor == null || deviceInfo.BackgroundColor.Length < 3)
-			{
-				if (deviceInfo.Address != null)
-				{
-					calculatedColorBytes = SHA256.HashData(deviceInfo.Address).Take(3).ToArray();
-				}
-			}
-			else calculatedColorBytes = deviceInfo.BackgroundColor.Take(3).ToArray();
-
-			if (calculatedColorBytes.Length >= 3)
-			{
-				return new Color(calculatedColorBytes[0], calculatedColorBytes[1], calculatedColorBytes[2]);
-			}
-			else return Colors.Transparent;
-		}
-	}
+}
 }

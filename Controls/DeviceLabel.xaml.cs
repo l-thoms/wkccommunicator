@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Protocol;
-using WkcCommunicator.Utils.UI;
+using WkcCommunicator.Utils.Ui;
 using ABitmap = Android.Graphics.Bitmap;
 using ABitmapFactory = Android.Graphics.BitmapFactory;
 using ACanvas = Android.Graphics.Canvas;
@@ -657,7 +657,7 @@ public partial class DeviceLabel : ContentView
 
 		Debug.WriteLine($"Signal: {DeviceInfo.Signal}");
 
-		Color calculatedColor = AdapterManager.GetBackgroundColor(DeviceInfo);
+		Color calculatedColor = DeviceVisuals.GetBackgroundColor(DeviceInfo);
 
 		CardBorder.BackgroundColor = calculatedColor;
 

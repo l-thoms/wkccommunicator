@@ -64,7 +64,7 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
 	  <AndroidPackageFormat>apk</AndroidPackageFormat>
-	  <EnableLLVM>True</EnableLLVM>
+	  <EnableLLVM>False</EnableLLVM>
 	  <ApplicationVersion>13</ApplicationVersion>
 	  <ApplicationDisplayVersion>0.3.0.4</ApplicationDisplayVersion>
 	  <PublishTrimmed>True</PublishTrimmed>

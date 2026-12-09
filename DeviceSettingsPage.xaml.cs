@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.Messaging;
+using WkcCommunicator.Utils.Ui;
 using Newtonsoft.Json;
 using System.Diagnostics;
 using System.Text;
@@ -59,7 +60,7 @@ public partial class DeviceSettingsPage : ContentPage
 				string fetchString = Encoding.UTF8.GetString(fetchResult);
 				TableGroup[]? groups = Manager.ParseTableGroups(fetchString);
 				if (groups is null) return;
-				Dispatcher.Dispatch(() => Manager.InsetTableToLayout(groups, SettingsTableLayout, TableGroupType.Settings));
+				Dispatcher.Dispatch(() => DeviceTableUi.InsetTableToLayout(groups, SettingsTableLayout, TableGroupType.Settings));
 			}
 			else currentDevice.ReleaseQueue();
 		}
@@ -110,6 +111,13 @@ public partial class DeviceSettingsPage : ContentPage
 	private bool _isReloading;
 	private bool _isReloadPending;
 
+	private void ReloadRequested(object? sender, TableReloadEventArgs e)
+	{
+		if (e.Type != TableGroupType.Settings) return;
+
+		ReloadSettings(sender, EventArgs.Empty);
+	}
+
 	private void ReloadSettings(object? sender, EventArgs e)
 	{
 		// The notifications can arrive from the bluetooth thread, but the table is a view tree.
@@ -153,7 +161,7 @@ public partial class DeviceSettingsPage : ContentPage
 	{
 		Manager.Connected -= Connected;
 		Manager.Disconnected -= Disconnected;
-		Manager.ReloadSettings -= ReloadSettings;
+		DeviceTableUi.ReloadRequested -= ReloadRequested;
 	}
 
 	public DeviceSettingsPage()
@@ -171,7 +179,7 @@ public partial class DeviceSettingsPage : ContentPage
 		Manager.Disconnected += Disconnected;
 		// A whole table update (for example after the language changed on the device) is reported with the
 		// reload event; without this subscription the table was only cleared and never loaded again.
-		Manager.ReloadSettings += ReloadSettings;
+		DeviceTableUi.ReloadRequested += ReloadRequested;
 		Dispatcher.Dispatch(async () => await UpdateManagerAsync());
 	}
 
@@ -235,6 +243,6 @@ public partial class DeviceSettingsPage : ContentPage
 	private async void DeleteDeviceButton_Clicked(object sender, EventArgs e)
 	{
 		if (Manager.ConnectedDevice == null) return;
-		await Manager.ShowDeletePopupAsync(this, Manager.ConnectedDevice);
+		await DevicePopupActions.ShowDeletePopupAsync(this, Manager.ConnectedDevice!);
 	}
 }

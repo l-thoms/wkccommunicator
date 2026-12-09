@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json.Nodes;
+using WkcCommunicator.Utils.Ui;
 using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Protocol;
 
@@ -49,7 +50,7 @@ namespace WkcCommunicator.Controls
 						}
 						var group = Manager.ParseTableNode(node);
 						if (group != null)
-							Dispatcher.Dispatch(() => Manager.ParseGroupToBorder(this, group, GroupType));
+							Dispatcher.Dispatch(() => DeviceTableUi.ParseGroupToBorder(this, group, GroupType));
 					}
 				}
 			}
