@@ -26,7 +26,8 @@ namespace WkcCommunicator.Utils.Ui
 			get
 			{
 				bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-				return GetResourceColor(dark ? "OnSurfaceDark" : "OnSurfaceLight", dark ? Colors.White : Colors.Black);
+				// Bars use a black icon on the light theme and a white one on the dark theme.
+				return dark ? Colors.White : Colors.Black;
 			}
 		}
 

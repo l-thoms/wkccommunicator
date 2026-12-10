@@ -134,21 +134,22 @@ namespace WkcCommunicator
 
 			_wide = wide;
 			_layoutApplied = true;
-			Shell.SetFlyoutWidth(this, Controls.NavigationRail.RailWidth);
+			Shell.SetFlyoutWidth(this, wide ? Controls.NavigationRail.RailWidth : 0);
 			ApplyChrome();
 
 			// The shell is rebuilt while the window rotates and has no page for a moment, so the chrome is
-			// applied once more when the new layout has settled.
-			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(150), () =>
+			// applied again while the new layout settles; the first rotation after a portrait start needs the
+			// later passes as well (the flyout is not ready yet when the size changes).
+			foreach (int delay in new[] { 120, 320, 700 })
 			{
-				ApplyChrome();
-				SyncRailSelection();
-			});
+				Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(delay), () =>
+				{
+					ApplyChrome();
+					SyncRailSelection();
+				});
+			}
 		}
 
-		/// <summary>
-		/// Applies the navigation chrome of the current page: the rail in a wide window, the bottom tab bar
-		/// otherwise. A pushed page hides both, so it gets the whole window.
 		/// <summary>
 		/// The page the shell shows right now: the top of the navigation stack of the current section, or the
 		/// content of its shell content. <see cref="Shell.CurrentPage"/> returns null on .NET 11, so the page is
@@ -186,15 +187,45 @@ namespace WkcCommunicator
 					Debug.WriteLine($"The rail could not be put back into the flyout: {ex.Message}");
 				}
 
+				// The rail is shown even when the flyout could not be put back: a failed rebuild must not
+				// leave the column empty.
 				Rail.IsVisible = true;
 				FlyoutBehavior = FlyoutBehavior.Locked;
+				// The rail keeps the width it was laid out with while the column was closed (0), so it is given
+				// its own width again and measured once more.
+				Rail.WidthRequest = Controls.NavigationRail.RailWidth;
+				Rail.InvalidateMeasure();
+				RestoreRailView();
 				ShellTabBarAnimator.SetBarVisible(false);
+
+				// The first rotation after a portrait start still finds a flyout that was taken apart while it
+				// had no platform view (the rail is not attached then); the view of the rail is rebuilt by
+				// handing it to the flyout again with a fresh handler.
+				if (Rail.Handler?.PlatformView is not Android.Views.View railView || !railView.IsAttachedToWindow)
+				{
+					Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(60), () =>
+					{
+						if (!_wide || _preferenceOpened)
+							return;
+
+						Rail.Handler?.DisconnectHandler();
+						Rail.Handler = null;
+						FlyoutContent = null;
+						FlyoutContent = Rail;
+						Rail.IsVisible = true;
+						FlyoutBehavior = FlyoutBehavior.Locked;
+					});
+				}
 			}
 			else
 			{
 				// Full screen or a narrow window: the drawer is closed, otherwise its column stays beside the
 				// page as a light strip even when the rail is hidden.
+				// The drawer is closed in a narrow window, so its column does not take a strip beside the
+				// page (a closed width still leaves the content pushed to the right).
+				Rail.IsVisible = false;
 				FlyoutBehavior = FlyoutBehavior.Disabled;
+				Shell.SetFlyoutWidth(this, Controls.NavigationRail.RailWidth);
 			}
 
 			if (fullScreen)
@@ -209,7 +240,61 @@ namespace WkcCommunicator
 			{
 				ApplyTabBarVisibility();
 			}
+
+			// The drawer is closed by a rotation and the rail lives inside it: it is opened again here, and once
+			// more when the new layout of the window has settled.
+			if (_wide && !_preferenceOpened)
+			{
+				ShellTabBarAnimator.RestoreRailView();
+				Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(400), () => ShellTabBarAnimator.RestoreRailView());
+			}
 		}
+
+		/// <summary>
+		/// Puts the rail into the flyout of the shell again when the flyout was taken apart. The drawer is
+		/// rebuilt while the window rotates, and .NET 11 does not always put the rail back; the view of the
+		/// rail is attached to the platform flyout directly, so it survives the rotations of the window.
+		/// </summary>
+		private void RestoreRailView()
+		{
+#if ANDROID
+			if (Rail.Handler?.PlatformView is not Android.Views.View rail
+				|| Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window?.DecorView is not Android.Views.ViewGroup decor)
+				return;
+
+			Android.Views.ViewGroup? flyout = FindFlyout(decor);
+			if (flyout is null)
+				return;
+
+			if (rail.Parent != flyout)
+			{
+				(rail.Parent as Android.Views.ViewGroup)?.RemoveView(rail);
+				int width = (int)Math.Round(Controls.NavigationRail.RailWidth * (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Resources?.DisplayMetrics?.Density ?? 1f));
+				flyout.AddView(rail, new Android.Views.ViewGroup.LayoutParams(width, Android.Views.ViewGroup.LayoutParams.MatchParent));
+			}
+
+			flyout.Visibility = Android.Views.ViewStates.Visible;
+			flyout.RequestLayout();
+
+			static Android.Views.ViewGroup? FindFlyout(Android.Views.ViewGroup group)
+			{
+				for (int index = 0; index < group.ChildCount; index++)
+				{
+					if (group.GetChildAt(index) is not { } child)
+						continue;
+
+					if (child.GetType().Name.Contains("ShellFlyoutLayout", StringComparison.Ordinal))
+						return child as Android.Views.ViewGroup;
+
+					if (child is Android.Views.ViewGroup nested && FindFlyout(nested) is { } found)
+						return found;
+				}
+
+				return null;
+			}
+#endif
+		}
+
 		/// <summary>Index of the destination the shell currently shows.</summary>
 		private int CurrentTabIndex =>
 			CurrentItem?.Items is { } sections && CurrentItem?.CurrentItem is { } section
@@ -296,9 +381,6 @@ namespace WkcCommunicator
 #if ANDROID
 			ShellTabBarAnimator.InstallImmediateJump(this);
 #endif
-#if ANDROID
-			ShellTabBarAnimator.Restore();
-#endif
 			if (Navigation.NavigationStack.Count > 1)
 				HideToolbarItems();
 			else
@@ -366,28 +448,20 @@ namespace WkcCommunicator
 #if ANDROID
 			if (visible)
 			{
-				bool wasHidden = _barSlidOut || !Shell.GetTabBarIsVisible(page);
+				// The shell only creates the bar for a page whose flag is visible: the flag is set again
+				// before the platform bar is shown, otherwise a rotation leaves the bar missing (the shell
+				// never creates it while the flag is false).
+				Shell.SetTabBarIsVisible(page, true);
+				foreach (Page hidden in _hiddenTabBarPages)
+					Shell.SetTabBarIsVisible(hidden, true);
+
+				_hiddenTabBarPages.Clear();
+				_barSlidOut = false;
+
 				// The bar is re-tinted every time it comes back: the platform view is rebuilt on some
 				// versions, and a rebuilt bar falls back to the Material purple.
 				ApplyTabBarColors();
 				ShellTabBarAnimator.SetBarVisible(true);
-
-				// Pages hidden earlier keep that flag; without clearing it, selecting one of them later
-				// would hide the bar again and replay the animation (switching tabs in a wide window and
-				// then selecting the previous tab in a narrow one, for example).
-				foreach (Page hidden in _hiddenTabBarPages)
-				{
-					if (!ReferenceEquals(hidden, page))
-						Shell.SetTabBarIsVisible(hidden, true);
-				}
-
-				_hiddenTabBarPages.Clear();
-
-				// Position first, then let the shell show it: otherwise the bar flashes for one frame at
-				// its final place before the animation starts (returning from the preferences did that).
-				if (wasHidden)
-					ShellTabBarAnimator.AnimateIn(() => Shell.SetTabBarIsVisible(page, true));
-				_barSlidOut = false;
 			}
 			else
 			{
@@ -407,6 +481,19 @@ namespace WkcCommunicator
 
 		// Whether the bar is hidden right now: a page pushed in a narrow window hides it, and the return has to
 		/// <summary>
+		/// <summary>
+		/// The title bar takes the surface role and the on-surface title of the palette; the appearance of the
+		/// title is applied on the platform toolbar.
+		/// </summary>
+		private void ApplyTitleBar()
+		{
+			SetValue(Shell.BackgroundColorProperty, ThemePalette.Surface);
+			SetValue(Shell.TitleColorProperty, ThemePalette.TitleText);
+#if ANDROID
+			ShellTabBarAnimator.ApplyTitleAppearance();
+#endif
+		}
+
 		/// Paints the bottom tab bar with the colours of the rail: the primary as the pill of the selected tab,
 		/// a darker selected icon and label, and the on-surface-variant role for the rest.
 		/// </summary>
@@ -561,51 +648,6 @@ namespace WkcCommunicator
 			ReconcileChrome();
 		}
 
-		/// <summary>Slides the rail of a wide window out and closes the flyout it lives in.</summary>
-		private void HideRail()
-		{
-#if ANDROID
-			if (Rail.Handler?.PlatformView is Android.Views.View railView)
-			{
-				// The flyout closes together with the rail, and it is put back (see ApplyChrome) when the page
-				// is popped, so a wide window always finds the rail again.
-				ShellTabBarAnimator.AnimateRailOut(railView, () =>
-				{
-					Rail.IsVisible = false;
-				});
-				return;
-			}
-#endif
-			FlyoutBehavior = FlyoutBehavior.Disabled;
-		}
-		/// Slides the bottom tab bar out while the preferences push in, and hides it once it is gone. A wide
-		/// window shows no bar: the rail replaces it and keeps showing.
-		/// </summary>
-		private void PlayTabBarExit()
-		{
-#if ANDROID
-			if (ShownPage is not { } page || page is WkcCommunicator.PreferencePage)
-				return;
-
-			// A wide window shows no bar at all (the rail replaces it), and the pushed page must not put
-			// it back either: it simply stays hidden.
-			if (_wide)
-			{
-				Shell.SetTabBarIsVisible(PreferencePage, false);
-				return;
-			}
-
-			// The page keeps the bar visible while it slides out; the shell hides it afterwards.
-			Shell.SetTabBarIsVisible(PreferencePage, true);
-			_barSlidOut = true;
-			ShellTabBarAnimator.AnimateOut(() =>
-			{
-				Shell.SetTabBarIsVisible(PreferencePage, false);
-				Shell.SetTabBarIsVisible(page, false);
-			});
-#endif
-		}
-
 		/// <summary>
 		/// Takes the shell toolbar items off the shell, for example while PreferencePage is open.
 		/// </summary>
@@ -638,6 +680,10 @@ namespace WkcCommunicator
 		}
 
 
-		private void AppShell_Navigated(object? sender, ShellNavigatedEventArgs e) => ReconcileChrome();
+		private void AppShell_Navigated(object? sender, ShellNavigatedEventArgs e)
+		{
+			this.Title = ShellTabs.CurrentItem.Title;
+			ReconcileChrome();
+		}
 	}
 }

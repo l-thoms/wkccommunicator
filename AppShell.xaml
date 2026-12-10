@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Shell
     x:Class="WkcCommunicator.AppShell"
+    x:Name="Shell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:WkcCommunicator"
@@ -20,6 +21,10 @@
 	<Shell.FlyoutContent>
 		<controls:NavigationRail x:Name="Rail" />
 	</Shell.FlyoutContent>
+
+	<Shell.TitleView>
+		<Label VerticalOptions="Center" FontFamily="sans-serif-medium" FontSize="20" Text="{Binding Source={Reference Shell}, Path=Title}"/>
+	</Shell.TitleView>
 
 	<Shell.ToolbarItems>
 		<ToolbarItem x:Name="PreferenceToolbarItem" Clicked="ToolbarItem_Clicked"/>

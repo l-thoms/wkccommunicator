@@ -108,4 +108,4 @@
     <style name="WkcTabBarIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/colorSecondaryContainer</item>
     </style>
-        </resources>
+</resources>

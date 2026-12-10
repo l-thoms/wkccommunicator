@@ -39,6 +39,16 @@ namespace WkcCommunicator.Utils.Ui
 		public static Color TabBarIndicator =>
 			Themed("SecondaryContainer", "SecondaryContainerDark", new Color(0xFF, 0xDC, 0xC2));
 
+		/// <summary>The surface of the title bars, taken from the resource so a dynamic palette can replace it.</summary>
+		public static Color Surface => Themed("SurfaceLight", "SurfaceDark", Colors.Transparent);
+
+		/// <summary>The title of a bar: the on-surface role.</summary>
+		public static Color TitleText => Themed("OnSurfaceLight", "OnSurfaceDark", Colors.Black);
+
+		/// <summary>Icons of a bar: black on a light theme, white on a dark one.</summary>
+		public static Color ToolbarIcon =>
+			Application.Current?.RequestedTheme == AppTheme.Dark ? Colors.White : Colors.Black;
+
 		/// <summary>The accent colour of the app (the tint of the rail and of the pill of a selected tab).</summary>
 		public static Color Accent => _accent ?? TabBarSelected;
 		/// <summary>

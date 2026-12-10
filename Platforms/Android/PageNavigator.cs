@@ -1,4 +1,4 @@
-﻿using Android.App;
+using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.Graphics;
@@ -106,8 +106,8 @@ namespace WkcCommunicator
 				return;
 			}
 
-			AColor surface = RoleColor("colorSurface", "#F7ECE5");
-			AColor title = RoleColor("colorOnSurface", "#1D1B19");
+			Android.Graphics.Color surface = WkcCommunicator.Utils.Ui.ThemePalette.Surface.ToPlatform();
+			Android.Graphics.Color title = WkcCommunicator.Utils.Ui.ThemePalette.TitleText.ToPlatform();
 			_statusBarHeight = StatusBarHeight;
 
 			Window?.SetStatusBarColor(surface);
@@ -120,9 +120,11 @@ namespace WkcCommunicator
 			// The title bar is the Material toolbar, not a hand drawn row: it brings the back arrow, the
 			// title style of Material 3 and no shadow under the bar.
 			var bar = new Google.Android.Material.AppBar.MaterialToolbar(this);
-			bar.Title = page.Title;
+			// The appearance has to be set before the title, otherwise the title keeps the default style.
 			bar.SetNavigationIcon(Resource.Drawable.abc_ic_ab_back_material);
+			bar.NavigationIcon?.SetTint(WkcCommunicator.Utils.Ui.ThemePalette.ToolbarIcon.ToPlatform());
 			bar.SetTitleTextColor(title.ToArgb());
+			bar.Title = page.Title;
 			bar.SetBackgroundColor(surface);
 			// The bar runs under the status bar, so its content is kept below it.
 			bar.SetPadding(0, _statusBarHeight, 0, 0);

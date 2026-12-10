@@ -1,4 +1,6 @@
 ﻿using Android.Graphics;
+using WkcCommunicator.Utils.Ui;
+using Microsoft.Maui.Platform;
 using Android.Views;
 using Android.Widget;
 using Google.Android.Material.BottomNavigation;
@@ -30,54 +32,7 @@ internal static class ShellTabBarAnimator
 	private static ImageView? _pendingRail;
 	private static int _generation;
 
-	/// <summary>Hides the bottom tab bar.</summary>
-	/// <param name="hide">Applies the visibility the shell owns.</param>
-	public static void AnimateOut(Action hide)
-	{
-		int generation = ++_generation;
-		RemovePending(ref _pendingBar);
 
-		if (FindBar() is not { } bar || !bar.IsShown)
-		{
-			hide();
-			return;
-		}
-
-		bar.Alpha = 1f;
-		ImageView? snapshot = Snapshot(bar, out Action? update);
-		_pendingBar = snapshot;
-		hide();
-
-		if (snapshot is null || generation != _generation)
-			return;
-
-		Slide(snapshot, 0f, bar.Height > 0 ? bar.Height : FallbackDistance(), () => Remove(snapshot), 0, update);
-	}
-
-	/// <summary>Shows the bottom tab bar again with a slide up.</summary>
-	/// <param name="show">Makes the tab bar visible (the shell owns that property).</param>
-	public static void AnimateIn(Action show)
-	{
-		int generation = ++_generation;
-		RemovePending(ref _pendingBar);
-
-		if (FindBar() is not { } bar)
-		{
-			show();
-			return;
-		}
-
-		bar.Alpha = 1f;
-		show();
-
-		// The bar is in place but keeps still: the picture of it animates, and it starts from the bottom.
-		bar.Alpha = 0f;
-
-		// Wait until the shell has laid the bar out at its place. After the window changed size while a
-		// page was open, the bar is shown with the layout of the old window: its picture would start in
-		// the middle of the window (the old bottom) and be corrected only a frame later.
-		bar.PostOnAnimation(new Java.Lang.Runnable(() => StartWhenPlaced(generation, bar, attemptsLeft: 30)));
-	}
 
 	/// <summary>Starts the appear animation once the bar sits at the bottom of the window.</summary>
 	private static void StartWhenPlaced(int generation, BottomNavigationView bar, int attemptsLeft)
@@ -129,39 +84,7 @@ internal static class ShellTabBarAnimator
 		return Math.Abs(bottom - decor.Height) <= 2;
 	}
 
-	/// <summary>
-	/// Drops every picture and gives the views back. A navigation that is interrupted before its animation
-	/// ends (a back press during the transition, a second navigation) can leave a picture on screen or the
-	/// bar transparent, and the chrome would stay invisible until something else refreshed it.
-	/// </summary>
-	public static void Restore()
-	{
-		_generation++;
-		RemovePending(ref _pendingBar);
-		RemovePending(ref _pendingRail);
 
-		if (FindBar() is { } bar)
-			bar.Alpha = 1f;
-	}
-
-	/// <summary>Hides the rail of a wide window with a slide to the left.</summary>
-	/// <param name="rail">The platform view of the rail.</param>
-	/// <param name="hide">Closes the flyout the rail lives in.</param>
-	public static void AnimateRailOut(Android.Views.View rail, Action hide)
-	{
-		int generation = ++_generation;
-		RemovePending(ref _pendingRail);
-
-		int distance = rail.Width > 0 ? rail.Width : FallbackRailWidth();
-		ImageView? snapshot = Snapshot(rail, out Action? update);
-		_pendingRail = snapshot;
-		hide();
-
-		if (snapshot is null || generation != _generation)
-			return;
-
-		Slide(snapshot, -distance, 0f, () => Remove(snapshot), 0, update);
-	}
 
 	/// <summary>
 	/// Moves a view by <paramref name="deltaX"/>/<paramref name="deltaY"/> over
@@ -435,13 +358,27 @@ internal static class ShellTabBarAnimator
 
 	public static void SetBarVisible(bool visible)
 	{
-		// The bar is only shown or hidden. Its container keeps the height the shell gives it: changing the
-		// height of that container moved the bar to the top of the window instead of the bottom.
+		int barCount = 0;
+		// The bar is hidden itself, and its container keeps being part of the layout: a container that is
+		// gone keeps the shell from creating the bar again, which left a narrow window without a bar after
+		// a rotation. The container only loses its height, so a wide window has no empty strip under the page.
 		foreach (BottomNavigationView bar in FindBars())
+		{
+			barCount++;
 			bar.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
+		}
 
-		if (Platform.CurrentActivity?.FindViewById(Resource.Id.navigationlayout_bottomtabs) is Android.Views.View container)
-			container.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
+		var container = Platform.CurrentActivity?.FindViewById(Resource.Id.navigationlayout_bottomtabs);
+		if (container is not null)
+		{
+			container.Visibility = ViewStates.Visible;
+			if (container.LayoutParameters is { } parameters)
+			{
+				parameters.Height = visible ? ViewGroup.LayoutParams.WrapContent : 0;
+				container.RequestLayout();
+			}
+		}
+
 	}
 
 	/// <summary>
@@ -480,7 +417,6 @@ internal static class ShellTabBarAnimator
 			using var method = type.GetMethod("setItemActiveIndicatorStyle", parameters);
 			System.Diagnostics.Debug.WriteLine($"[tab] indicator method={(method is null ? "missing" : "found")}");
 			if (method is null)
-				return;
 				return;
 
 			using var style = Java.Lang.Integer.ValueOf(Resource.Style.WkcTabBarIndicator);
@@ -567,4 +503,84 @@ internal static class ShellTabBarAnimator
 		float density = Platform.CurrentActivity?.Resources?.DisplayMetrics?.Density ?? 1f;
 		return (int)Math.Round(dip * density);
 	}
+	/// <summary>
+	/// Gives the toolbar of the shell the title style of the app: bold, one size, the on-surface colour.
+	/// The appearance comes from a style so both title bars (the shell and a page window) stay the same.
+	/// </summary>
+	public static void ApplyTitleAppearance()
+	{
+		if (Platform.CurrentActivity is not { } activity
+			|| activity.FindViewById(Resource.Id.navigationlayout_appbar) is not Android.Views.ViewGroup appBar)
+			return;
+
+		foreach (Android.Views.View child in Children(appBar))
+		{
+			if (child is not Google.Android.Material.AppBar.MaterialToolbar bar)
+				continue;
+			bar.SetTitleTextColor(ThemePalette.TitleText.ToPlatform());
+		}
+
+		static IEnumerable<Android.Views.View> Children(Android.Views.ViewGroup group)
+		{
+			for (int index = 0; index < group.ChildCount; index++)
+			{
+				if (group.GetChildAt(index) is { } child)
+					yield return child;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Makes the flyout of the shell visible and opens it. A rotation closes the drawer and the shell does not
+	/// always open it again, which leaves the rail outside the window (it looks like a missing rail).
+	/// </summary>
+	public static bool RestoreRailView()
+	{
+		if (Platform.CurrentActivity?.Window?.DecorView is not ViewGroup decor)
+			return false;
+
+		ViewGroup? flyout = FindFlyout(decor);
+		if (flyout is null)
+			return false;
+
+		flyout.Visibility = ViewStates.Visible;
+
+		if (FindDrawer(decor) is { } drawer)
+			drawer.OpenDrawer((int)Android.Views.GravityFlags.Left);
+
+		flyout.RequestLayout();
+		return true;
+
+		static ViewGroup? FindFlyout(ViewGroup group)
+		{
+			for (int index = 0; index < group.ChildCount; index++)
+			{
+				if (group.GetChildAt(index) is not { } child)
+					continue;
+
+				if (child.GetType().Name.Contains("ShellFlyoutLayout", StringComparison.Ordinal))
+					return child as ViewGroup;
+
+				if (child is ViewGroup nested && FindFlyout(nested) is { } found)
+					return found;
+			}
+
+			return null;
+		}
+
+		static AndroidX.DrawerLayout.Widget.DrawerLayout? FindDrawer(ViewGroup group)
+		{
+			if (group is AndroidX.DrawerLayout.Widget.DrawerLayout drawer)
+				return drawer;
+
+			for (int index = 0; index < group.ChildCount; index++)
+			{
+				if (group.GetChildAt(index) is ViewGroup nested && FindDrawer(nested) is { } found)
+					return found;
+			}
+
+			return null;
+		}
+	}
+
 }
