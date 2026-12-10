@@ -1,4 +1,4 @@
-using Android.App;
+﻿using Android.App;
 using CommunityToolkit.Maui.Alerts;
 using System.Diagnostics;
 using WkcCommunicator.Controls;
@@ -17,6 +17,43 @@ public partial class PreferencePage : ContentPage
 		InitializeComponent();
 		LoadPreference();
 		Init = false;
+
+		// The back button (and the system back key) close the page through the shell, so the slide of the
+		// push is played in reverse instead of the platform transition.
+		Shell.SetBackButtonBehavior(this, new BackButtonBehavior
+		{
+			Command = new Command(async () => await CloseAsync()),
+		});
+	}
+		/// <summary>Hides the tab bar and the rail while the preferences cover the whole screen.</summary>
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+			if (Shell.Current is AppShell shell)
+				shell.HideChromeForFullScreen();
+
+			// The shell lays itself out again after the page appears and can put the tab bar back; it is hidden
+			// once more when the layout has settled.
+			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(200), () =>
+			{
+				if (Shell.Current is AppShell later)
+					later.HideChromeForFullScreen();
+			});
+		}
+
+		/// <summary>Puts the chrome back when the page goes away.</summary>
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+			if (Shell.Current is AppShell shell)
+				shell.RestoreChromeAfterFullScreen();
+		}
+
+
+	private static async Task CloseAsync()
+	{
+		if (Shell.Current is AppShell shell)
+			await shell.ClosePreferenceAsync();
 	}
 
 	private int GetCheckIndex<T>(T sender, bool isChecked = true, int defaultValue = -1)

@@ -68,7 +68,6 @@
 	  <ApplicationVersion>14</ApplicationVersion>
 	  <ApplicationDisplayVersion>0.3.0.5</ApplicationDisplayVersion>
 	  <PublishTrimmed>True</PublishTrimmed>
-	  <RunAOTCompilation>False</RunAOTCompilation>
 	  <AndroidLinkTool>r8</AndroidLinkTool>
     <AndroidLinkMode>SdkOnly</AndroidLinkMode>
     <TrimMode>partial</TrimMode>

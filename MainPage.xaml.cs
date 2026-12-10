@@ -441,7 +441,7 @@ namespace WkcCommunicator
 			UpdateLayout();
 			if (Shell.Current is AppShell appShell)
 			{
-				appShell.PreferencePage.ClearEvents();
+				appShell.ClearPreferenceEvents();
 				// The shadow loading process will be appearantly observed after setting card style between half/full and image only if comment out this line
 				// appShell.PreferencePage.PreferenceChanged += (_, _) => UpdateLayout();
 			}
