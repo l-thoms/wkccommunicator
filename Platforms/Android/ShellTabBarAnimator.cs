@@ -432,41 +432,16 @@ internal static class ShellTabBarAnimator
 		}
 	}
 
-	/// <summary>Height of the bar container, remembered so it can be given back after a full screen page.</summary>
-	private static int _barHeight;
 
 	public static void SetBarVisible(bool visible)
 	{
-		int barCount = 0;
+		// The bar is only shown or hidden. Its container keeps the height the shell gives it: changing the
+		// height of that container moved the bar to the top of the window instead of the bottom.
 		foreach (BottomNavigationView bar in FindBars())
-		{
-			barCount++;
 			bar.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
-		}
 
-		// The bar sits in a container of its own; hiding only the bar leaves its height as an empty strip
-		// under the page (the full screen preferences showed it), so the container loses its height too.
-		var container = Platform.CurrentActivity?.FindViewById(Resource.Id.navigationlayout_bottomtabs);
-		System.Diagnostics.Debug.WriteLine($"[chrome] SetBarVisible({visible}) bars={barCount} container={(container is null ? "null" : "found")} height={container?.LayoutParameters?.Height}");
-
-		if (container is null)
-			return;
-
-		container.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
-		if (container.LayoutParameters is not { } parameters)
-			return;
-
-		if (!visible)
-		{
-			if (_barHeight <= 0 && parameters.Height > 0)
-				_barHeight = parameters.Height;
-
-			parameters.Height = 0;
-		}
-		else if (_barHeight > 0)
-		{
-			parameters.Height = _barHeight;
-		}
+		if (Platform.CurrentActivity?.FindViewById(Resource.Id.navigationlayout_bottomtabs) is Android.Views.View container)
+			container.Visibility = visible ? ViewStates.Visible : ViewStates.Gone;
 	}
 
 	/// <summary>

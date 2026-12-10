@@ -24,6 +24,16 @@ namespace WkcCommunicator
 			// makes the page underneath taller and would leave it scrolled by the tab bar height.
 			ScrollPositionKeeper.Attach(this);
 			this.Navigated += AppShell_Navigated;
+
+			// The page window is another window of the same application: when this one is resumed again,
+			// the page window is gone and the covered page has to get its chrome back.
+			Microsoft.Maui.ApplicationModel.Platform.ActivityStateChanged += (_, state) =>
+			{
+				if (state?.State == Microsoft.Maui.ApplicationModel.ActivityState.Resumed
+					&& _preferenceOpened
+					&& Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not PageHostActivity)
+					PreferenceClosed();
+			};
 			this.Navigating += AppShell_Navigating;
 
 			// Icons are drawn from the icon font. The shell does not tint the toolbar icon, so it follows the
@@ -255,6 +265,8 @@ namespace WkcCommunicator
 
 		protected override void OnAppearing()
 		{
+			if (_preferenceOpened && Platform.CurrentActivity is not PageHostActivity)
+				PreferenceClosed();
 			base.OnAppearing();
 			ReconcileChrome();
 
@@ -452,77 +464,35 @@ namespace WkcCommunicator
 
 		private async void ToolbarItem_Clicked(object sender, EventArgs e)
 		{
-			// A tap on the toolbar while a popup is opening takes over: the popup is dropped before the push
-			// starts, so the page is pushed on the shell (normal transition, with its title bar).
+			// A tap on the toolbar while a popup is opening takes over: the popup is dropped first.
 			if (PopupPresenter.IsOpen)
 			{
 				await PopupPresenter.AbandonAsync();
 			}
 
-			// The preferences replace the whole screen instead of staying above the selected tab, and the
-			// toolbar lives on the shell itself, so it stays reachable while the page is open.
-			if (_preferenceOpening
-				|| _preferenceOpened)
+			if (_preferenceOpened)
 				return;
 
-			Debug.WriteLine($"[nav] open wide={_wide} tab={CurrentTabIndex} shown={ShownPage?.GetType().Name}");
-			_preferenceOpening = true;
-			// The page covers the whole screen from this moment on: the chrome hides itself as soon as the
-			// navigation reports, which can be before the push has returned.
-			_preferenceOpened = true;
-			try
-			{
-				// The chrome (toolbar, tab bar, rail) is applied after the push: touching the shell before the
-				// page is shown rebuilds the tab it was opened from and puts that page over the new one.
-				ScrollPositionKeeper.Capture(ShownPage);
-
-				// A page opened on top of another tab showed that tab under its title on .NET 11. The
-				// preferences are full screen and cover the destinations anyway, so the first one is selected
-				// before the page opens and the same thing cannot happen.
-				if (CurrentTabIndex > 0 && CurrentItem is { } tabs)
-					ShowDestination(tabs, 0);
-				_ = ReconcileChromeLaterAsync();
-
-#if ANDROID
-				// Every visit gets a fresh page: a page instance that is pushed again after it was popped keeps
-				// the platform view of the previous visit, and the page then shows the content of whatever is
-				// under it (the tab it was opened from) instead of its own.
-				PreferencePage = new PreferencePage();
-
-				// The page underneath is captured before the push: it is dimmed while the new page slides in.
-				_preferenceBackground = ShownPage;
-				_preferenceBackgroundView = _preferenceBackground?.Handler?.PlatformView as Android.Views.View;
-
-				// The platform transition is a fade in .NET 11; the page is pushed without it and slides in.
-				await this.Navigation.PushAsync(PreferencePage, false);
-				ShellNavigationAnimator.PushIn(_preferenceBackground, PreferencePage);
-#else
-				await this.Navigation.PushAsync(PreferencePage);
-#endif
-			}
-			finally
-			{
-				_preferenceOpening = false;
-			}
-		}
-		/// <summary>Hides the navigation chrome while the preferences are on screen.</summary>
-		public void HideChromeForFullScreen()
-		{
-			if (ShownPage is { } fullScreenPage)
-				ShellNavigationAnimator.FillScreen(fullScreenPage);
-			// The flyout column is collapsed as well: hiding only the rail left a light strip beside the page.
-			Shell.SetFlyoutWidth(this, 0);
-			ShellTabBarAnimator.SetBarVisible(false);
-			Rail.IsVisible = false;
+			// The preferences open in a window of their own: the platform animates both pages there, which a
+			// page pushed into the shell cannot do (see PageNavigator).
+			ScrollPositionKeeper.Capture(ShownPage);
+			if (PageNavigator.Open(new PreferencePage()))
+				_preferenceOpened = true;
 		}
 
-		/// <summary>Puts the navigation chrome back after the preferences are gone.</summary>
-		public void RestoreChromeAfterFullScreen()
+		/// <summary>The page window was closed; the chrome of the shell comes back.</summary>
+		public void PreferenceClosed()
 		{
-			Shell.SetFlyoutWidth(this, _wide ? Controls.NavigationRail.RailWidth : 0);
-			ApplyTabBarColors();
-			ShellTabBarAnimator.SetBarVisible(!_wide);
-			Rail.IsVisible = _wide;
+			_preferenceOpened = false;
+			// The page window is gone: the chrome and the covered page are brought back.
+			if (ShownPage is MainPage covered)
+				covered.RefreshContent();
+
+			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(150), () =>
+			{
+				ApplyChrome();
+				SyncRailSelection();
+			});
 		}
 
 		/// <summary>Clears the handlers of the preferences pages that are still in the navigation stack.</summary>
@@ -552,8 +522,9 @@ namespace WkcCommunicator
 			_preferenceBackgroundView = null;
 
 			// The platform pop is used together with the push transition, so both directions match.
-			await ShellNavigationAnimator.PopOutAsync(ShownPage as WkcCommunicator.PreferencePage ?? PreferencePage);
-			await Navigation.PopAsync(false);
+			await ShellNavigationAnimator.PopOutAsync(
+				ShownPage as WkcCommunicator.PreferencePage ?? PreferencePage,
+				() => _ = Navigation.PopAsync(false));
 
 			// The chrome is applied once the navigation has settled.
 			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>

@@ -1,4 +1,4 @@
-using Android.Graphics;
+﻿using Android.Graphics;
 using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Views.Animations;
@@ -22,7 +22,7 @@ namespace WkcCommunicator
 	/// </summary>
 	internal static class ShellNavigationAnimator
 	{
-		private const int DurationMilliseconds = 300;
+		private const int DurationMilliseconds = 260;
 
 		/// <summary>How strongly the page underneath is dimmed while the pushed page is in front of it.</summary>
 		private const float ScrimAlpha = 0.35f;
@@ -66,7 +66,7 @@ namespace WkcCommunicator
 			ShowBehindLayer(front, _previousPicture, ScrimAlpha);
 
 			var move = new TranslateAnimation(distance, 0f, 0f, 0f) { Duration = DurationMilliseconds };
-			var set = new AnimationSet(false) { Interpolator = new DecelerateInterpolator() };
+			var set = new AnimationSet(false) { Interpolator = new CubicEaseOutInterpolator() };
 			set.AddAnimation(move);
 			front.StartAnimation(set);
 		}
@@ -75,7 +75,7 @@ namespace WkcCommunicator
 		/// Slides <paramref name="page"/> out to the right and waits for it, over the picture of the page
 		/// that comes back; the scrim over that picture fades away again.
 		/// </summary>
-		public static async Task PopOutAsync(Page page)
+		public static async Task PopOutAsync(Page page, Action pop)
 		{
 			if (page.Handler?.PlatformView is not View front)
 				return;
@@ -93,14 +93,16 @@ namespace WkcCommunicator
 				FillAfter = true,
 			};
 
-			var set = new AnimationSet(false) { Interpolator = new DecelerateInterpolator() };
+			var set = new AnimationSet(false) { Interpolator = new CubicEaseOutInterpolator() };
 			set.AddAnimation(move);
 
 			var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 			set.AnimationEnd += (_, _) => finished.TrySetResult();
 			front.StartAnimation(set);
 
-			await Task.WhenAny(finished.Task, Task.Delay(DurationMilliseconds + 200));
+			await Task.WhenAny(finished.Task, Task.Delay(DurationMilliseconds + 120));
+			// The page is popped as soon as it is out of the window, so it never shows again for a frame.
+			pop();
 
 			HideBehindLayer(front);
 			_previousPicture?.Recycle();
@@ -216,6 +218,15 @@ namespace WkcCommunicator
 				return view.Width;
 
 			return view.Context?.Resources?.DisplayMetrics?.WidthPixels ?? 0;
+		}
+	}
+	/// <summary>Ease out with a cubic curve: the motion starts fast and settles gently.</summary>
+	internal sealed class CubicEaseOutInterpolator : Java.Lang.Object, IInterpolator
+	{
+		public float GetInterpolation(float input)
+		{
+			float remaining = 1f - input;
+			return 1f - remaining * remaining * remaining;
 		}
 	}
 }

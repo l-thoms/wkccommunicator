@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace WkcCommunicator.Utils.Ui
 {
@@ -25,7 +25,7 @@ namespace WkcCommunicator.Utils.Ui
 		/// <remarks>The orange of the app icon is the accent; the tab bar was always tinted with the primary.</remarks>
 		/// </summary>
 		/// <summary>The selected tab: a brown one step darker than the primary the rail uses (#88511D).</summary>
-		public static Color TabBarSelected => _tabBarSelected ?? Color.FromArgb("#6C3A06");
+		public static Color TabBarSelected => _tabBarSelected ?? Themed("Primary", "PrimaryDark", new Color(0x88, 0x51, 0x1D));
 
 		/// <summary>The colour of a tab that is not selected.</summary>
 		public static Color TabBarUnselected =>

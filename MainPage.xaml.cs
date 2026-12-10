@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Maui.Alerts;
+using CommunityToolkit.Maui.Alerts;
 using WkcCommunicator.Utils.Ui;
 using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Controls;
@@ -154,6 +154,9 @@ namespace WkcCommunicator
 				deviceLabel.Update();
 			}
 		}
+
+		/// <summary>Rebuilds the cards after the preferences changed in another window.</summary>
+		public void RefreshContent() => UpdateLayout();
 
 		private void UpdateLayout()
 		{
