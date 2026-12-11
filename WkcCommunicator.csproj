@@ -55,8 +55,8 @@
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net11.0-android|AnyCPU'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
-	  <ApplicationVersion>14</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.3.0.5</ApplicationDisplayVersion>
+	  <ApplicationVersion>15</ApplicationVersion>
+	  <ApplicationDisplayVersion>0.3.0.6-rc</ApplicationDisplayVersion>
 	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <ApplicationId>com.lthoms.wkccomm</ApplicationId>
 	  <ApplicationTitle>WKC Communicator</ApplicationTitle>
@@ -65,8 +65,8 @@
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net11.0-android|AnyCPU'">
 	  <AndroidPackageFormat>apk</AndroidPackageFormat>
 	  <EnableLLVM>False</EnableLLVM>
-	  <ApplicationVersion>14</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.3.0.5</ApplicationDisplayVersion>
+	  <ApplicationVersion>15</ApplicationVersion>
+	  <ApplicationDisplayVersion>0.3.0.6-rc</ApplicationDisplayVersion>
 	  <PublishTrimmed>True</PublishTrimmed>
 	  <AndroidLinkTool>r8</AndroidLinkTool>
     <AndroidLinkMode>SdkOnly</AndroidLinkMode>

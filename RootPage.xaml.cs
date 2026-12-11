@@ -1,4 +1,4 @@
-﻿using WkcCommunicator.Resources;
+using WkcCommunicator.Resources;
 using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
@@ -77,6 +77,21 @@ namespace WkcCommunicator
 			Rail.Refresh();
 			TabBar.Refresh();
 			PreferenceButton.Source = IconsHelper.GetIcon("tune", size: 24, color: IconsHelper.ThemeIconColor);
+		}
+
+		/// <summary>
+		/// Reserves the height of the status bar inside the page, in device independent units. The platform sets
+		/// it where the window does not paint the bar itself, so the title bar is pushed down and the tab bar
+		/// keeps reaching the bottom of the screen.
+		/// </summary>
+		public void SetStatusBarInset(double height)
+		{
+			double inset = Math.Max(0, height);
+
+			if (Math.Abs(StatusBarSpacer.HeightRequest - inset) < 0.5)
+				return;
+
+			StatusBarSpacer.HeightRequest = inset;
 		}
 
 		protected override void OnSizeAllocated(double width, double height)

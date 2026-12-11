@@ -56,7 +56,7 @@ namespace WkcCommunicator
 
 		private void ApplyWidths()
 		{
-			if (_rail.LayoutParameters is { } parameters)
+			if (_rail.LayoutParameters is { } parameters && parameters.Width != _railWidth)
 			{
 				parameters.Width = _railWidth;
 				_rail.LayoutParameters = parameters;
