@@ -40,8 +40,114 @@ namespace WkcCommunicator
             // floating popup does not dim the status bar the way a full screen dialog does, so both
             // the icon set and the darkened tone are applied here as soon as such a window exists.
             SupportFragmentManager.RegisterFragmentLifecycleCallbacks(new DialogStatusBarCallbacks(this), false);
+
+            // Android 15 and later let the app draw behind the bar: there the band of the platform supplies its
+            // colours and the bar itself stays transparent. Older versions paint the bar in a single tone that
+            // the popup fades through the colour of the window (see NativePopupDialog), so no band is used.
+            if (OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                Window?.SetStatusBarColor(AColor.Transparent);
+                Window?.DecorView?.Post(() => ApplyStatusBarBand());
+            }
         }
 
+        // The band of the status bar, drawn by the platform on the window (see StatusBarBandView).
+        private StatusBarBandView? _statusBand;
+        private DecorSizeListener? _decorSize;
+        private int _bandRailWidth = -1;
+
+        internal void ApplyStatusBarBand(float dim = 1f)
+        {
+            // Before Android 15 the bar is painted in one tone by the window itself and the page starts below
+            // it, so a band of its own would sit in the wrong place and hide the fade of a popup.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                if (_statusBand is { } older)
+                    older.Visibility = Android.Views.ViewStates.Gone;
+
+                return;
+            }
+
+            if (Window?.DecorView is not Android.Views.ViewGroup decor)
+                return;
+
+            int statusBar = Resources?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
+            int height = statusBar > 0 ? (Resources?.GetDimensionPixelSize(statusBar) ?? 0) : 0;
+            if (height <= 0)
+                return;
+
+            if (_decorSize is null)
+            {
+                _decorSize = new DecorSizeListener(this);
+                decor.AddOnLayoutChangeListener(_decorSize);
+            }
+
+            bool wide = decor.Width > decor.Height;
+            float density = Resources?.DisplayMetrics?.Density ?? 1;
+            int railWidth = wide ? (int)(80 * density) : 0;
+
+            var rail = new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, Resource.Color.colorSurfaceContainer));
+            var rest = new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, Resource.Color.colorSurface));
+
+            if (_statusBand is null)
+            {
+                _statusBand = new StatusBarBandView(this);
+                var parameters = new Android.Widget.FrameLayout.LayoutParams(
+                    Android.Views.ViewGroup.LayoutParams.MatchParent, height)
+                {
+                    Gravity = Android.Views.GravityFlags.Top,
+                };
+
+                decor.AddView(_statusBand, parameters);
+            }
+            else if (_statusBand.LayoutParameters is { } parameters && parameters.Height != height)
+            {
+                parameters.Height = height;
+                _statusBand.LayoutParameters = parameters;
+            }
+
+            _bandRailWidth = railWidth;
+            _statusBand.SetBand(railWidth, rail, rest, dim);
+            _statusBand.BringToFront();
+
+            // The dim of a popup is a translucent layer of its own and has to stay above the band.
+            _popupStatusBarScrim?.BringToFront();
+        }
+
+        /// <summary>
+        /// Follows the shape of the window: the band of the rail is refreshed once the window has actually
+        /// been laid out again, because right after a rotation the window still reports its old size.
+        /// </summary>
+        private sealed class DecorSizeListener : Java.Lang.Object, Android.Views.View.IOnLayoutChangeListener
+        {
+            private readonly MainActivity _activity;
+
+            public DecorSizeListener(MainActivity activity) => _activity = activity;
+
+            public void OnLayoutChange(
+                Android.Views.View v,
+                int left,
+                int top,
+                int right,
+                int bottom,
+                int oldLeft,
+                int oldTop,
+                int oldRight,
+                int oldBottom)
+            {
+                int width = right - left;
+                int height = bottom - top;
+                if (width <= 0 || height <= 0)
+                    return;
+
+                float density = _activity.Resources?.DisplayMetrics?.Density ?? 1;
+                int desired = width > height ? (int)(80 * density) : 0;
+                if (desired == _activity._bandRailWidth)
+                    return;
+
+                _activity.ApplyStatusBarBand();
+            }
+        }
         // Whether the theme was dark when the activity was created, to notice a later theme switch.
         private bool _nightMode;
 
@@ -60,9 +166,14 @@ namespace WkcCommunicator
 
             bool night = IsNightMode(newConfig);
             if (night == _nightMode)
+            {
+                // A plain rotation: the band follows the new shape of the window.
+                Window?.DecorView?.Post(() => ApplyStatusBarBand());
                 return;
+            }
 
             _nightMode = night;
+
             Recreate();
         }
 
@@ -157,6 +268,7 @@ namespace WkcCommunicator
                 }
 
                 _popupStatusBarScrim.Alpha = alpha;
+                _popupStatusBarScrim.BringToFront();
             }
             catch (Exception ex)
             {
@@ -181,6 +293,22 @@ namespace WkcCommunicator
             public override void OnFragmentStarted(FragmentManager fm, Fragment f) => Apply(f);
 
             public override void OnFragmentResumed(FragmentManager fm, Fragment f) => Apply(f);
+
+            public override void OnFragmentViewDestroyed(FragmentManager fm, Fragment f)
+            {
+                base.OnFragmentViewDestroyed(fm, f);
+
+                if (f is not DialogFragment)
+                    return;
+
+                // A dialog dims the bar while it is on screen; once it is gone the band takes its own colours
+                // again, and the bar goes back to being transparent.
+                // Only the versions that draw behind the bar own that band; older ones paint it themselves.
+                if (OperatingSystem.IsAndroidVersionAtLeast(35))
+                    _activity.Window?.SetStatusBarColor(AColor.Transparent);
+
+                _activity.ApplyStatusBarBand();
+            }
 
             public override void OnFragmentViewCreated(FragmentManager fm, Fragment f, Android.Views.View v, Bundle? savedInstanceState) => Apply(f);
 
