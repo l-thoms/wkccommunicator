@@ -9,7 +9,15 @@ namespace WkcCommunicator
 		// Tab icons and their ligature: the selected tab is drawn filled, the others outlined.
 		private (ShellContent Content, string Icon)[] TabIcons = Array.Empty<(ShellContent, string)>();
 		private ShellContent? _appliedTabSelection;
+
+		// The destination shown before a page window was opened: the shell comes back on its first one
+		// after the window closed, so it is put back (see ActivityClosed).
+		public int TabBeforePageWindow { get; set; } = -1;
+
+		// A shell whose window was covered is rebuilt: this one must not react to the activity any more.
+		private bool _isRebuilt;
 		private Window? _previousWindow = null;
+
 
 		public PreferencePage PreferencePage { get; private set; } = new();
 
@@ -340,7 +348,31 @@ namespace WkcCommunicator
 		private void ApplyTitleBar()
 		{
 			SetValue(Shell.BackgroundColorProperty, ThemePalette.Surface);
+#if ANDROID
+			// The shell colour does not always reach the platform app bar of a shell that replaced another one:
+			// the bar takes the surface role directly.
+			if (Platform.CurrentActivity?.FindViewById(Resource.Id.navigationlayout_appbar) is { } appbar)
+				ApplyBarColor(appbar, ThemePalette.Surface.ToPlatform());
+#endif
 			SetValue(Shell.TitleColorProperty, ThemePalette.TitleText);
+		}
+
+		/// <summary>
+		/// Paints a toolbar and its app bar: the Material style of the bar overrides the colour of the shell on
+		/// a shell that replaced another one, so both are painted directly.
+		/// </summary>
+		private static void ApplyBarColor(Android.Views.View view, Android.Graphics.Color color)
+		{
+			view.SetBackgroundColor(color);
+
+			if (view is Android.Views.ViewGroup group)
+			{
+				for (int index = 0; index < group.ChildCount; index++)
+				{
+					if (group.GetChildAt(index) is { } child)
+						ApplyBarColor(child, color);
+				}
+			}
 		}
 
 		/// Paints the bottom tab bar with the colours of the rail: the primary as the pill of the selected tab,
@@ -392,21 +424,73 @@ namespace WkcCommunicator
 			// The preferences open in a window of their own: the platform animates both pages there, which a
 			// page pushed into the shell cannot do (see PageNavigator).
 			ScrollPositionKeeper.Capture(ShownPage);
+			TabBeforePageWindow = CurrentTabIndex;
 			PageNavigator.Open(PreferencePage);
 		}
 
 		/// <summary>The page window was closed; the chrome of the shell comes back.</summary>
 		public void ActivityClosed()
 		{
-			// The page window is gone: the chrome and the covered page are brought back.
-			if (ShownPage is MainPage covered)
-				covered.RefreshContent();
+			if (_isRebuilt)
+				return;
 
-			Dispatcher.Dispatch(() =>
+			RebuildShell(TabBeforePageWindow);
+		}
+
+		/// <summary>
+		/// Builds the shell again with the pages that are already alive. Once the window of the shell has been
+		/// covered by a page window, its destinations stop responding to their own item: a new shell is built
+		/// and the existing pages are put into it, so a destination can be selected again.
+		/// </summary>
+		private void RebuildShell(int target)
+		{
+			if (Application.Current?.Windows.FirstOrDefault() is not { } window)
+				return;
+
+			_isRebuilt = true;
+
+			object?[] pages = { DiscoveryTab.Content, ChatTab.Content, MyDeviceTab.Content, SettingsTab.Content };
+
+			var shell = new AppShell() { TabBeforePageWindow = target};
+			ShellContent[] contents = { shell.DiscoveryTab, shell.ChatTab, shell.MyDeviceTab, shell.SettingsTab };
+
+			for (int index = 0; index < pages.Length && index < contents.Length; index++)
 			{
-				ApplyChrome();
-				SyncRailSelection();
-			});
+				if (pages[index] is { } page)
+					contents[index].Content = page;
+			}
+
+			// The title bar takes its colour before the window switches, so the new shell does not start with
+			// the default one.
+			shell.ApplyTitleBar();
+
+			window.Page = shell;
+
+			// The new shell takes over the window asynchronously: its chrome and the destination that was shown
+			// are set once it owns the window, and again after it has finished selecting its first one.
+			// The destination that was shown is selected once the new shell owns the window; the rest of the
+			// chrome (the title bar, the rail) follows after that, so it cannot disturb the selection.
+			// The window selects the first destination of a new shell when it takes it over: the one that was
+			// shown is selected once the new shell is loaded, and again after it has settled.
+
+			// The title bar is painted once the destination is settled: the platform toolbar of a new shell
+			// is created a moment after it takes the window over.
+			shell.Dispatcher.Dispatch(shell.ApplyTitleBar);
+		}
+
+		/// <summary>The routes of the destinations, in the order of the sections of the shell.</summary>
+		private static readonly string[] Routes = { "discovery", "chat", "mydevice", "settings" };
+
+		/// <summary>
+		/// Selects a destination through the navigation stack of the shell. Replacing the page of the window
+		/// forces the first destination, and the item of the shell does not change it afterwards.
+		/// </summary>
+		private static void SelectRoute(AppShell shell, int target)
+		{
+			if (target < 0 || target >= Routes.Length)
+				return;
+
+			_ = shell.GoToAsync($"//{Routes[target]}");
 		}
 
 		private void AppShell_Navigating(object? sender, ShellNavigatingEventArgs e)
@@ -424,6 +508,19 @@ namespace WkcCommunicator
 			ReconcileChrome();
 			if (CurrentPage != null)
 				SetTabBarIsVisible(CurrentPage, !IsLandscape);
+		}
+
+		private void Shell_Loaded(object sender, EventArgs e)
+		{
+			this.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), () =>
+			{
+				if (TabBeforePageWindow >= 0 && TabBeforePageWindow < ShellTabs.Items.Count)
+				{
+					Debug.WriteLine($"TabBeforePageWindow: {TabBeforePageWindow}");
+					this.SelectTab(TabBeforePageWindow);
+					TabBeforePageWindow = -1;
+				}
+			});
 		}
 	}
 }

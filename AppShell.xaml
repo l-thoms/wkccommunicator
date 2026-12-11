@@ -11,7 +11,8 @@
     Title="WKC Communicator"
     FlyoutBehavior="Disabled"
     FlyoutBackdrop="Transparent"
-    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}"
+    Loaded="Shell_Loaded">
 
 	<!--
 		The rail is the landscape form of the tabs: a wide window keeps the bottom tab bar out of the way
