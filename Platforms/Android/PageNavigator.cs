@@ -132,6 +132,8 @@ namespace WkcCommunicator
 			root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
 			AView content = page.ToPlatform(mauiContext);
+			if (content.Parent != null)
+				content.RemoveFromParent();
 			root.AddView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
 
 			SetContentView(root);
@@ -143,9 +145,7 @@ namespace WkcCommunicator
 		{
 			if (IsFinishing)
 				return;
-
 			Finish();
-			OverridePendingTransition(Resource.Animation.page_pop_enter, Resource.Animation.page_pop_exit);
 		}
 
 		/// <summary>The system back key closes the window with the reverse transition.</summary>

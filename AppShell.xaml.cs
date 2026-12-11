@@ -9,11 +9,19 @@ namespace WkcCommunicator
 		// Tab icons and their ligature: the selected tab is drawn filled, the others outlined.
 		private (ShellContent Content, string Icon)[] TabIcons = Array.Empty<(ShellContent, string)>();
 		private ShellContent? _appliedTabSelection;
-
-		// Toolbar items taken off the shell while the full screen PreferencePage is open.
-		private readonly List<ToolbarItem> HiddenToolbarItems = new();
+		private Window? _previousWindow = null;
 
 		public PreferencePage PreferencePage { get; private set; } = new();
+
+		private bool IsLandscape
+		{
+			get
+			{
+				if (Window is { } window)
+					return window.Width > window.Height;
+				return false;
+			}
+		}
 
 		private const string RouteName = "preferences";
 		public AppShell()
@@ -30,9 +38,8 @@ namespace WkcCommunicator
 			Microsoft.Maui.ApplicationModel.Platform.ActivityStateChanged += (_, state) =>
 			{
 				if (state?.State == Microsoft.Maui.ApplicationModel.ActivityState.Resumed
-					&& _preferenceOpened
 					&& Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not PageHostActivity)
-					PreferenceClosed();
+					ActivityClosed();
 			};
 			this.Navigating += AppShell_Navigating;
 
@@ -66,11 +73,15 @@ namespace WkcCommunicator
 					ApplyTabIcons();
 					SyncRailSelection();
 				}
+				if (e.PropertyName is nameof(Window))
+				{
+					UpdateWindow();
+				}
 			};
 
 			// The rail only reports taps; the shell owns which destination is selected, so the tab bar
 			// and the rail always agree.
-			Rail.SelectionRequested += (_, index) => _ = SelectTabAsync(index);
+			Rail.SelectionRequested += Rail_SelectionRequested;
 
 			// The preferences are a route instead of a page pushed by hand: a page pushed into the section of
 			// another tab showed that tab under the title of the page on .NET 11. A route always opens in the
@@ -78,10 +89,30 @@ namespace WkcCommunicator
 			Routing.RegisterRoute(RouteName, typeof(PreferencePage));
 		}
 
-		// A wide (landscape) window shows the navigation rail instead of the bottom tab bar.
-		private bool _wide;
+		private void UpdateWindow()
+		{
+			if (ReferenceEquals(_previousWindow, Window))
+				return;
+			if (_previousWindow != null)
+			{
+				try
+				{
+					_previousWindow.SizeChanged -= Window_SizeChanged;
+				}
+				catch {; }
+			}
+			else if (Window != null)
+			{
+				Window.SizeChanged += Window_SizeChanged;
+			}
+			UpdateLayoutMode();
+			Debug.WriteLine("UpdateWindow");
+		}
 
-		private bool _layoutApplied;
+		private void Rail_SelectionRequested(object? sender, int index)
+		{
+			SelectTab(index);
+		}
 
 		/// <summary>
 		/// Switches between the bottom tab bar (portrait) and the navigation rail (landscape) whenever the
@@ -101,53 +132,28 @@ namespace WkcCommunicator
 			// have left it hidden, and it stayed hidden until the window was rotated.
 			window.Resumed -= Window_Resumed;
 			window.Resumed += Window_Resumed;
-			UpdateLayoutMode(window.Width, window.Height);
+			UpdateLayoutMode();
 		}
 
 		protected override void OnHandlerChanged()
 		{
 			base.OnHandlerChanged();
 			if (Window is { } window)
-				UpdateLayoutMode(window.Width, window.Height);
+				UpdateLayoutMode();
 		}
 
 
 		private void Window_SizeChanged(object? sender, EventArgs e)
 		{
+			Debug.WriteLine("WindowSizeChanged");
 			if (Window is { } window)
-				UpdateLayoutMode(window.Width, window.Height);
+				UpdateLayoutMode();
 		}
 
-		private void UpdateLayoutMode(double width, double height)
+		private void UpdateLayoutMode()
 		{
-			if (double.IsNaN(width) || double.IsNaN(height) || width <= 0 || height <= 0)
-			{
-				// The window may not know its size yet; the display already reflects the rotation.
-				DisplayInfo display = DeviceDisplay.MainDisplayInfo;
-				width = display.Width;
-				height = display.Height;
-			}
-
-			bool wide = width > height;
-			if (_layoutApplied && wide == _wide)
-				return;
-
-			_wide = wide;
-			_layoutApplied = true;
-			Shell.SetFlyoutWidth(this, wide ? Controls.NavigationRail.RailWidth : 0);
 			ApplyChrome();
-
-			// The shell is rebuilt while the window rotates and has no page for a moment, so the chrome is
-			// applied again while the new layout settles; the first rotation after a portrait start needs the
-			// later passes as well (the flyout is not ready yet when the size changes).
-			foreach (int delay in new[] { 120, 320, 700 })
-			{
-				Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(delay), () =>
-				{
-					ApplyChrome();
-					SyncRailSelection();
-				});
-			}
+			SyncRailSelection();
 		}
 
 		/// <summary>
@@ -167,16 +173,12 @@ namespace WkcCommunicator
 			}
 		}
 
-		/// </summary>
 		private void ApplyChrome()
 		{
-			bool fullScreen = _preferenceOpened;
-			bool railVisible = _wide && !fullScreen;
-			if (railVisible)
+			if (IsLandscape)
 			{
-				// The flyout closes together with the rail (see HideRail), so the content is set again here: it
-				// gives the rail a fresh platform view even after the flyout was taken apart, and a page pushed
-				// and popped in a wide window always finds the rail again.
+				if (CurrentPage != null)
+					SetTabBarIsVisible(CurrentPage, false);
 				try
 				{
 					FlyoutContent = null;
@@ -196,16 +198,12 @@ namespace WkcCommunicator
 				Rail.WidthRequest = Controls.NavigationRail.RailWidth;
 				Rail.InvalidateMeasure();
 				RestoreRailView();
-				ShellTabBarAnimator.SetBarVisible(false);
 
-				// The first rotation after a portrait start still finds a flyout that was taken apart while it
-				// had no platform view (the rail is not attached then); the view of the rail is rebuilt by
-				// handing it to the flyout again with a fresh handler.
 				if (Rail.Handler?.PlatformView is not Android.Views.View railView || !railView.IsAttachedToWindow)
 				{
-					Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(60), () =>
+					Dispatcher.Dispatch(() =>
 					{
-						if (!_wide || _preferenceOpened)
+						if (IsLandscape)
 							return;
 
 						Rail.Handler?.DisconnectHandler();
@@ -216,37 +214,14 @@ namespace WkcCommunicator
 						FlyoutBehavior = FlyoutBehavior.Locked;
 					});
 				}
-			}
-			else
-			{
-				// Full screen or a narrow window: the drawer is closed, otherwise its column stays beside the
-				// page as a light strip even when the rail is hidden.
-				// The drawer is closed in a narrow window, so its column does not take a strip beside the
-				// page (a closed width still leaves the content pushed to the right).
-				Rail.IsVisible = false;
-				FlyoutBehavior = FlyoutBehavior.Disabled;
 				Shell.SetFlyoutWidth(this, Controls.NavigationRail.RailWidth);
 			}
-
-			if (fullScreen)
-			{
-				// The preferences are full screen: the bar is hidden once the page is shown.
-				if (ShownPage is { } shown)
-					Shell.SetTabBarIsVisible(shown, false);
-				Rail.IsVisible = false;
-				ShellTabBarAnimator.SetBarVisible(false);
-			}
 			else
 			{
-				ApplyTabBarVisibility();
-			}
-
-			// The drawer is closed by a rotation and the rail lives inside it: it is opened again here, and once
-			// more when the new layout of the window has settled.
-			if (_wide && !_preferenceOpened)
-			{
-				ShellTabBarAnimator.RestoreRailView();
-				Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(400), () => ShellTabBarAnimator.RestoreRailView());
+				if (CurrentPage != null)
+					SetTabBarIsVisible(CurrentPage, true);
+				Rail.IsVisible = false;
+				FlyoutBehavior = FlyoutBehavior.Disabled;
 			}
 		}
 
@@ -301,48 +276,18 @@ namespace WkcCommunicator
 				? sections.IndexOf(section)
 				: -1;
 
-		/// <summary>
-		/// Switches to the destination with the given index, without touching a pushed page.
-		/// </summary>
-		/// <returns>
-		/// False when the request was refused: a pushed page (the preferences) belongs to the stack of the
-		/// section it was pushed on, so switching away would leave it hidden on that stack, and pushing it
-		/// again afterwards would reuse a page that already has a parent (that crashed the app).
-		/// </returns>
 		public bool SelectTab(int index)
 		{
-			if (CurrentItem is not { } item || index < 0 || index >= item.Items.Count)
-				return false;
-
-			if (Navigation.NavigationStack.Count > 1 || ShownPage is WkcCommunicator.PreferencePage)
-				return false;
-
-			return ShowDestination(item, index);
-		}
-
-		/// <summary>
-		/// Switches to a destination, leaving a pushed page first: the rail keeps showing next to the
-		/// preferences, so tapping one of its items is how the user returns to the destinations.
-		/// </summary>
-		public async Task<bool> SelectTabAsync(int index)
-		{
-			if (CurrentItem is not { } item || index < 0 || index >= item.Items.Count)
-				return false;
-
-			if (_switchingDestination)
-				return false;
-
-			_switchingDestination = true;
-			try
+			Debug.WriteLine($"SelectTab: {index}");
+			if (index < ShellTabs.Items.Count)
 			{
-				if (ShownPage is WkcCommunicator.PreferencePage || Navigation.NavigationStack.Count > 1)
-					await Navigation.PopToRootAsync(false);
-
-				return ShowDestination(item, index);
+				ShellTabs.CurrentItem = ShellTabs.Items[index];
+				return true;
 			}
-			finally
+			else
 			{
-				_switchingDestination = false;
+				Debug.WriteLine("Select tab failed");
+				return false;
 			}
 		}
 
@@ -350,8 +295,6 @@ namespace WkcCommunicator
 
 		protected override void OnAppearing()
 		{
-			if (_preferenceOpened && Platform.CurrentActivity is not PageHostActivity)
-				PreferenceClosed();
 			base.OnAppearing();
 			ReconcileChrome();
 
@@ -359,14 +302,14 @@ namespace WkcCommunicator
 			// rail would not be shown until the next rotation.
 			if (Window is { } window)
 			{
-				UpdateLayoutMode(window.Width, window.Height);
+				UpdateLayoutMode();
 				return;
 			}
 
-			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(250), () =>
+			Dispatcher.Dispatch(() =>
 			{
 				if (Window is { } later)
-					UpdateLayoutMode(later.Width, later.Height);
+					UpdateLayoutMode();
 			});
 		}
 
@@ -378,47 +321,7 @@ namespace WkcCommunicator
 		/// </summary>
 		private void ReconcileChrome()
 		{
-#if ANDROID
-			ShellTabBarAnimator.InstallImmediateJump(this);
-#endif
-			if (Navigation.NavigationStack.Count > 1)
-				HideToolbarItems();
-			else
-				RevealToolbarItems();
-
 			SyncRailSelection();
-		}
-
-		// True while a destination switch is leaving a pushed page.
-		private bool _switchingDestination;
-
-		// The page that was shown when the preferences were pushed: it slides back by half the width, so it
-		// is still visible next to the pushed page and is returned to its place when the page is popped.
-		private Page? _preferenceBackground;
-
-		// The platform view of that page, captured before the push: the page may be detached by the time the
-		// motion is played, and its view is what slides back and is dimmed.
-		private Android.Views.View? _preferenceBackgroundView;
-
-		private bool ShowDestination(ShellItem item, int index)
-		{
-#if ANDROID
-			// Selecting a section through the shell makes the platform pager slide across every page in
-			// between, which are not built yet and stay blank during the transition; the pager jumps to
-			// the destination instead and only that page is shown.
-			if (ShellTabBarAnimator.JumpToSection(this, index)
-				&& ReferenceEquals(item.CurrentItem, item.Items[index]))
-			{
-				SyncRailSelection();
-				return true;
-			}
-#endif
-
-			if (!ReferenceEquals(item.CurrentItem, item.Items[index]))
-				item.CurrentItem = item.Items[index];
-
-			SyncRailSelection();
-			return true;
 		}
 
 		private void SyncRailSelection()
@@ -427,57 +330,6 @@ namespace WkcCommunicator
 			if (index >= 0 && Rail.SelectedIndex != index)
 				Rail.SelectedIndex = index;
 		}
-
-		/// <summary>
-		/// Hides the bottom tab bar while the rail is shown. A pushed page decides for itself
-		/// (PreferencePage is full screen and must keep its own value). The bar slides in and out, so the
-		/// switch between the two navigation forms looks like the animation of the rail.
-		/// </summary>
-		private void ApplyTabBarVisibility()
-		{
-			if (ShownPage is not { } page || page is WkcCommunicator.PreferencePage)
-			{
-#if ANDROID
-				// A rotation rebuilds the shell and leaves no page for a moment: the bar is set directly so the
-				// chrome is never left in the wrong form until the next navigation.
-				ShellTabBarAnimator.SetBarVisible(!_wide);
-#endif
-				return;
-			}
-			bool visible = !_wide;
-#if ANDROID
-			if (visible)
-			{
-				// The shell only creates the bar for a page whose flag is visible: the flag is set again
-				// before the platform bar is shown, otherwise a rotation leaves the bar missing (the shell
-				// never creates it while the flag is false).
-				Shell.SetTabBarIsVisible(page, true);
-				foreach (Page hidden in _hiddenTabBarPages)
-					Shell.SetTabBarIsVisible(hidden, true);
-
-				_hiddenTabBarPages.Clear();
-				_barSlidOut = false;
-
-				// The bar is re-tinted every time it comes back: the platform view is rebuilt on some
-				// versions, and a rebuilt bar falls back to the Material purple.
-				ApplyTabBarColors();
-				ShellTabBarAnimator.SetBarVisible(true);
-			}
-			else
-			{
-				_hiddenTabBarPages.Add(page);
-
-				// The bar is hidden at once instead of sliding out: a rotation reports size changes while the
-				// shell re-applies its chrome, and an interrupted slide left the bar visible next to the rail.
-				Shell.SetTabBarIsVisible(page, false);
-				ShellTabBarAnimator.SetBarVisible(false);
-				_barSlidOut = true;
-			}
-#endif
-		}
-
-		// The pages whose tab bar flag was set to hidden; it has to be cleared when the bar returns.
-		private readonly HashSet<Page> _hiddenTabBarPages = new();
 
 		// Whether the bar is hidden right now: a page pushed in a narrow window hides it, and the return has to
 		/// <summary>
@@ -489,9 +341,6 @@ namespace WkcCommunicator
 		{
 			SetValue(Shell.BackgroundColorProperty, ThemePalette.Surface);
 			SetValue(Shell.TitleColorProperty, ThemePalette.TitleText);
-#if ANDROID
-			ShellTabBarAnimator.ApplyTitleAppearance();
-#endif
 		}
 
 		/// Paints the bottom tab bar with the colours of the rail: the primary as the pill of the selected tab,
@@ -503,15 +352,7 @@ namespace WkcCommunicator
 			SetValue(Shell.TabBarUnselectedColorProperty, ThemePalette.TabBarUnselected);
 			SetValue(Shell.TabBarBackgroundColorProperty, ThemePalette.TabBarBackground);
 			SetValue(Shell.TabBarTitleColorProperty, ThemePalette.TabBarSelected);
-#if ANDROID
-			ShellTabBarAnimator.ApplyTabBarTint(
-				ThemePalette.TabBarSelected.ToPlatform(),
-				ThemePalette.TabBarUnselected.ToPlatform());
-#endif
 		}
-
-		// slide it back in instead of just making it appear.
-		private bool _barSlidOut;
 
 		private void ApplyToolbarIcon()
 		{
@@ -540,15 +381,6 @@ namespace WkcCommunicator
 			}
 		}
 
-		// True while the preferences are being pushed: the toolbar stays reachable during the animation,
-		// and a second push of the same page would attach it twice.
-		private bool _preferenceOpening;
-
-		// Whether the preferences are on screen. It is kept here instead of asking the shell: on .NET 11 the
-		// navigation stack of the current section still holds the page after a pop, which made the next tap
-		// return early and leave the tab content under the title of the preferences.
-		private bool _preferenceOpened;
-
 		private async void ToolbarItem_Clicked(object sender, EventArgs e)
 		{
 			// A tap on the toolbar while a popup is opening takes over: the popup is dropped first.
@@ -557,118 +389,24 @@ namespace WkcCommunicator
 				await PopupPresenter.AbandonAsync();
 			}
 
-			if (_preferenceOpened)
-				return;
-
 			// The preferences open in a window of their own: the platform animates both pages there, which a
 			// page pushed into the shell cannot do (see PageNavigator).
 			ScrollPositionKeeper.Capture(ShownPage);
-			if (PageNavigator.Open(new PreferencePage()))
-				_preferenceOpened = true;
+			PageNavigator.Open(PreferencePage);
 		}
 
 		/// <summary>The page window was closed; the chrome of the shell comes back.</summary>
-		public void PreferenceClosed()
+		public void ActivityClosed()
 		{
-			_preferenceOpened = false;
 			// The page window is gone: the chrome and the covered page are brought back.
 			if (ShownPage is MainPage covered)
 				covered.RefreshContent();
 
-			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(150), () =>
+			Dispatcher.Dispatch(() =>
 			{
 				ApplyChrome();
 				SyncRailSelection();
 			});
-		}
-
-		/// <summary>Clears the handlers of the preferences pages that are still in the navigation stack.</summary>
-		public void ClearPreferenceEvents()
-		{
-			foreach (Page page in Navigation.NavigationStack)
-			{
-				if (page is WkcCommunicator.PreferencePage preferences)
-					preferences.ClearEvents();
-			}
-		}
-
-		/// <summary>
-		/// Closes the preferences with the slide they were opened with. The back button of the page and the
-		/// system back key both end up here (see <see cref="PreferencePage"/>), so the two never differ.
-		/// </summary>
-		public async Task ClosePreferenceAsync()
-		{
-			if (!_preferenceOpened)
-				return;
-
-#if ANDROID
-			_preferenceBackground = null;
-			Android.Views.View? behind = _preferenceBackgroundView;
-			_preferenceOpened = false;
-			_preferenceBackground = null;
-			_preferenceBackgroundView = null;
-
-			// The platform pop is used together with the push transition, so both directions match.
-			await ShellNavigationAnimator.PopOutAsync(
-				ShownPage as WkcCommunicator.PreferencePage ?? PreferencePage,
-				() => _ = Navigation.PopAsync(false));
-
-			// The chrome is applied once the navigation has settled.
-			Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), () =>
-			{
-				ApplyChrome();
-				SyncRailSelection();
-			});
-#else
-			await Navigation.PopAsync();
-#endif
-
-			ReconcileChrome();
-		}
-
-		/// <summary>
-		/// The system back key closes the preferences through <see cref="ClosePreferenceAsync"/> as well, so the
-		/// slide of the push is played in reverse instead of the platform transition.
-		/// </summary>
-		protected override bool OnBackButtonPressed()
-		{
-			if (_preferenceOpened)
-			{
-				_ = ClosePreferenceAsync();
-				return true;
-			}
-
-			return base.OnBackButtonPressed();
-		}
-
-		/// <summary>Puts the chrome back after a moment, should the navigation never settle.</summary>
-		private async Task ReconcileChromeLaterAsync()
-		{
-			await Task.Delay(700);
-			ReconcileChrome();
-		}
-
-		/// <summary>
-		/// Takes the shell toolbar items off the shell, for example while PreferencePage is open.
-		/// </summary>
-		private void HideToolbarItems()
-		{
-			HiddenToolbarItems.AddRange(ToolbarItems);
-			ToolbarItems.Clear();
-		}
-
-		/// <summary>
-		/// Puts the toolbar items back, for example when PreferencePage is navigated from.
-		/// </summary>
-		public void RevealToolbarItems()
-		{
-			foreach (var toolbarItem in HiddenToolbarItems.ToArray())
-			{
-				if (!ToolbarItems.Contains(toolbarItem))
-					ToolbarItems.Add(toolbarItem);
-
-				HiddenToolbarItems.Remove(toolbarItem);
-			}
 		}
 
 		private void AppShell_Navigating(object? sender, ShellNavigatingEventArgs e)
@@ -684,6 +422,8 @@ namespace WkcCommunicator
 		{
 			this.Title = ShellTabs.CurrentItem.Title;
 			ReconcileChrome();
+			if (CurrentPage != null)
+				SetTabBarIsVisible(CurrentPage, !IsLandscape);
 		}
 	}
 }

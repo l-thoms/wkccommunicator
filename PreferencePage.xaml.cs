@@ -25,12 +25,9 @@ public partial class PreferencePage : ContentPage
 			Command = new Command(async () => await CloseAsync()),
 		});
 	}
-		private static async Task CloseAsync()
+	private static async Task CloseAsync()
 	{
-			if (Shell.Current is AppShell shell)
-				await shell.ClosePreferenceAsync();
-			else
-				PageNavigator.Close();
+		PageNavigator.Close();
 	}
 
 	private int GetCheckIndex<T>(T sender, bool isChecked = true, int defaultValue = -1)
