@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.MyDevicePage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
@@ -11,8 +11,8 @@
 		</VerticalStackLayout>
 
 		<ScrollView x:Name="MyDeviceView" IsVisible="Hidden">
-			<VerticalStackLayout Spacing="16">
-				<Border Margin="24, 0" Padding="12,12" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+			<VerticalStackLayout Spacing="16" Padding="24,0">
+				<Border Margin="0" Padding="12,12" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
 					<Border.StrokeShape>
 						<RoundRectangle CornerRadius="12"/>
 					</Border.StrokeShape>
@@ -57,4 +57,4 @@
 			</VerticalStackLayout>
 		</ScrollView>
 	</Grid>
-</ContentPage>
+</ContentView>

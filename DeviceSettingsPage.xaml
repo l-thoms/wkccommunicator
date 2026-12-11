@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.DeviceSettingsPage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
@@ -10,8 +10,8 @@
 		</VerticalStackLayout>
 
 		<ScrollView x:Name="DeviceSettingsView" IsVisible="Hidden">
-			<VerticalStackLayout Spacing="16" x:Name="DeviceSettingsLayout">
-				<Border x:Name="LegacySettingsBorder" Margin="24, 0" Padding="12" StrokeThickness="0"
+			<VerticalStackLayout Spacing="16" Padding="24,0" x:Name="DeviceSettingsLayout">
+				<Border x:Name="LegacySettingsBorder" Margin="0" Padding="12" StrokeThickness="0"
 				BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
 					<Border.StrokeShape>
 						<RoundRectangle CornerRadius="12"/>
@@ -46,7 +46,7 @@
 					</VerticalStackLayout>
 				</Border>
 				<VerticalStackLayout x:Name="SettingsTableLayout"  Spacing="16" Padding="0" Margin="0"/>
-				<Border x:Name="AdvancedSettingsBorder" Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+				<Border x:Name="AdvancedSettingsBorder" Margin="0, 0, 0, 24" Padding="12,12" StrokeThickness="0" BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
 					<Border.StrokeShape>
 						<RoundRectangle CornerRadius="12"/>
 					</Border.StrokeShape>
@@ -60,4 +60,4 @@
 			</VerticalStackLayout>
 		</ScrollView>
 	</Grid>
-</ContentPage>
+</ContentView>

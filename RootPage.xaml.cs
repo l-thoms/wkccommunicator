@@ -8,17 +8,23 @@ namespace WkcCommunicator
 	/// and a tab bar in a tall one) and the page of the selected destination in a single grid.
 	///
 	/// Nothing of that is delegated to the navigation of the shell, so the state here is the only truth:
-	/// a single index that selects the destination, and the pages keep their instance while the window
+	/// a single index that selects the destination, and the views keep their instance while the window
 	/// changes shape or another window covers this one.
 	/// </summary>
 	public partial class RootPage : ContentPage
 	{
-		// The page of each destination, created once and kept for the life of the window.
-		private readonly ContentPage[] _pages;
+		// The view of each destination, created once and kept for the life of the window.
+		private readonly ContentView[] _views;
 
 		private int _selectedIndex;
 
-		/// <summary>The page that is drawing the window, for the pages it holds.</summary>
+		// The shape the chrome was last laid out for, so the page is measured again only when it changes.
+		private bool? _wide;
+
+		// The width the host last had when the content of the page was measured again.
+		private double _hostWidth = -1;
+
+		/// <summary>The page that is drawing the window, for the views it holds.</summary>
 		public static RootPage? Current { get; private set; }
 
 		public RootPage()
@@ -26,7 +32,7 @@ namespace WkcCommunicator
 			InitializeComponent();
 			Current = this;
 
-			_pages =
+			_views =
 			[
 				new MainPage(),
 				new ChatPage(),
@@ -36,6 +42,27 @@ namespace WkcCommunicator
 
 			Rail.SelectionRequested += (_, index) => Select(index);
 			TabBar.SelectionRequested += (_, index) => Select(index);
+
+			// A freeform window can change the width of the column of the page without the shape of the rail
+			// changing, so the view of the page is measured again whenever that width really changes: a view that
+			// was measured against a wider window keeps that width and runs off the edge on the right.
+			PageHost.SizeChanged += (_, _) =>
+			{
+				if (PageHost.Content is not { } content)
+					return;
+
+				double width = PageHost.Width;
+
+				if (Math.Abs(width - _hostWidth) < 0.5)
+					return;
+
+				_hostWidth = width;
+				Dispatcher.Dispatch(() =>
+				{
+					PageHost.Content = null;
+					PageHost.Content = content;
+				});
+			};
 
 			PreferenceButton.Source = IconsHelper.GetIcon("tune", size: 24, color: IconsHelper.ThemeIconColor);
 
@@ -48,28 +75,46 @@ namespace WkcCommunicator
 		/// <summary>The destination that is shown right now.</summary>
 		public int SelectedIndex => _selectedIndex;
 
-		/// <summary>Selects one destination: the chrome, the page and the title follow it.</summary>
+		/// <summary>Selects one destination: the chrome, the view and the title follow it.</summary>
 		public void Select(int index)
 		{
-			if (index < 0 || index >= _pages.Length || index == _selectedIndex && PageHost.Content is not null)
+			if (index < 0 || index >= _views.Length)
+				return;
+
+			if (index == _selectedIndex && PageHost.Content is not null)
 				return;
 
 			_selectedIndex = index;
 			Rail.SelectedIndex = index;
 			TabBar.SelectedIndex = index;
 
-			// A view belongs to one parent only: the previous content is released before the next one.
-			PageHost.Content = null;
 			TitleLabel.Text = TitleOf(index);
-			PageHost.Content = PageContentOf(index);
+
+			// Each destination is a view of its own rather than the content of a page, so it is measured by the
+			// host it is placed in and takes the width that is really left beside the rail. A view that still
+			// belonged to a page would be laid out with the width of the whole window and end up under the edge.
+			PageHost.Content = _views[index];
+
+			// The page reads the devices and the preferences again every time it is shown, which is what the
+			// navigation event of a page used to do.
+			if (_views[index] is MainPage shown)
+				shown.OnShown();
 		}
 
 		/// <summary>Shows the custom tab bar in a tall window and the rail in a wide one.</summary>
 		private void ApplyForm()
 		{
 			bool wide = Width > Height;
+
+			if (_wide == wide)
+				return;
+
+			_wide = wide;
 			Rail.IsVisible = wide;
 			TabBar.IsVisible = !wide;
+
+			// The column of the rail is given its width here instead of being measured from the rail (see the grid).
+			RailColumn.Width = new GridLength(wide ? 80 : 0);
 		}
 
 		private void ApplyTheme()
@@ -108,19 +153,24 @@ namespace WkcCommunicator
 			_ => AppResources.AppShell_DeviceSettings,
 		};
 
-		// The content of the page, which is what the host shows; the page itself stays alive so its state
-		// and its events survive the switch.
-		private View PageContentOf(int index) => _pages[index].Content;
-
 		private void PreferenceButton_Clicked(object? sender, EventArgs e)
 		{
-			PageNavigator.Open(new PreferencePage());
+			PreferencePage preferencePage = new PreferencePage();
+			foreach (var view in _views)
+			{
+				if (view is MainPage mainPage)
+					mainPage.StartListenPreference(preferencePage);
+			}
+			PageNavigator.Open(preferencePage);
 		}
 
 		/// <summary>The page window was closed; the destination of this page is shown again.</summary>
 		public void ActivityClosed()
 		{
 			Select(_selectedIndex);
+
+			if (_views[_selectedIndex] is MainPage main)
+				main.OnShown();
 		}
 	}
 }

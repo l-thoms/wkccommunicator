@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Maui.Alerts;
+using CommunityToolkit.Maui.Alerts;
 using WkcCommunicator.Utils.Ui;
 using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Controls;
@@ -12,7 +12,7 @@ namespace WkcCommunicator
 	/// <see cref="AdapterManager"/>; this page only builds the device rows and follows the events of the
 	/// manager, so protocol changes do not have to be made here.
 	/// </summary>
-	public partial class MainPage : ContentPage
+	public partial class MainPage : ContentView
 	{
 		// The page of the activity that is running. Android can destroy and recreate the activity while
 		// the process keeps running, which builds a new MainPage; that page takes over the process wide
@@ -57,9 +57,8 @@ namespace WkcCommunicator
 			manager.PairingRequested += Manager_PairingRequested;
 			manager.ConnectingChanged += Manager_ConnectingChanged;
 			manager.ChatStarted += Manager_ChatStarted;
-			NavigatedTo += MainPage_NavigatedTo;
 			
-			Loaded();
+			PageLoaded();
 		}
 
 		/// <summary>
@@ -76,7 +75,6 @@ namespace WkcCommunicator
 			manager.Message -= Manager_Message;
 			manager.PairingRequested -= Manager_PairingRequested;
 			manager.ConnectingChanged -= Manager_ConnectingChanged;
-			NavigatedTo -= MainPage_NavigatedTo;
 			manager.ChatStarted -= Manager_ChatStarted;
 			WeakReferenceMessenger.Default.UnregisterAll(this);
 		}
@@ -330,7 +328,10 @@ namespace WkcCommunicator
 		{
 			try
 			{
-				(bool Confirmed, int Key) result = await DevicePopupActions.ShowPairingPopupAsync(this);
+				if (RootPage.Current is not { } host)
+					throw new InvalidOperationException("The page of the window is not built.");
+
+				(bool Confirmed, int Key) result = await DevicePopupActions.ShowPairingPopupAsync(host);
 				e.Result.TrySetResult(result);
 			}
 			catch
@@ -423,7 +424,8 @@ namespace WkcCommunicator
 				return;
 
 			_deviceMenuShownAt = DateTime.UtcNow;
-			await new DevicePopupView().ShowAsync(this, e.DeviceInfo);
+			if (RootPage.Current is { } parent)
+				await new DevicePopupView().ShowAsync(parent, e.DeviceInfo);
 		}
 
 		private async Task ScanAsync()
@@ -439,7 +441,7 @@ namespace WkcCommunicator
 			}
 		}
 
-		private async void Loaded()
+		private async void PageLoaded()
 		{
 			ListSavedDevices();
 			ResetSignal();
@@ -453,11 +455,27 @@ namespace WkcCommunicator
 			await ScanAsync();
 		}
 
-		private async void MainPage_NavigatedTo(object? sender, NavigatedToEventArgs e)
+		private async void CheckNavigated()
 		{
 			ListSavedDevices();
 			UpdateLayout();
 			await ScanAsync();
 		}
-    }
+
+		/// <summary>Called when this view is shown again: the devices and the preferences are re-read.</summary>
+		public void OnShown()
+		{
+			CheckNavigated();
+		}
+
+		public void StartListenPreference(PreferencePage preferencePage)
+		{
+			preferencePage.PreferenceChanged += PreferencePage_PreferenceChanged;
+		}
+
+		private void PreferencePage_PreferenceChanged(object? sender, EventArgs e)
+		{
+			CheckNavigated();
+		}
+	}
 }

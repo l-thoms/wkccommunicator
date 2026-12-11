@@ -19,7 +19,17 @@
 	<Grid
         x:Name="RootGrid"
         RowDefinitions="Auto,*,Auto"
-        ColumnDefinitions="Auto,*">
+        HorizontalOptions="Fill">
+
+		<!--
+			The first column is the rail. Its width comes from the code instead of being measured from the rail,
+			because a measured column is not known yet when the column of the page is measured: the page would
+			then keep the width of the whole window and run off the edge beside the rail.
+		-->
+		<Grid.ColumnDefinitions>
+			<ColumnDefinition x:Name="RailColumn" Width="0" />
+			<ColumnDefinition Width="*" />
+		</Grid.ColumnDefinitions>
 
 		<!--  Room for the status bar: the height is set by the platform (see RootPage.SetStatusBarInset).  -->
 		<BoxView

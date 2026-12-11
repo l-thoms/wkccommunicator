@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Utils.Ui;
 using Newtonsoft.Json;
 using System.Diagnostics;
@@ -11,7 +11,7 @@ using WkcCommunicator.Types;
 
 namespace WkcCommunicator;
 
-public partial class DeviceSettingsPage : ContentPage
+public partial class DeviceSettingsPage : ContentView
 {
 	private static DeviceSettingsPage? _current = null;
 	private AdapterManager Manager { get => AdapterManager.Current; }
@@ -243,6 +243,7 @@ public partial class DeviceSettingsPage : ContentPage
 	private async void DeleteDeviceButton_Clicked(object sender, EventArgs e)
 	{
 		if (Manager.ConnectedDevice == null) return;
-		await DevicePopupActions.ShowDeletePopupAsync(this, Manager.ConnectedDevice!);
+		if (RootPage.Current is not { } parent) return;
+		await DevicePopupActions.ShowDeletePopupAsync(parent, Manager.ConnectedDevice!);
 	}
 }
