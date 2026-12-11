@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Newtonsoft.Json;
 using WkcCommunicator.Utils.Ui;
 
@@ -18,6 +18,7 @@ namespace WkcCommunicator
 
 		protected override Window CreateWindow(IActivationState? activationState)
 		{
+			// The shell is only the root container; the page draws the application (see RootPage).
 			return new MainWindow(new AppShell());
 		}
 

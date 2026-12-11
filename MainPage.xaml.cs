@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui.Alerts;
+﻿using CommunityToolkit.Maui.Alerts;
 using WkcCommunicator.Utils.Ui;
 using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Controls;
@@ -58,6 +58,8 @@ namespace WkcCommunicator
 			manager.ConnectingChanged += Manager_ConnectingChanged;
 			manager.ChatStarted += Manager_ChatStarted;
 			NavigatedTo += MainPage_NavigatedTo;
+			
+			Loaded();
 		}
 
 		/// <summary>
@@ -353,9 +355,9 @@ namespace WkcCommunicator
 					currentLabel.Update();
 				}
 			}
-			if (Shell.Current is AppShell appShell)
+			if (RootPage.Current is { } root)
 			{
-				appShell.SelectTab(1);
+				root.Select(1);
 			}
 		}
 
@@ -437,7 +439,7 @@ namespace WkcCommunicator
 			}
 		}
 
-		private async void ContentPage_Loaded(object sender, EventArgs e)
+		private async void Loaded()
 		{
 			ListSavedDevices();
 			ResetSignal();

@@ -1,52 +1,19 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Shell
     x:Class="WkcCommunicator.AppShell"
-    x:Name="Shell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:WkcCommunicator"
-    xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-    xmlns:res="clr-namespace:WkcCommunicator.Resources"
-    xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui"
-    Title="WKC Communicator"
     FlyoutBehavior="Disabled"
-    FlyoutBackdrop="Transparent"
-    FlyoutBackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}"
-    Loaded="Shell_Loaded">
+    Title="WKC Communicator">
 
 	<!--
-		The rail is the landscape form of the tabs: a wide window keeps the bottom tab bar out of the way
-		and shows the destinations on the left instead (see AppShell.xaml.cs). In portrait the flyout is
-		disabled and the regular bottom tab bar is used.
+		The shell is only the root container of the window: it provides the platform host (and the
+		navigation root Android needs), and nothing else. The title bar, the destinations, the bottom tab
+		bar and the rail are drawn by RootPage, which owns the only piece of navigation state.
 	-->
-	<Shell.FlyoutContent>
-		<controls:NavigationRail x:Name="Rail" />
-	</Shell.FlyoutContent>
-
-	<Shell.TitleView>
-		<Label VerticalOptions="Center" FontFamily="sans-serif-medium" FontSize="20" Text="{Binding Source={Reference Shell}, Path=Title}"/>
-	</Shell.TitleView>
-
-	<Shell.ToolbarItems>
-		<ToolbarItem x:Name="PreferenceToolbarItem" Clicked="ToolbarItem_Clicked"/>
-	</Shell.ToolbarItems>
-	<TabBar x:Name="ShellTabs" x:FieldModifier="public">
-		<ShellContent x:Name="DiscoveryTab"
-            Route="discovery"
-            Title="{x:Static res:AppResources.AppShell_Discovery}"
-            ContentTemplate="{DataTemplate local:MainPage}" />
-		<ShellContent x:Name="ChatTab"
-            Route="chat"
-            Title="{x:Static res:AppResources.AppShell_Chat}"
-            ContentTemplate="{DataTemplate local:ChatPage}" />
-		<ShellContent x:Name="MyDeviceTab"
-            Route="mydevice"
-            Title="{x:Static res:AppResources.AppShell_MyDevice}"
-            ContentTemplate="{DataTemplate local:MyDevicePage}"/>
-		<ShellContent x:Name="SettingsTab"
-            Route="settings"
-            Title="{x:Static res:AppResources.AppShell_DeviceSettings}"
-            ContentTemplate="{DataTemplate local:DeviceSettingsPage}"/>
-	</TabBar>
-
+	<ShellContent
+        x:Name="RootContent"
+        Route="root"
+        ContentTemplate="{DataTemplate local:RootPage}" />
 </Shell>

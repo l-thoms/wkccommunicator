@@ -1,4 +1,4 @@
-﻿using Android.App;
+using Android.App;
 using Android.Content.PM;
 using Android.OS;
 using AndroidX.Core.View;
@@ -20,7 +20,10 @@ namespace WkcCommunicator
             // theme, which is what makes the Shell tab bar the native Material 3 bottom navigation
             // and gives the Material widgets the Material 3 color roles they ask for.
             SetTheme(Resource.Style.AppTheme_NoActionBar);
-            base.OnCreate(savedInstanceState);
+
+            // The page of the window is built by the application, not restored by Android: the fragments of
+            // a previous shell would be restored against a layout that no longer has their container.
+            base.OnCreate(null);
 
             _nightMode = IsNightMode(Resources?.Configuration);
             // A recreated activity builds a new window: the popup of the previous window is gone without
