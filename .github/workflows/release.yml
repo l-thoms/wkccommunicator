@@ -27,7 +27,7 @@ jobs:
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           workloads: maui-android
 
       # An installed APK can only be updated by a build that is signed with the same key. A fresh
@@ -74,7 +74,7 @@ jobs:
           KEYSTORE_STOREPASS: ${{ secrets.KEYSTORE_STOREPASS }}
         run: |
           set -euo pipefail
-          dotnet publish -c Release -f net10.0-android
+          dotnet publish -c Release -f net11.0-android
 
       - name: Verify the APK signature
         env:
@@ -83,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          apk=$(find bin/Release/net10.0-android/publish -maxdepth 1 -name '*-Signed.apk' 2>/dev/null | head -1 || true)
+          apk=$(find bin/Release/net11.0-android/publish -maxdepth 1 -name '*-Signed.apk' 2>/dev/null | head -1 || true)
           if [ -z "$apk" ]; then
             echo "::error::No signed APK was produced."
             exit 1
@@ -117,5 +117,5 @@ jobs:
         with:
           draft: false
           prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
-          files: bin/Release/net10.0-android/publish/*-Signed.apk
+          files: bin/Release/net11.0-android/publish/*-Signed.apk
 

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace WkcCommunicator;
 
-public partial class ChatPage : ContentPage
+public partial class ChatPage : ContentView
 {
 	private static ChatPage? _current = null;
 	private AdapterManager Manager { get => AdapterManager.Current; }

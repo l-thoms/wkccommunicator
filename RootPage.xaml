@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage
+    x:Class="WkcCommunicator.RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+    Shell.NavBarIsVisible="False"
+    Title="WKC Communicator">
+
+	<!--
+		The whole navigation is drawn here instead of being delegated to the shell: the title bar, the
+		destinations, the bottom tab bar and the rail live in one grid, so the state that shows them is a
+		single index owned by this page. See RootPage.xaml.cs.
+
+		The first row is the band of the status bar. It is empty on the versions whose window already paints
+		the bar, and takes the height of the bar on the versions where the page has to make room for it, so
+		the title bar is pushed down there while the tab bar keeps reaching the bottom of the screen.
+	-->
+	<Grid
+        x:Name="RootGrid"
+        RowDefinitions="Auto,*,Auto"
+        HorizontalOptions="Fill">
+
+		<!--
+			The first column is the rail. Its width comes from the code instead of being measured from the rail,
+			because a measured column is not known yet when the column of the page is measured: the page would
+			then keep the width of the whole window and run off the edge beside the rail.
+		-->
+		<Grid.ColumnDefinitions>
+			<ColumnDefinition x:Name="RailColumn" Width="0" />
+			<ColumnDefinition Width="*" />
+		</Grid.ColumnDefinitions>
+
+		<!--  Room for the status bar: the height is set by the platform (see RootPage.SetStatusBarInset).  -->
+		<BoxView
+            x:Name="StatusBarSpacer"
+            Grid.Row="0"
+            Grid.ColumnSpan="2"
+            HeightRequest="0"
+            BackgroundColor="Transparent" />
+
+		<Grid
+            Grid.Row="1"
+            Grid.Column="1"
+            RowDefinitions="Auto, *">
+			<Grid
+            x:Name="TitleBar"
+            Grid.Row="0"
+            Grid.ColumnSpan="2"
+            ColumnDefinitions="*,Auto"
+            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+            Padding="16,0">
+
+				<Label
+                x:Name="TitleLabel"
+                Grid.Column="0"
+                VerticalOptions="Center"
+                VerticalTextAlignment="Center"
+                FontFamily="sans-serif-medium"
+                FontSize="20"
+                Margin="8, 0"
+                HeightRequest="54"
+                TextColor="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+
+				<ImageButton
+                x:Name="PreferenceButton"
+                Grid.Column="1"
+                WidthRequest="48"
+                HeightRequest="48"
+                BackgroundColor="Transparent"
+                Clicked="PreferenceButton_Clicked"
+                Padding="12" />
+			</Grid>
+
+			<!--  The page of the selected destination.  -->
+			<ContentView
+            x:Name="PageHost"
+            Grid.Row="1"
+            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+		</Grid>
+
+		<!--  The rail is the wide form of the destinations and takes the first column.  -->
+		<controls:NavigationRail
+            x:Name="Rail"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Grid.Column="0"
+            IsVisible="False" />
+
+		<!--  The tab bar is the tall form of the destinations and takes the last row.  -->
+		<controls:NavigationTabBar
+            x:Name="TabBar"
+            Grid.Row="2"
+            Grid.ColumnSpan="2" />
+	</Grid>
+</ContentPage>

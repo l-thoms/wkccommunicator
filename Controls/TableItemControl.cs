@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WkcCommunicator.Utils.Protocol;
 using WkcCommunicator.Types;
+using Xamarin.Google.Crypto.Tink.Internal;
 
 namespace WkcCommunicator.Controls
 {
@@ -317,11 +318,15 @@ namespace WkcCommunicator.Controls
 					break;
 				case TableItemType.Picker:
 					UnaccentedButton pickerBackground = new UnaccentedButton();
-					BorderlessPicker picker = new BorderlessPicker();
-					picker.Opacity = 0;
+					BorderlessPicker picker = new BorderlessPicker
+					{
+						Opacity = 0
+					};
 					pickerBackground.BindingContext = picker;
 					pickerBackground.SetBinding(Button.TextProperty, static (Picker p) => p.SelectedItem);
 					picker.HorizontalTextAlignment = TextAlignment.Center;
+					picker.Margin = 0;
+					picker.HeightRequest = 44;
 
 					if (item.Options != null)
 						foreach (var option in item.Options)
@@ -347,7 +352,7 @@ namespace WkcCommunicator.Controls
 					entry.HorizontalOptions = LayoutOptions.Fill;
 					entry.Margin = new Thickness(0, 0, 2, 0);
 					CurrentControl = entry;
-					entry.TextChanged += async (sender, e) =>
+					entry.TextChanged += async (_, e) =>
 					{
 						string formattedText = entry.Text;
 						byte[] utf8_char = Encoding.UTF8.GetBytes(formattedText);
@@ -360,8 +365,9 @@ namespace WkcCommunicator.Controls
 								entry.CursorPosition = cp - 1;
 							utf8_char = Encoding.UTF8.GetBytes(formattedText);
 						}
-						entry.CursorPosition = cp;
 						if (entry.Text != formattedText) entry.Text = formattedText;
+						if (entry.CursorPosition != cp)
+							entry.CursorPosition = cp;
 						await Commit(formattedText);
 					};
 					break;

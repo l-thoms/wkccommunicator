@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
         The Shell navigation bar is rendered by MAUI as a Material AppBarLayout whose default
@@ -101,5 +101,11 @@
              background for those frames. -->
         <item name="android:windowBackground">@color/colorSurface</item>
         <item name="android:windowSplashScreenBackground">@color/maui_splash_color</item>
+    </style>
+    
+    <!-- The highlight behind the selected tab of the bottom bar. Its colour is the secondary-container
+         role, the same pill the navigation rail draws, because the Material baseline is purple. -->
+    <style name="WkcTabBarIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/colorSecondaryContainer</item>
     </style>
 </resources>

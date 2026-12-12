@@ -1,4 +1,4 @@
-﻿using Android.App;
+using Android.App;
 using Android.Content.PM;
 using Android.OS;
 using AndroidX.Core.View;
@@ -20,7 +20,10 @@ namespace WkcCommunicator
             // theme, which is what makes the Shell tab bar the native Material 3 bottom navigation
             // and gives the Material widgets the Material 3 color roles they ask for.
             SetTheme(Resource.Style.AppTheme_NoActionBar);
-            base.OnCreate(savedInstanceState);
+
+            // The page of the window is built by the application, not restored by Android: the fragments of
+            // a previous shell would be restored against a layout that no longer has their container.
+            base.OnCreate(null);
 
             _nightMode = IsNightMode(Resources?.Configuration);
             // A recreated activity builds a new window: the popup of the previous window is gone without
@@ -37,8 +40,204 @@ namespace WkcCommunicator
             // floating popup does not dim the status bar the way a full screen dialog does, so both
             // the icon set and the darkened tone are applied here as soon as such a window exists.
             SupportFragmentManager.RegisterFragmentLifecycleCallbacks(new DialogStatusBarCallbacks(this), false);
+
+            // Android 15 and later let the app draw behind the bar: there the band of the platform supplies its
+            // colours and the bar itself stays transparent. Older versions paint the bar in a single tone that
+            // the popup fades through the colour of the window (see NativePopupDialog), so no band is used.
+            if (OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                Window?.SetStatusBarColor(AColor.Transparent);
+                Window?.DecorView?.Post(() => ApplyStatusBarBand());
+            }
+            else
+            {
+                // Older versions only reach the bar when the window lets its content run under it: the band is
+                // then what gives the rail its continuation, and the page is pushed back down by the height of
+                // that band (see ApplyStatusBarBand).
+                WindowCompat.SetDecorFitsSystemWindows(Window, false);
+                Window?.SetStatusBarColor(AColor.Transparent);
+                Window?.DecorView?.Post(() => ApplyStatusBarBand());
+            }
         }
 
+        // The band of the status bar, drawn by the platform on the window (see StatusBarBandView).
+        private StatusBarBandView? _statusBand;
+        private DecorSizeListener? _decorSize;
+        private int _bandRailWidth = -1;
+
+        // Whether the window currently lets the system draw its own decoration (a small window does).
+        private bool? _fitsSystemWindows;
+
+        internal void ApplyStatusBarBand(float dim = 1f)
+        {
+            if (Window?.DecorView is not Android.Views.ViewGroup decor)
+                return;
+
+            bool small = IsInMultiWindowMode;
+
+            // A small (freeform) window is a window of its own: it has no bar of ours at the top, and the band
+            // of its own decoration (the drag handle of the system) is not part of the content bounds, so the
+            // system is left to reserve it. The full screen window is the opposite: the content reaches under
+            // the bar and the page is pushed back by the insets instead.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35) && _fitsSystemWindows != small)
+            {
+                WindowCompat.SetDecorFitsSystemWindows(Window, small);
+
+                // Going back to full screen: the layout of the window was built for the small window, so the page
+                // was never pushed below the bar. Asking for the insets again makes the platform place it there
+                // once more, exactly as it does for the first window of the activity. The page is never given a
+                // band of its own, so nothing can pile up on top of what the platform already reserves.
+                if (!small)
+                {
+                    ViewCompat.RequestApplyInsets(decor);
+                    decor.RequestLayout();
+
+                    // The flag takes effect on the next traversal on some versions, so the request is repeated
+                    // once the window had a chance to apply it.
+                    decor.Post(() => ViewCompat.RequestApplyInsets(decor));
+                }
+
+                _fitsSystemWindows = small;
+            }
+
+            if (small)
+            {
+                if (!OperatingSystem.IsAndroidVersionAtLeast(35) && decor.ChildCount > 0 && decor.GetChildAt(0) is { } inside
+                    && (inside.PaddingTop != 0 || inside.PaddingBottom != 0))
+                    inside.SetPadding(inside.PaddingLeft, 0, inside.PaddingRight, 0);
+
+                if (_statusBand is { } hiddenInSmall)
+                    hiddenInSmall.Visibility = Android.Views.ViewStates.Gone;
+
+                // A small window has no bar of its own: the page keeps the whole height for its content.
+                RootPage.Current?.SetStatusBarInset(0);
+
+                return;
+            }
+
+            // The band of the bar follows the insets of the window: a freeform (small) window can have no bar at
+            // all, so the height that android.resource reports for the screen would be wrong there.
+            int height = StatusBarInset(decor, out _);
+
+            if (_decorSize is null)
+            {
+                _decorSize = new DecorSizeListener(this);
+                decor.AddOnLayoutChangeListener(_decorSize);
+            }
+
+            if (height <= 0)
+            {
+                if (_statusBand is { } hidden)
+                    hidden.Visibility = Android.Views.ViewStates.Gone;
+
+                return;
+            }
+
+            if (_statusBand is { } shown)
+                shown.Visibility = Android.Views.ViewStates.Visible;
+
+            bool wide = decor.Width > decor.Height;
+            float density = Resources?.DisplayMetrics?.Density ?? 1;
+            int railWidth = wide ? (int)(80 * density) : 0;
+
+            var rail = new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, Resource.Color.colorSurfaceContainer));
+            var rest = new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, Resource.Color.colorSurface));
+
+            if (_statusBand is null)
+            {
+                _statusBand = new StatusBarBandView(this);
+                var parameters = new Android.Widget.FrameLayout.LayoutParams(
+                    Android.Views.ViewGroup.LayoutParams.MatchParent, height)
+                {
+                    Gravity = Android.Views.GravityFlags.Top,
+                };
+
+                decor.AddView(_statusBand, parameters);
+                _statusBand.BringToFront();
+            }
+            else if (_statusBand.LayoutParameters is { } parameters && parameters.Height != height)
+            {
+                parameters.Height = height;
+                _statusBand.LayoutParameters = parameters;
+            }
+
+            _bandRailWidth = railWidth;
+            _statusBand.SetBand(railWidth, rail, rest, dim);
+        }
+
+        /// <summary>
+        /// The height the window itself reserves for the status bar, in pixels. It is read from the insets of the
+        /// window rather than from android.resource, because a freeform window can have no bar of its own.
+        /// </summary>
+        private int StatusBarInset(Android.Views.View decor, out int navigationBar)
+        {
+            navigationBar = 0;
+
+            if (decor.RootWindowInsets is { } insets)
+            {
+                navigationBar = insets.SystemWindowInsetBottom;
+                return insets.SystemWindowInsetTop;
+            }
+
+            // Before the first layout there are no insets yet: the resource is the best guess then.
+            int identifier = Resources?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
+            return identifier > 0 ? (Resources?.GetDimensionPixelSize(identifier) ?? 0) : 0;
+        }
+
+        /// <summary>
+        /// Reserves the bar of the status bar for the page on the versions that let the content run under it.
+        ///
+        /// Only the top is reserved: the bottom stays with the content, so the tab bar reaches the edge of the
+        /// screen and the gesture bar of the system is drawn over it, the way the Material bottom navigation
+        /// does it. The padding is only written when it changes, because writing it lays the page out again.
+        /// </summary>
+        private void ApplyContentInsets(Android.Views.View decor)
+        {
+            if (decor is not Android.Views.ViewGroup group || group.ChildCount == 0)
+                return;
+
+            if (group.GetChildAt(0) is not { } content)
+                return;
+
+            int top = StatusBarInset(decor, out _);
+
+            if (content.PaddingTop == top && content.PaddingBottom == 0)
+                return;
+
+            content.SetPadding(content.PaddingLeft, top, content.PaddingRight, 0);
+        }
+
+        /// <summary>
+        /// Follows the shape of the window: the band of the rail is refreshed once the window has actually
+        /// been laid out again, because right after a rotation the window still reports its old size.
+        /// </summary>
+        private sealed class DecorSizeListener : Java.Lang.Object, Android.Views.View.IOnLayoutChangeListener
+        {
+            private readonly MainActivity _activity;
+
+            public DecorSizeListener(MainActivity activity) => _activity = activity;
+
+            public void OnLayoutChange(
+                Android.Views.View v,
+                int left,
+                int top,
+                int right,
+                int bottom,
+                int oldLeft,
+                int oldTop,
+                int oldRight,
+                int oldBottom)
+            {
+                int width = right - left;
+                int height = bottom - top;
+                if (width <= 0 || height <= 0)
+                    return;
+
+                // The insets change with the shape of the window as well (a freeform window has none), so the
+                // page is refreshed on every layout.
+                _activity.ApplyStatusBarBand();
+            }
+        }
         // Whether the theme was dark when the activity was created, to notice a later theme switch.
         private bool _nightMode;
 
@@ -57,9 +256,14 @@ namespace WkcCommunicator
 
             bool night = IsNightMode(newConfig);
             if (night == _nightMode)
+            {
+                // A plain rotation: the band follows the new shape of the window.
+                Window?.DecorView?.Post(() => ApplyStatusBarBand());
                 return;
+            }
 
             _nightMode = night;
+
             Recreate();
         }
 
@@ -103,16 +307,6 @@ namespace WkcCommunicator
         /// </summary>
         internal void SetPopupStatusBarDim(float dim)
         {
-            // Below Android 15 the bar is painted with the tone of the dim; a band of its own over that
-            // would dim the bar twice and make it darker than the popup.
-            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
-            {
-                if (_popupStatusBarScrim is { } existing)
-                    existing.Alpha = 0f;
-
-                return;
-            }
-
             try
             {
                 if (Window?.DecorView is not Android.Views.ViewGroup decor)
@@ -142,6 +336,7 @@ namespace WkcCommunicator
                     }
 
                     _popupStatusBarScrim = scrim;
+                    scrim.BringToFront();
                 }
 
                 int height = Resources?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
@@ -178,6 +373,22 @@ namespace WkcCommunicator
             public override void OnFragmentStarted(FragmentManager fm, Fragment f) => Apply(f);
 
             public override void OnFragmentResumed(FragmentManager fm, Fragment f) => Apply(f);
+
+            public override void OnFragmentViewDestroyed(FragmentManager fm, Fragment f)
+            {
+                base.OnFragmentViewDestroyed(fm, f);
+
+                if (f is not DialogFragment)
+                    return;
+
+                // A dialog dims the bar while it is on screen; once it is gone the band takes its own colours
+                // again, and the bar goes back to being transparent.
+                // Only the versions that draw behind the bar own that band; the band itself stays as it is,
+                // because laying the page out again here is what shows up as a jolt at the end of the closing
+                // animation.
+                if (OperatingSystem.IsAndroidVersionAtLeast(35))
+                    _activity.Window?.SetStatusBarColor(AColor.Transparent);
+            }
 
             public override void OnFragmentViewCreated(FragmentManager fm, Fragment f, Android.Views.View v, Bundle? savedInstanceState) => Apply(f);
 

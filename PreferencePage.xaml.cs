@@ -17,6 +17,21 @@ public partial class PreferencePage : ContentPage
 		InitializeComponent();
 		LoadPreference();
 		Init = false;
+
+		// The back button (and the system back key) close the page through the shell, so the slide of the
+		// push is played in reverse instead of the platform transition.
+		Shell.SetBackButtonBehavior(this, new BackButtonBehavior
+		{
+			Command = new Command(async () =>
+			{
+				ClearEvents();
+				await CloseAsync();
+			}),
+		});
+	}
+	private static async Task CloseAsync()
+	{
+		PageNavigator.Close();
 	}
 
 	private int GetCheckIndex<T>(T sender, bool isChecked = true, int defaultValue = -1)
@@ -69,7 +84,6 @@ public partial class PreferencePage : ContentPage
 			var checkbox = sender as CheckBoxWithText;
 			if (checkbox == null) return;
 			var elements = AppPreference.Current.CardElements;
-			elements.Distinct();
 			CardElement checkIndex = (CardElement)GetCheckIndex(checkbox);
 			if (e.Value)
 			{

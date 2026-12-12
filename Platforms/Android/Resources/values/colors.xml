@@ -53,4 +53,10 @@
          app accent keeps selection controls in the same orange as the rest of the app. -->
     <color name="m3_sys_color_light_secondary">#88511D</color>
     <color name="m3_sys_color_light_on_secondary">#FFFFFF</color>
+    <!-- The tab bar of the shell draws the highlight of the selected tab with the Material 3 secondary
+         container. The library default is the baseline purple, so the role is named here. -->
+    <color name="m3_sys_color_light_secondary_container">#FFDCC2</color>
+    <color name="m3_sys_color_dark_secondary_container">#5A422E</color>
+    <color name="m3_sys_color_light_on_secondary_container">#2E1500</color>
+    <color name="m3_sys_color_dark_on_secondary_container">#FFDCC2</color>
 </resources>

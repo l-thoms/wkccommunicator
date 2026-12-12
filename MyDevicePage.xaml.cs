@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.Messaging;
+using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Utils.Ui;
 using Plugin.BLE.Android;
 using System.Diagnostics;
@@ -9,7 +9,7 @@ using WkcCommunicator.Types;
 
 namespace WkcCommunicator;
 
-public partial class MyDevicePage : ContentPage
+public partial class MyDevicePage : ContentView
 {
 	private static MyDevicePage? _current = null;
 	private AdapterManager Manager { get => AdapterManager.Current; }

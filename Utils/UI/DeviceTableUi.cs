@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
@@ -78,7 +78,7 @@ namespace WkcCommunicator.Utils.Ui
 			{
 				TableGroupBorder groupBorder = new TableGroupBorder(group.Name, type)
 				{
-					Margin = new Thickness(24, 0),
+					Margin = new Thickness(0),
 					Padding = new Thickness(12),
 					StrokeThickness = 0,
 					StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle()

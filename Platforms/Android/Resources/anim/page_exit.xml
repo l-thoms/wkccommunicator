@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- The page underneath moves back a little and is dimmed while it is covered. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+     android:interpolator="@android:interpolator/decelerate_cubic">
+    <translate android:fromXDelta="0" android:toXDelta="-20%p" android:duration="260" />
+    <alpha android:fromAlpha="1" android:toAlpha="0.65" android:duration="260" />
+</set>
