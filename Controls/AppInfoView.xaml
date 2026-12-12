@@ -21,7 +21,7 @@
 		<HorizontalStackLayout HorizontalOptions="End" Spacing="6">
 			<controls:UnaccentedButton MinimumHeightRequest="40" Margin="0, 12, 0, 0" Padding="24, 0" BackgroundColor="Transparent" 
 			Text="{x:Static res:AppResources.AppInfoView_ProjectRepository}" HorizontalOptions="Fill" Clicked="ButtonRepo_Clicked"
-			TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}" />
+			TextColor="{DynamicResource ThemePrimary}" />
 			<Button MinimumHeightRequest="40" Margin="0, 12, 0, 0" Padding="24, 0"
 			Text="{x:Static res:AppResources.AppInfoView_CheckForUpdates}" HorizontalOptions="Fill" Clicked="ButtonUpdate_Clicked"/>
 		</HorizontalStackLayout>

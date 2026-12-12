@@ -16,6 +16,20 @@ namespace WkcCommunicator
                 .UseMauiApp<App>()
                 .UseMauiCommunityToolkit();
 
+            // The widgets that paint themselves from the Android theme resources get their colours from the scheme
+            // at run time: the box of a text field, the tint of a selection control, and the dialog of a picker.
+            builder.ConfigureMauiHandlers(handlers =>
+            {
+                // The selection controls keep a mapper: MAUI tints them from their Color property, so the tint of
+                // the scheme has to be written after the framework did.
+                WkcCommunicator.Controls.ThemedHandlers.AttachSelectionControls(handlers);
+
+                handlers.AddHandler<Entry, WkcCommunicator.Controls.ThemedEntryHandler>();
+                handlers.AddHandler<Editor, WkcCommunicator.Controls.ThemedEditorHandler>();
+                handlers.AddHandler<Switch, WkcCommunicator.Controls.ThemedSwitchHandler>();
+                handlers.AddHandler<Picker, WkcCommunicator.Controls.ThemedPickerHandler>();
+            });
+
 #if DEBUG
 			builder.Logging.AddDebug();
 #endif

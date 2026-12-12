@@ -46,6 +46,14 @@ namespace WkcCommunicator
 			Rail.SelectionRequested += (_, index) => Select(index);
 			TabBar.SelectionRequested += (_, index) => Select(index);
 
+			// The chrome draws its own colours instead of binding them, so it repaints itself on every frame of a
+			// scheme change; the icons are tinted at run time, which makes that repaint cheap enough for a fade.
+			AppColors.Changed += (_, _) =>
+			{
+				Rail.Refresh();
+				TabBar.Refresh();
+			};
+
 			// A freeform window can change the width of the column of the page without the shape of the rail
 			// changing, so the view of the page is measured again whenever that width really changes: a view that
 			// was measured against a wider window keeps that width and runs off the edge on the right.

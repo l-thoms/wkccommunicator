@@ -38,6 +38,12 @@ namespace WkcCommunicator.Types
 
 		public CardStyle CardStyle { get; set; } = CardStyle.Half;
 
+		/// <summary>Where the colour scheme comes from; see <see cref="P:WkcCommunicator.Utils.Ui.AppColors.ColorSource"/>.</summary>
+		public Utils.Ui.ThemeColorSource ThemeSource { get; set; } = Utils.Ui.ThemeColorSource.Default;
+
+		/// <summary>The colour a seed scheme is generated from, as "#RRGGBB", or empty.</summary>
+		public string ThemeSeed { get; set; } = string.Empty;
+
 		/// <summary>
 		/// No more than once every minute for every two queries.
 		/// </summary>

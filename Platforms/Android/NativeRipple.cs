@@ -2,6 +2,8 @@ using Android.Content.Res;
 using Android.Graphics;
 using Android.Graphics.Drawables;
 using AndroidX.Core.Content;
+using WkcCommunicator.Utils.Ui;
+using Microsoft.Maui.Platform;
 
 namespace WkcCommunicator;
 
@@ -60,7 +62,9 @@ internal static class NativeRipple
 		int fallback = Android.Graphics.Color.Argb(0x1F, 0x00, 0x00, 0x00);
 		try
 		{
-			var onSurface = new Android.Graphics.Color(ContextCompat.GetColor(context!, Resource.Color.colorOnSurface));
+			bool night = (context!.Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask)
+				== global::Android.Content.Res.UiMode.NightYes;
+			var onSurface = AppColors.OnSurface(night).ToPlatform();
 			fallback = Android.Graphics.Color.Argb(0x1F, onSurface.R, onSurface.G, onSurface.B);
 		}
 		catch

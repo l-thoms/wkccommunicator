@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -21,8 +21,8 @@ namespace WkcCommunicator.Controls
 				editText.Resources?.DisplayMetrics is null)
 				return;
 
-			editText.SetBackgroundResource(Resource.Drawable.outlined_editor_background);
-
+			// The box is painted by the handler of the editor (see ThemedHandlers): it is built from the colours of
+			// the current scheme, which the drawable of the theme cannot follow.
 			var density = editText.Resources.DisplayMetrics.Density;
 			editText.SetPadding(
 				(int)(EdgeHorizontalInset * density),

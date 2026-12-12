@@ -1,6 +1,7 @@
-﻿using AndroidX.Core.Graphics;
+using AndroidX.Core.Graphics;
 using AndroidX.Core.View;
 using Microsoft.Maui.Platform;
+using WkcCommunicator.Utils.Ui;
 using AColor = Android.Graphics.Color;
 using MauiContext = Microsoft.Maui.IMauiContext;
 
@@ -36,9 +37,7 @@ public partial class MainWindow
 
 		var night = IsNightMode(activity);
 
-		var color = night
-			? ResolveThemeColor(activity, Resource.Color.colorSurface, "#17120F")
-			: ResolveThemeColor(activity, Resource.Color.colorSurface, "#FFF8F5");
+		var color = AppColors.Surface(night).ToPlatform();
 
 		window.SetStatusBarColor(color);
 		window.DecorView?.SetBackgroundColor(color);
@@ -67,9 +66,7 @@ public partial class MainWindow
 
 		var night = IsNightMode(activity);
 
-		var color = night
-			? ResolveThemeColor(activity, Resource.Color.colorSurface, "#17120F")
-			: ResolveThemeColor(activity, Resource.Color.colorSurface, "#FFF8F5");
+		var color = AppColors.Surface(night).ToPlatform();
 
 		float clamped = Math.Clamp(factor, 0f, 1f);
 		var dimmed = AColor.Argb(255, (int)Math.Round(color.R * clamped), (int)Math.Round(color.G * clamped), (int)Math.Round(color.B * clamped));
@@ -83,17 +80,5 @@ public partial class MainWindow
 	static bool IsNightMode(Android.App.Activity activity) =>
 		(activity.Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
 			== Android.Content.Res.UiMode.NightYes;
-
-	static AColor ResolveThemeColor(Android.App.Activity activity, int colorResource, string fallback)
-	{
-		try
-		{
-			return new AColor(AndroidX.Core.Content.ContextCompat.GetColor(activity, colorResource));
-		}
-		catch
-		{
-			return AColor.ParseColor(fallback);
-		}
-	}
 #endif
 }

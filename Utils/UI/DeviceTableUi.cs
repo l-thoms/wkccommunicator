@@ -86,9 +86,8 @@ namespace WkcCommunicator.Utils.Ui
 						CornerRadius = 12
 					},
 				};
-				if (Application.Current != null)
-					groupBorder.SetAppTheme(VisualElement.BackgroundColorProperty, Application.Current.Resources["SurfaceContainerLight"],
-					Application.Current.Resources["SurfaceContainerDark"]);
+				// A group border is created after a theme change as well, and the scheme change rewrites this resource.
+				groupBorder.SetDynamicResource(VisualElement.BackgroundColorProperty, "ThemeSurfaceContainer");
 
 				ParseGroupToBorder(groupBorder, group, type);
 
@@ -122,9 +121,12 @@ namespace WkcCommunicator.Utils.Ui
 				FontAttributes = FontAttributes.Bold,
 				Text = group.DisplayName ?? Resources.AppResources.Table_UnnamedGroup
 			};
-			if (Application.Current != null)
-				groupTitle.SetAppTheme(Label.TextColorProperty, Application.Current.Resources["Primary"], Application.Current.Resources["PrimaryDark"]);
 			stack.Add(groupTitle);
+
+			// The scheme of the app can change while it runs, so the title follows a dynamic resource instead of the
+			// two static colours of a light and a dark palette.
+			groupTitle.SetDynamicResource(Label.TextColorProperty, "ThemePrimary");
+
 			if (group.Items != null)
 				foreach (var item in group.Items)
 				{

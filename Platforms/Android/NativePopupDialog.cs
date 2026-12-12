@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Android.Content;
 using Android.OS;
 using Android.Views;
@@ -9,6 +9,7 @@ using AColor = Android.Graphics.Color;
 using AndroidX.Fragment.App;
 using AndroidX.Activity;
 using Microsoft.Maui.Platform;
+using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator.Platforms.Android
 {
@@ -306,8 +307,7 @@ namespace WkcCommunicator.Platforms.Android
 
 				if (!OperatingSystem.IsAndroidVersionAtLeast(35))
 				{
-					var surface = new AColor(
-						AndroidX.Core.Content.ContextCompat.GetColor(activity, Resource.Color.colorSurface));
+					var surface = AppColors.Surface(night).ToPlatform();
 
 					float factor = 1f - dim;
 
@@ -438,8 +438,9 @@ namespace WkcCommunicator.Platforms.Android
 			if (context is null)
 				return AColor.White;
 
-			return new AColor(
-				AndroidX.Core.Content.ContextCompat.GetColor(context, Resource.Color.colorSurface));
+			bool night = (context.Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask)
+				== global::Android.Content.Res.UiMode.NightYes;
+			return AppColors.Surface(night).ToPlatform();
 		}
 
 		private static float AnimationScale()

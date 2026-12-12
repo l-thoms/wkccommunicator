@@ -4,7 +4,7 @@
              x:Class="WkcCommunicator.Controls.DeleteView"
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
-	<Grid Padding="24" Background="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+	<Grid Padding="24" Background="{DynamicResource ThemeSurface}">
 		<VerticalStackLayout VerticalOptions="Center" Spacing="24">
 			<Label HorizontalOptions="Center" Text="{x:Static res:AppResources.DeleteView_Warning}" Style="{StaticResource LabelLighter}" FontSize="Medium"/>
 			<HorizontalStackLayout HorizontalOptions="Center" Spacing="12">

@@ -6,27 +6,27 @@
 	xmlns:controls="clr-namespace:WkcCommunicator.Controls">
 
 	<Style TargetType="ActivityIndicator">
-		<Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="Color" Value="{DynamicResource ThemePrimary}" />
 	</Style>
 
 	<Style TargetType="IndicatorView">
-		<Setter Property="IndicatorColor" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}"/>
-		<Setter Property="SelectedIndicatorColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"/>
+		<Setter Property="IndicatorColor" Value="{DynamicResource ThemeOutlineVariant}"/>
+		<Setter Property="SelectedIndicatorColor" Value="{DynamicResource ThemePrimary}"/>
 	</Style>
 
 	<Style TargetType="Border">
-		<Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}" />
+		<Setter Property="Stroke" Value="{DynamicResource ThemeOutlineVariant}" />
 		<Setter Property="StrokeShape" Value="Rectangle"/>
 		<Setter Property="StrokeThickness" Value="1"/>
 	</Style>
 
 	<Style TargetType="BoxView">
-		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="BackgroundColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 	</Style>
 
 	<Style TargetType="Button">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnPrimary}, Dark={StaticResource OnPrimaryDark}}" />
-		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnPrimary}" />
+		<Setter Property="BackgroundColor" Value="{DynamicResource ThemePrimary}" />
 		<Setter Property="FontSize" Value="14"/>
 		<Setter Property="BorderWidth" Value="0"/>
 		<Setter Property="CornerRadius" Value="20"/>
@@ -39,8 +39,8 @@
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-							<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceVariantLight}, Dark={StaticResource SurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+							<Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 					<VisualState x:Name="PointerOver" />
@@ -50,8 +50,8 @@
 	</Style>
 
 	<Style TargetType="controls:UnaccentedButton">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceVariantLight}, Dark={StaticResource SurfaceVariantDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+		<Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurfaceVariant}" />
 		<Setter Property="FontSize" Value="14"/>
 		<Setter Property="BorderWidth" Value="0"/>
 		<Setter Property="CornerRadius" Value="20"/>
@@ -64,8 +64,8 @@
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-							<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceVariantLight}, Dark={StaticResource SurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+							<Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 					<VisualState x:Name="PointerOver" />
@@ -75,7 +75,7 @@
 	</Style>
 
 	<Style TargetType="CheckBox">
-		<Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="Color" Value="{DynamicResource ThemePrimary}" />
 		<Setter Property="MinimumHeightRequest" Value="44"/>
 		<Setter Property="MinimumWidthRequest" Value="44"/>
 		<Setter Property="VisualStateManager.VisualStateGroups">
@@ -84,7 +84,7 @@
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="Color" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}" />
+							<Setter Property="Color" Value="{DynamicResource ThemeOutlineVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -93,14 +93,14 @@
 	</Style>
 
 	<Style TargetType="DatePicker">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -109,15 +109,15 @@
 	</Style>
 
 	<Style TargetType="Editor">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="PlaceholderColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -126,15 +126,15 @@
 	</Style>
 
 	<Style TargetType="Entry">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="PlaceholderColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -160,7 +160,7 @@
 	</Style>
 
 	<Style TargetType="Label">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="BackgroundColor" Value="Transparent" />
 		<Setter Property="FontSize" Value="14" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
@@ -169,7 +169,7 @@
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -190,30 +190,30 @@
 	</Style>
 
 	<Style TargetType="Label" x:Key="Headline">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="FontSize" Value="32" />
 		<Setter Property="HorizontalOptions" Value="Center" />
 		<Setter Property="HorizontalTextAlignment" Value="Center" />
 	</Style>
 
 	<Style TargetType="Label" x:Key="SubHeadline">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="FontSize" Value="24" />
 		<Setter Property="HorizontalOptions" Value="Center" />
 		<Setter Property="HorizontalTextAlignment" Value="Center" />
 	</Style>
 
 	<Style TargetType="Picker">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="TitleColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-							<Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+							<Setter Property="TitleColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -222,14 +222,14 @@
 	</Style>
 
 	<Style TargetType="ProgressBar">
-		<Setter Property="ProgressColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="ProgressColor" Value="{DynamicResource ThemePrimary}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="ProgressColor" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}" />
+							<Setter Property="ProgressColor" Value="{DynamicResource ThemeOutlineVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -238,15 +238,15 @@
 	</Style>
 
 	<Style TargetType="RadioButton">
-		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -255,21 +255,21 @@
 	</Style>
 
 	<Style TargetType="RefreshView">
-		<Setter Property="RefreshColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="RefreshColor" Value="{DynamicResource ThemePrimary}" />
 	</Style>
 
 	<Style TargetType="SearchBar">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-		<Setter Property="CancelButtonColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="PlaceholderColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+		<Setter Property="CancelButtonColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-							<Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+							<Setter Property="PlaceholderColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -278,16 +278,16 @@
 	</Style>
 
 	<Style TargetType="SearchHandler">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="PlaceholderColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-							<Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+							<Setter Property="PlaceholderColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -298,23 +298,23 @@
 	<Style TargetType="Shadow">
 		<Setter Property="Radius" Value="15" />
 		<Setter Property="Opacity" Value="0.5" />
-		<Setter Property="Brush" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="Brush" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="Offset" Value="10,10" />
 	</Style>
 
 	<Style TargetType="Slider">
-		<Setter Property="MinimumTrackColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-		<Setter Property="MaximumTrackColor" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}" />
-		<Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="MinimumTrackColor" Value="{DynamicResource ThemePrimary}" />
+		<Setter Property="MaximumTrackColor" Value="{DynamicResource ThemeOutlineVariant}" />
+		<Setter Property="ThumbColor" Value="{DynamicResource ThemePrimary}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="MinimumTrackColor" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}"/>
-							<Setter Property="MaximumTrackColor" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}"/>
-							<Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource OutlineLight}, Dark={StaticResource OutlineDark}}"/>
+							<Setter Property="MinimumTrackColor" Value="{DynamicResource ThemeOutlineVariant}"/>
+							<Setter Property="MaximumTrackColor" Value="{DynamicResource ThemeOutlineVariant}"/>
+							<Setter Property="ThumbColor" Value="{DynamicResource ThemeOutline}"/>
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -323,47 +323,28 @@
 	</Style>
 
 	<Style TargetType="SwipeItem">
-		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+		<Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}" />
 	</Style>
 
 	<Style TargetType="Switch">
-		<Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource PrimaryContainer}, Dark={StaticResource PrimaryContainerDark}}" />
-		<Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-		<Setter Property="VisualStateManager.VisualStateGroups">
-			<VisualStateGroupList>
-				<VisualStateGroup x:Name="CommonStates">
-					<VisualState x:Name="Normal" />
-					<VisualState x:Name="Disabled">
-						<VisualState.Setters>
-							<Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource OutlineVariantLight}, Dark={StaticResource OutlineVariantDark}}" />
-							<Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource OutlineLight}, Dark={StaticResource OutlineDark}}" />
-						</VisualState.Setters>
-					</VisualState>
-					<VisualState x:Name="On">
-						<VisualState.Setters>
-							<Setter Property="OnColor" Value="{AppThemeBinding Light={StaticResource PrimaryContainer}, Dark={StaticResource PrimaryContainerDark}}" />
-							<Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-						</VisualState.Setters>
-					</VisualState>
-					<VisualState x:Name="Off">
-						<VisualState.Setters>
-							<Setter Property="ThumbColor" Value="{AppThemeBinding Light={StaticResource OutlineLight}, Dark={StaticResource OutlineDark}}" />
-						</VisualState.Setters>
-					</VisualState>
-				</VisualStateGroup>
-			</VisualStateGroupList>
-		</Setter>
+		<!--
+			The colours of a switch are applied by its handler (see Controls/ThemedHandlers.cs): the platform tint
+			of MAUI is a single colour per layer, which cannot express the three layers of a Material 3 switch, so
+			OnColor and ThumbColor are left alone here and the handler paints the track, the ring and the thumb.
+		-->
+		<Setter Property="MinimumHeightRequest" Value="32" />
+		<Setter Property="MinimumWidthRequest" Value="52" />
 	</Style>
 
 	<Style TargetType="TimePicker">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+		<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurface}" />
 		<Setter Property="VisualStateManager.VisualStateGroups">
 			<VisualStateGroupList>
 				<VisualStateGroup x:Name="CommonStates">
 					<VisualState x:Name="Normal" />
 					<VisualState x:Name="Disabled">
 						<VisualState.Setters>
-							<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+							<Setter Property="TextColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 						</VisualState.Setters>
 					</VisualState>
 				</VisualStateGroup>
@@ -397,27 +378,27 @@
 
 	<Style TargetType="Page" ApplyToDerivedTypes="True">
 		<Setter Property="Padding" Value="0"/>
-		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+		<Setter Property="BackgroundColor" Value="{DynamicResource ThemeSurface}" />
 	</Style>
 
 	<Style TargetType="Shell" ApplyToDerivedTypes="True">
 		<!-- Material 3 shell surfaces: the app bar and the page share the bright surface tone,
 		     the tab bar sits one surface-container step darker, and the primary color is reserved
 		     for the Android status bar and for interactive elements. -->
-		<Setter Property="Shell.BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
-		<Setter Property="Shell.ForegroundColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="Shell.TitleColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
-		<Setter Property="Shell.TabBarBackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}" />
-		<Setter Property="Shell.TabBarForegroundColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-		<Setter Property="Shell.TabBarTitleColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-		<Setter Property="Shell.TabBarUnselectedColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
+		<Setter Property="Shell.BackgroundColor" Value="{DynamicResource ThemeSurface}" />
+		<Setter Property="Shell.ForegroundColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="Shell.TitleColor" Value="{DynamicResource ThemeOnSurface}" />
+		<Setter Property="Shell.TabBarBackgroundColor" Value="{DynamicResource ThemeSurfaceContainer}" />
+		<Setter Property="Shell.TabBarForegroundColor" Value="{DynamicResource ThemePrimary}" />
+		<Setter Property="Shell.TabBarTitleColor" Value="{DynamicResource ThemePrimary}" />
+		<Setter Property="Shell.TabBarUnselectedColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 	</Style>
 
 	<Style TargetType="TabbedPage">
-		<Setter Property="BarBackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}" />
-		<Setter Property="BarTextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-		<Setter Property="UnselectedTabColor" Value="{AppThemeBinding Light={StaticResource OnSurfaceVariantLight}, Dark={StaticResource OnSurfaceVariantDark}}" />
-		<Setter Property="SelectedTabColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+		<Setter Property="BarBackgroundColor" Value="{DynamicResource ThemeSurfaceContainer}" />
+		<Setter Property="BarTextColor" Value="{DynamicResource ThemePrimary}" />
+		<Setter Property="UnselectedTabColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
+		<Setter Property="SelectedTabColor" Value="{DynamicResource ThemePrimary}" />
 	</Style>
 
 </ResourceDictionary>

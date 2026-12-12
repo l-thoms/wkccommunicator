@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.Controls.DeviceLabel"
@@ -49,7 +49,7 @@
 		</Grid>
 
 		<Border StrokeThickness="0" IsVisible="{Binding IsCard, Source={x:Reference root}}" x:Name="CardBorder"
-		BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceContainerLight}, Dark={StaticResource SurfaceContainerDark}}">
+		BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
 			<Border.StrokeShape>
 				<RoundRectangle CornerRadius="24"/>
 			</Border.StrokeShape>

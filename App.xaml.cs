@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
@@ -17,6 +17,10 @@ namespace WkcCommunicator
 		public App()
 		{
 			InitializeComponent();
+
+			// The colour scheme of the stored choice is installed before the first window, so the views are built
+			// with it; see AppTheme.
+			AppColors.Install();
 		}
 
 		protected override Window CreateWindow(IActivationState? activationState)

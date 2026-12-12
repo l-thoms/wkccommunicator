@@ -48,7 +48,7 @@
             Grid.Row="0"
             Grid.ColumnSpan="2"
             ColumnDefinitions="*,Auto"
-            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+            BackgroundColor="{DynamicResource ThemeSurface}"
             Padding="16,0">
 
 				<Label
@@ -60,7 +60,7 @@
                 FontSize="20"
                 Margin="8, 0"
                 HeightRequest="54"
-                TextColor="{AppThemeBinding Light={StaticResource OnSurfaceLight}, Dark={StaticResource OnSurfaceDark}}" />
+                TextColor="{DynamicResource ThemeOnSurface}" />
 
 				<ImageButton
                 x:Name="PreferenceButton"
@@ -76,7 +76,7 @@
 			<ContentView
             x:Name="PageHost"
             Grid.Row="1"
-            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+            BackgroundColor="{DynamicResource ThemeSurface}" />
 		</Grid>
 
 		<!--  The rail is the wide form of the destinations and takes the first column.  -->

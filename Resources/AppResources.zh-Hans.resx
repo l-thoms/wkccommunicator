@@ -414,4 +414,7 @@
   <data name="AppInfoView_FailedToGetUpdates" xml:space="preserve">
     <value>获取更新失败</value>
   </data>
+  <data name="PreferencePage_Appearance" xml:space="preserve">
+    <value>外观与个性化</value>
+  </data>
 </root>

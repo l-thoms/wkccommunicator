@@ -1,4 +1,4 @@
-﻿using WkcCommunicator.Resources;
+using WkcCommunicator.Resources;
 using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator.Controls
@@ -43,10 +43,10 @@ namespace WkcCommunicator.Controls
 
 			// The icon names are literals on purpose: the build step that renders the icons finds them in
 			// the sources, and it renders every theme colour for a name it knows.
-			AddItem(() => AppResources.AppShell_Discovery, (color, fill) => IconsHelper.GetIcon("search", size: 24, color: color, fill: fill));
-			AddItem(() => AppResources.AppShell_Chat, (color, fill) => IconsHelper.GetIcon("chat", size: 24, color: color, fill: fill));
-			AddItem(() => AppResources.AppShell_MyDevice, (color, fill) => IconsHelper.GetIcon("star", size: 24, color: color, fill: fill));
-			AddItem(() => AppResources.AppShell_DeviceSettings, (color, fill) => IconsHelper.GetIcon("settings", size: 24, color: color, fill: fill));
+			AddItem(() => AppResources.AppShell_Discovery, fill => IconsHelper.GetBaseIcon("search", size: 24, fill: fill));
+			AddItem(() => AppResources.AppShell_Chat, fill => IconsHelper.GetBaseIcon("chat", size: 24, fill: fill));
+			AddItem(() => AppResources.AppShell_MyDevice, fill => IconsHelper.GetBaseIcon("star", size: 24, fill: fill));
+			AddItem(() => AppResources.AppShell_DeviceSettings, fill => IconsHelper.GetBaseIcon("settings", size: 24, fill: fill));
 
 			if (Application.Current is { } application)
 				application.RequestedThemeChanged += (_, _) => ApplyTheme();
@@ -68,7 +68,7 @@ namespace WkcCommunicator.Controls
 			}
 		}
 
-		private void AddItem(Func<string> label, Func<Color, bool, ImageSource?> renderIcon)
+		private void AddItem(Func<string> label, Func<bool, ImageSource?> renderIcon)
 		{
 			int index = _items.Count;
 
@@ -81,7 +81,7 @@ namespace WkcCommunicator.Controls
 				StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = IndicatorHeight / 2 },
 			};
 
-			Image glyph = new()
+			TintedImage glyph = new()
 			{
 				WidthRequest = IconSize,
 				HeightRequest = IconSize,
@@ -208,7 +208,8 @@ namespace WkcCommunicator.Controls
 				item.Text.TextColor = item.Selected ? selected : plain;
 				item.Text.FontAttributes = item.Selected ? FontAttributes.Bold : FontAttributes.None;
 				// The indicator carries the selection, so only the icon flips between outlined and filled.
-				item.Glyph.Source = item.Render(item.Selected ? selected : plain, item.Selected);
+				item.Glyph.Source = item.Render(item.Selected);
+				item.Glyph.TintColor = item.Selected ? selected : plain;
 			}
 		}
 
@@ -230,22 +231,22 @@ namespace WkcCommunicator.Controls
 		private sealed class RailItem(
 			View container,
 			Border indicator,
-			Image glyph,
+			TintedImage glyph,
 			Label text,
 			Func<string> label,
-			Func<Color, bool, ImageSource?> render)
+			Func<bool, ImageSource?> render)
 		{
 			public View Container { get; } = container;
 
 			public Border Indicator { get; } = indicator;
 
-			public Image Glyph { get; } = glyph;
+			public TintedImage Glyph { get; } = glyph;
 
 			public Label Text { get; } = text;
 
 			public Func<string> Label { get; } = label;
 
-			public Func<Color, bool, ImageSource?> Render { get; } = render;
+			public Func<bool, ImageSource?> Render { get; } = render;
 
 			public bool Selected { get; set; }
 		}

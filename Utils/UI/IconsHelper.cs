@@ -48,6 +48,12 @@ namespace WkcCommunicator.Utils.Ui
 		}
 
 		/// <summary>
+		/// The glyph as a white mask, meant to be tinted at run time (see <c>TintedImage</c>): a colour that was
+		/// never known while building still draws, and a theme change can be animated by moving the tint.
+		/// </summary>
+		public static ImageSource? GetBaseIcon(string name, double size = DefaultSize, bool fill = false) =>
+			GetIcon(name, size, Colors.White, fill);
+		/// <summary>
 		/// Name of the packed resource for one request. <c>tools/IconPack</c> builds the same name while
 		/// building the app.
 		/// </summary>

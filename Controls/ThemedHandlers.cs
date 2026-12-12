@@ -1,0 +1,370 @@
+#if ANDROID
+using System.Reflection;
+using Android.Content.Res;
+using Android.Graphics.Drawables;
+using Android.Views;
+using Android.Widget;
+using Microsoft.Maui.Handlers;
+using Microsoft.Maui.Platform;
+using AColor = Android.Graphics.Color;
+
+namespace WkcCommunicator.Controls
+{
+	/// <summary>
+	/// The widgets that paint themselves from the Android theme resources instead of from a MAUI property: the box
+	/// and the cursor of a text field, the tint and the halo of a switch, and the list of a picker.
+	///
+	/// A compiled theme resource cannot change while the app runs, so these are painted here from
+	/// <see cref="Utils.Ui.AppColors"/> and repainted on every frame of a scheme change. The colours are applied by
+	/// real handlers, not by a mapping: a mapping with a key of its own is never invoked for a property update.
+	/// </summary>
+	public static class ThemedHandlers
+	{
+		private static readonly List<WeakReference<Android.Views.View>> Views = new();
+		private static readonly object Gate = new();
+		private static bool _subscribed;
+
+		/// <summary>
+		/// Radio buttons and check boxes keep a mapper: MAUI writes their platform tint from the Color property of
+		/// the control, which this project cannot replace, so the tint of the scheme has to be written afterwards.
+		/// </summary>
+		public static void AttachSelectionControls(IMauiHandlersCollection handlers)
+		{
+			RadioButtonHandler.Mapper.AppendToMapping("WkcSelection", (handler, view) =>
+			{
+				if (handler.PlatformView is Android.Views.View platformView)
+					Track(platformView);
+			});
+
+			CheckBoxHandler.Mapper.AppendToMapping("WkcSelection", (handler, view) =>
+			{
+				if (handler.PlatformView is Android.Views.View platformView)
+					Track(platformView);
+			});
+		}
+		/// <summary>Keeps one platform view in step with the colour scheme.</summary>
+		internal static void Track(Android.Views.View view)
+		{
+			lock (Gate)
+			{
+				if (!_subscribed)
+				{
+					_subscribed = true;
+					Utils.Ui.AppColors.Changed += OnColorsChanged;
+				}
+
+				if (!Views.Exists(reference => reference.TryGetTarget(out var target) && ReferenceEquals(target, view)))
+					Views.Add(new WeakReference<Android.Views.View>(view));
+			}
+
+			// A mapping of the framework may assign the background of a text field after the handler is connected, so
+			// the box is painted once more after the layout, when nothing else touches the view any more.
+			Apply(view);
+			view.Post(() => Apply(view));
+		}
+
+		private static void OnColorsChanged(object? sender, EventArgs e)
+		{
+			List<Android.Views.View> views = new();
+
+			lock (Gate)
+			{
+				foreach (var reference in Views)
+				{
+					if (reference.TryGetTarget(out var target))
+						views.Add(target);
+				}
+			}
+
+			foreach (var view in views)
+				Apply(view);
+		}
+
+		private static void Apply(Android.Views.View view)
+		{
+			bool dark = Utils.Ui.AppColors.IsDarkMode;
+
+			switch (view)
+			{
+
+				case CompoundButton button:
+					ApplyCompoundButton(button, dark);
+					break;
+
+				case EditText edit:
+					ApplyTextField(edit, dark);
+					break;
+			}
+		}
+
+		/// <summary>The Material 3 outlined text field: box, text, hint, cursor, selection handles and highlight.</summary>
+		internal static void ApplyTextField(EditText edit, bool dark)
+		{
+			Microsoft.Maui.Graphics.Color onSurface = Utils.Ui.AppColors.OnSurface(dark);
+			Microsoft.Maui.Graphics.Color onSurfaceVariant = Utils.Ui.AppColors.OnSurfaceVariant(dark);
+			Microsoft.Maui.Graphics.Color primary = Utils.Ui.AppColors.Primary(dark);
+			Microsoft.Maui.Graphics.Color outline = Utils.Ui.AppColors.Outline(dark);
+
+			edit.SetTextColor(onSurface.ToPlatform());
+			edit.SetHintTextColor(WithAlpha(onSurfaceVariant, 0.7f));
+			edit.SetHighlightColor(WithAlpha(primary, 0.24f));
+
+			AColor primaryView = primary.ToPlatform();
+			AColor outlineView = outline.ToPlatform();
+
+			if (OperatingSystem.IsAndroidVersionAtLeast(29))
+			{
+				// The cursor and the two selection handles (the teardrop under the cursor is a handle of its own).
+				edit.TextCursorDrawable?.SetTint(primaryView);
+				edit.TextSelectHandle?.SetTint(primaryView);
+				edit.TextSelectHandleLeft?.SetTint(primaryView);
+				edit.TextSelectHandleRight?.SetTint(primaryView);
+			}
+
+			float density = edit.Resources?.DisplayMetrics?.Density ?? 1;
+			edit.Background = OutlinedBox(primaryView, outlineView, density);
+			edit.BackgroundTintList = null;
+
+			int horizontal = (int)Math.Round(16 * density);
+			int vertical = (int)Math.Round(12 * density);
+
+			if (edit.PaddingLeft != horizontal || edit.PaddingTop != vertical)
+				edit.SetPadding(horizontal, vertical, horizontal, vertical);
+		}
+
+		/// <summary>The box of a Material 3 field: 1dp outline at rest, 2dp primary while it has focus.</summary>
+		internal static Drawable OutlinedBox(AColor primary, AColor outline, float density)
+		{
+			StateListDrawable states = new();
+			states.AddState([Android.Resource.Attribute.StateFocused], Box(primary, 2 * density, 3 * density));
+			states.AddState([], Box(outline, 1 * density, 3 * density));
+			return states;
+		}
+
+		private static GradientDrawable Box(AColor stroke, float width, float radius)
+		{
+			GradientDrawable box = new();
+			box.SetColor(AColor.Transparent);
+			box.SetCornerRadius(radius);
+			box.SetStroke((int)Math.Round(width), stroke);
+			return box;
+		}
+
+		/// <summary>A radio button or a check box: primary when checked, outline otherwise.</summary>
+		private static void ApplyCompoundButton(CompoundButton button, bool dark)
+		{
+			AColor primary = Utils.Ui.AppColors.Primary(dark).ToPlatform();
+			AColor outline = Utils.Ui.AppColors.Outline(dark).ToPlatform();
+
+			int[][] states = [[Android.Resource.Attribute.StateChecked], []];
+			button.ButtonTintList = new ColorStateList(states, [primary, outline]);
+			button.ButtonTintMode = Android.Graphics.PorterDuff.Mode.SrcIn;
+			button.RefreshDrawableState();
+		}
+
+		/// <summary>
+		/// A switch: the track, the thumb and the halo of a press. The halo of the platform comes from the compiled
+		/// theme, so the ripple layers inside the drawables are recoloured as well.
+		/// </summary>
+		/// <summary>
+		/// A switch drawn to the size of Material 3 (a 52 by 32 track with a 24 thumb), with the halo of a press as a
+		/// ripple layer of the thumb: the drawables of the theme cannot follow a scheme that changes while the app
+		/// runs, and a tint only recolours their shape, never the halo.
+		/// </summary>
+		/// <summary>A switch: the colours of the track, the thumb and the halo of a press.</summary>
+		/// <summary>A switch: the colours of the track, the ring of the Material switch, the thumb and the halo.</summary>
+		/// <summary>
+		/// A switch drawn to the size of Material 3: a 52 by 32 track and a 24 thumb with the halo of a press as a
+		/// ripple layer of its own. The drawables of the theme cannot follow a scheme that changes while the app runs,
+
+
+
+
+
+		internal static AColor WithAlpha(Microsoft.Maui.Graphics.Color color, float alpha) =>
+			AColor.Argb((byte)Math.Round(Math.Clamp(alpha, 0f, 1f) * 255), (byte)Math.Round(color.Red * 255),
+				(byte)Math.Round(color.Green * 255), (byte)Math.Round(color.Blue * 255));
+
+		/// <summary>A rounded surface for a popup.</summary>
+		internal static GradientDrawable Rounded(AColor color, float radius, float density)
+		{
+			GradientDrawable shape = new();
+			shape.SetColor(color);
+			shape.SetCornerRadius(radius * density);
+			return shape;
+		}
+	}
+
+	/// <summary>A text entry: the box and the cursor come from the scheme, not from the theme.</summary>
+	public sealed class ThemedEntryHandler : EntryHandler
+	{
+		protected override void ConnectHandler(MauiAppCompatEditText platformView)
+		{
+			base.ConnectHandler(platformView);
+			ThemedHandlers.Track(platformView);
+		}
+	}
+
+	/// <summary>A multi line editor, including <see cref="OutlinedEditor"/>, in the same box.</summary>
+	public sealed class ThemedEditorHandler : EditorHandler
+	{
+		protected override void ConnectHandler(MauiAppCompatEditText platformView)
+		{
+			base.ConnectHandler(platformView);
+			ThemedHandlers.Track(platformView);
+		}
+	}
+
+
+	/// <summary>
+	/// A picker whose list is a dropdown of the app: the list of the platform is a Material dialog themed by the
+	/// compiled theme, and it opened a second dialog when the handler of MAUI was left listening to the tap as well.
+	/// </summary>
+	public sealed class ThemedPickerHandler : PickerHandler
+	{
+		private long _lastShown;
+		private float _downX;
+		private float _downY;
+		private bool _moved;
+
+		protected override void ConnectHandler(MauiPicker platformView)
+		{
+			base.ConnectHandler(platformView);
+
+			// The listener of MAUI opens the dialog of the platform from a tap; only the touch below is used, so that
+			// the list opens once, on release, and not when the gesture is a scroll that started on the field.
+			platformView.SetOnClickListener(null);
+			platformView.Clickable = true;
+			platformView.Focusable = false;
+			platformView.Touch += OnTouch;
+
+			ThemedHandlers.Track(platformView);
+		}
+
+		protected override void DisconnectHandler(MauiPicker platformView)
+		{
+			platformView.Touch -= OnTouch;
+			base.DisconnectHandler(platformView);
+		}
+
+		private void OnTouch(object? sender, Android.Views.View.TouchEventArgs e)
+		{
+			if (e.Event is not { } motion || PlatformView?.Context is not { } context)
+			{
+				e.Handled = false;
+				return;
+			}
+
+			float slop = Android.Views.ViewConfiguration.Get(context).ScaledTouchSlop;
+
+			switch (motion.ActionMasked)
+			{
+				case Android.Views.MotionEventActions.Down:
+					_downX = motion.GetX();
+					_downY = motion.GetY();
+					_moved = false;
+					break;
+
+				case Android.Views.MotionEventActions.Move:
+					if (Math.Abs(motion.GetX() - _downX) > slop || Math.Abs(motion.GetY() - _downY) > slop)
+						_moved = true;
+
+					break;
+
+				case Android.Views.MotionEventActions.Up:
+					// A drag that ends on the field is a scroll of the page, not a tap on the list.
+					if (!_moved)
+						Invoke();
+
+					break;
+			}
+
+			e.Handled = false;
+		}
+
+		/// <summary>Opens the dropdown once per tap, on release.</summary>
+		private void Invoke()
+		{
+			long now = Android.OS.SystemClock.ElapsedRealtime();
+
+			if (now - Interlocked.Read(ref _lastShown) < 400)
+				return;
+
+			Interlocked.Exchange(ref _lastShown, now);
+
+			if (VirtualView is IPicker picker && PlatformView?.Context is { } context)
+				ShowDropdown(picker, PlatformView, context);
+		}
+
+		/// <summary>The items as a dropdown under the field, in the colours of the scheme.</summary>
+		internal static void ShowDropdown(IPicker picker, MauiPicker anchor, Android.Content.Context context)
+		{
+			bool dark = Utils.Ui.AppColors.IsDarkMode;
+			float density = context.Resources?.DisplayMetrics?.Density ?? 1;
+
+			AColor surface = Utils.Ui.AppColors.SurfaceContainer(dark).ToPlatform();
+			AColor onSurface = Utils.Ui.AppColors.OnSurface(dark).ToPlatform();
+			AColor primary = Utils.Ui.AppColors.Primary(dark).ToPlatform();
+
+			var items = new List<string>();
+			foreach (string item in picker.Items)
+				items.Add(item);
+
+			var popup = new AndroidX.AppCompat.Widget.ListPopupWindow(context)
+			{
+				AnchorView = anchor,
+				Width = Math.Max(anchor.Width, (int)Math.Round(200 * density)),
+			};
+
+			popup.SetAdapter(new PickerAdapter(context, items, onSurface, primary, picker.SelectedIndex));
+			popup.SetBackgroundDrawable(ThemedHandlers.Rounded(surface, 12, density));
+			popup.SetOnItemClickListener(new PickerItemListener(position =>
+			{
+				picker.SelectedIndex = position;
+				popup.Dismiss();
+			}));
+
+			popup.Show();
+		}
+
+		/// <summary>Forwards the row that was tapped to the picker.</summary>
+		private sealed class PickerItemListener : Java.Lang.Object, AdapterView.IOnItemClickListener
+		{
+			private readonly Action<int> _selected;
+
+			public PickerItemListener(Action<int> selected) => _selected = selected;
+
+			public void OnItemClick(AdapterView? parent, Android.Views.View? view, int position, long id) => _selected(position);
+		}
+
+		/// <summary>The rows of the dropdown, in the colours of the scheme.</summary>
+		private sealed class PickerAdapter : ArrayAdapter<string>
+		{
+			private readonly AColor _text;
+			private readonly AColor _selected;
+			private readonly int _selectedIndex;
+
+			public PickerAdapter(Android.Content.Context context, List<string> items, AColor text, AColor selected, int selectedIndex)
+				: base(context, global::Android.Resource.Layout.SimpleListItem1, items)
+			{
+				_text = text;
+				_selected = selected;
+				_selectedIndex = selectedIndex;
+			}
+
+			public override Android.Views.View GetView(int position, Android.Views.View? convertView, ViewGroup parent)
+			{
+				Android.Views.View view = base.GetView(position, convertView, parent)!;
+				TextView text = view.FindViewById<TextView>(global::Android.Resource.Id.Text1)!;
+				text.SetTextColor(position == _selectedIndex ? _selected : _text);
+
+				float density = parent.Resources?.DisplayMetrics?.Density ?? 1;
+				int padding = (int)Math.Round(16 * density);
+				text.SetPadding(padding, padding, padding, padding);
+
+				return view;
+			}
+		}
+	}
+}
+#endif

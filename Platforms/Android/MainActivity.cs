@@ -3,6 +3,8 @@ using Android.Content.PM;
 using Android.OS;
 using AndroidX.Core.View;
 using Microsoft.Maui;
+using Microsoft.Maui.Platform;
+using WkcCommunicator.Utils.Ui;
 using AndroidX.Fragment.App;
 using AColor = Android.Graphics.Color;
 using DialogFragment = AndroidX.Fragment.App.DialogFragment;
@@ -30,6 +32,8 @@ namespace WkcCommunicator
             // reporting its dismissal, so its popup lease has to be dropped here, otherwise no popup
             // could be opened again (see App.ResetPopupLease).
             App.ResetPopupLease();
+            // The chrome repaints itself while a scheme fades; the bars follow through the same event.
+            AppColors.Changed += OnColorsChanged;
 
             // A popup cannot be used once the app left the foreground (its window belongs to the old
             // activity), so it is dropped instead of coming back as a dead layer over the page.
@@ -140,8 +144,10 @@ namespace WkcCommunicator
             float density = Resources?.DisplayMetrics?.Density ?? 1;
             int railWidth = wide ? (int)(80 * density) : 0;
 
-            var rail = new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, Resource.Color.colorSurfaceContainer));
-            var rest = new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, Resource.Color.colorSurface));
+            bool night = (Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
+                == Android.Content.Res.UiMode.NightYes;
+            var rail = AppColors.SurfaceContainer(night).ToPlatform();
+            var rest = AppColors.Surface(night).ToPlatform();
 
             if (_statusBand is null)
             {
@@ -264,7 +270,27 @@ namespace WkcCommunicator
 
             _nightMode = night;
 
-            Recreate();
+            // The window is not recreated for a light/dark switch: the views follow the theme dictionaries,
+            // the colours are faded to the new mode, and the bars are repainted here.
+            Window?.DecorView?.Post(() =>
+            {
+                AppColors.RefreshForSystemTheme();
+                ApplyStatusBarBand();
+                RepaintWindowStatusBar();
+            });
+        }
+
+        private void OnColorsChanged(object? sender, EventArgs e) =>
+            Window?.DecorView?.Post(() =>
+            {
+                ApplyStatusBarBand();
+                RepaintWindowStatusBar();
+            });
+        /// <summary>Repaints the status bar of the MAUI window with the colours that are on screen.</summary>
+        private static void RepaintWindowStatusBar()
+        {
+            if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault() is MainWindow window)
+                window.ApplyStatusBarColor();
         }
 
         private static bool IsNightMode(Android.Content.Res.Configuration? configuration) =>
@@ -278,10 +304,17 @@ namespace WkcCommunicator
         /// A popup cannot stay on screen while the app is in the background: Android dismisses its window
         /// and it never reports a dismissal, which would keep the popup lease and block every later popup.
         /// </summary>
+        protected override void OnDestroy()
+        {
+            AppColors.Changed -= OnColorsChanged;
+            base.OnDestroy();
+        }
         protected override void OnPause()
         {
             base.OnPause();
             App.ResetPopupLease();
+            // The chrome repaints itself while a scheme fades; the bars follow through the same event.
+            AppColors.Changed += OnColorsChanged;
         }
 
 
@@ -358,10 +391,9 @@ namespace WkcCommunicator
 
         internal AColor StatusBarBaseColor()
         {
-            // var night = (Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
-            //     == Android.Content.Res.UiMode.NightYes;
-            var colorResource = Resource.Color.colorSurface;
-            return new AColor(AndroidX.Core.Content.ContextCompat.GetColor(this, colorResource));
+            bool night = (Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
+                == Android.Content.Res.UiMode.NightYes;
+            return AppColors.Surface(night).ToPlatform();
         }
 
         sealed class DialogStatusBarCallbacks : FragmentManager.FragmentLifecycleCallbacks

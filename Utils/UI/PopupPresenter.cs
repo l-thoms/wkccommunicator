@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using AndroidX.Activity;
 using AndroidX.Fragment.App;
 using Microsoft.Maui.Platform;
@@ -165,10 +165,9 @@ namespace WkcCommunicator.Utils.Ui
 				},
 			};
 
-			surface.SetAppThemeColor(
-				VisualElement.BackgroundColorProperty,
-				Color.FromArgb("#F7ECE5"),
-				Color.FromArgb("#241B17"));
+			// The surface follows the scheme like every other container: it is created in code, so it binds the theme
+			// key of the surface container instead of naming a colour.
+			surface.SetDynamicResource(VisualElement.BackgroundColorProperty, "ThemeSurfaceContainer");
 
 			// The window is filled by this grid, which centres the surface and leaves room for the shadow.
 			return new Grid

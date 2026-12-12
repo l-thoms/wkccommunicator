@@ -790,6 +790,15 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Appearance 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Appearance {
+            get {
+                return ResourceManager.GetString("PreferencePage_Appearance", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Card 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_Card {
