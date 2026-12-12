@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Utils.Ui;
-using Newtonsoft.Json;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;

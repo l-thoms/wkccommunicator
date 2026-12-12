@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using Newtonsoft.Json;
 using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
@@ -10,6 +9,10 @@ namespace WkcCommunicator
 
 		/// <summary>Protocol version as shown in the UI, for example "0.2.0.0".</summary>
 		public static string ProtocolVersionString => string.Join(".", ProtocolVersion);
+
+		public const string BrowserUserAgent =
+			"Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
+			"Chrome/126.0.0.0 Mobile Safari/537.36";
 
 		public App()
 		{

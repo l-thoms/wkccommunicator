@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using Newtonsoft.Json;
+using System.Text.Json;
 using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Protocol;
 using ABitmap = Android.Graphics.Bitmap;
@@ -107,19 +107,6 @@ namespace WkcCommunicator.Utils.Ui
 		}
 
 		/// <summary>
-		/// The client of the card images. A background image URL is often a CDN address that answers with
-		/// a redirect and a WebP, so redirects are followed, compressed responses are accepted, and the
-		/// request identifies itself: some CDNs answer an empty user agent with an error page.
-		/// </summary>
-		/// <summary>
-		/// How the request identifies itself. Picture hosts answer a scripted client with "403 Forbidden"
-		/// (hotlink protection), so the request looks like the browser of the phone that shows the picture.
-		/// </summary>
-		private const string BrowserUserAgent =
-			"Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
-			"Chrome/126.0.0.0 Mobile Safari/537.36";
-
-		/// <summary>
 		/// WebP first. AVIF is left out on purpose: a CDN that offers it answers a 10-bit AVIF, and the
 		/// decoder of Android 13 turns that into a picture whose colours are wrong (the whole card came out
 		/// green), so the formats the platform decodes reliably are the only ones asked for.
@@ -154,7 +141,7 @@ namespace WkcCommunicator.Utils.Ui
 		private static HttpClient CreateClient(HttpMessageHandler handler)
 		{
 			var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
-			client.DefaultRequestHeaders.UserAgent.ParseAdd(BrowserUserAgent);
+			client.DefaultRequestHeaders.UserAgent.ParseAdd(App.BrowserUserAgent);
 			client.DefaultRequestHeaders.Accept.ParseAdd(ImageAccept);
 			client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("zh-CN,zh;q=0.9,en;q=0.8");
 			return client;
@@ -901,7 +888,7 @@ namespace WkcCommunicator.Utils.Ui
 			try
 			{
 				string raw = Preferences.Get(PreferenceKey, "");
-				var stored = string.IsNullOrWhiteSpace(raw) ? null : JsonConvert.DeserializeObject<StoredData>(raw);
+				var stored = string.IsNullOrWhiteSpace(raw) ? null : JsonSerializer.Deserialize<StoredData>(raw);
 				_temporaryKeys = new List<(byte[], DateTime)>();
 				_pernamentKeys = new List<byte[]>();
 				if (stored == null)
@@ -951,7 +938,7 @@ namespace WkcCommunicator.Utils.Ui
 					stored.Temporary.Add(new StoredEntry { Hash = Convert.ToHexString(item.Hash), Date = item.Date });
 				foreach (var key in _pernamentKeys)
 					stored.Pernament.Add(Convert.ToHexString(key));
-				Preferences.Set(PreferenceKey, JsonConvert.SerializeObject(stored));
+				Preferences.Set(PreferenceKey, JsonSerializer.Serialize(stored));
 			}
 			catch (Exception ex)
 			{
@@ -1066,7 +1053,7 @@ namespace WkcCommunicator.Utils.Ui
 				try
 				{
 					string raw = Preferences.Get(preference, "[]");
-					var devices = JsonConvert.DeserializeObject<List<WkcDeviceInfo>>(raw);
+					var devices = JsonSerializer.Deserialize<List<WkcDeviceInfo>>(raw);
 					if (devices == null)
 						continue;
 					foreach (var device in devices)

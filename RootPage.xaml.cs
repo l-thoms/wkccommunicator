@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using WkcCommunicator.Controls;
 using WkcCommunicator.Resources;
 using WkcCommunicator.Utils.Ui;
 
@@ -70,6 +72,18 @@ namespace WkcCommunicator
 				application.RequestedThemeChanged += (_, _) => ApplyTheme();
 
 			Select(0);
+			CheckUpdate();
+		}
+
+		private async void CheckUpdate()
+		{
+			bool updateResult = await UpdateChecker.CheckAsync(true);
+			Debug.WriteLine($"Update result: {updateResult}");
+			if (updateResult)
+			{
+				var updateView = new UpdateView();
+				await updateView.ShowAsync(this);
+			}
 		}
 
 		/// <summary>The destination that is shown right now.</summary>

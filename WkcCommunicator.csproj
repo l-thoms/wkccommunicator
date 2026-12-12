@@ -128,7 +128,6 @@
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
-		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageReference Include="PeachImage" Version="0.8.1" />
 		<!-- The managed codecs of PeachImage are kept whole: trimming could remove the decoder a format is
 		     found through reflection, which would only show at runtime. -->
@@ -183,6 +182,9 @@
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	  <MauiXaml Update="Controls\UnaccentedButton.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
+	  <MauiXaml Update="Controls\UpdateView.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	  <MauiXaml Update="DeviceSettingsPage.xaml">

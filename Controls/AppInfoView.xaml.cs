@@ -7,7 +7,7 @@ namespace WkcCommunicator.Controls;
 public partial class AppInfoView : ContentView
 {
 	private Page? ParentPage{ get; set; }
-	
+
 	public AppInfoView()
 	{
 		InitializeComponent();
@@ -31,7 +31,7 @@ public partial class AppInfoView : ContentView
 	{
 		try
 		{
-			Uri uri = new Uri("https://github.com/l-thoms/WKCCommunicator");
+			Uri uri = new Uri("https://github.com/l-thoms/wkccommunicator");
 
 			var options = new BrowserLaunchOptions()
 			{

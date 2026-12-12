@@ -1,0 +1,22 @@
+<ContentView x:Class="WkcCommunicator.Controls.UpdateView"
+             xmlns:res="clr-namespace:WkcCommunicator.Resources"
+			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+			 InputTransparent="False"
+			 BackgroundColor="{AppThemeBinding Dark={StaticResource SurfaceContainerDark}, Light={StaticResource SurfaceContainerLight}}">
+	<ScrollView MaximumWidthRequest="420" VerticalOptions="Center">
+		<VerticalStackLayout>
+			<Label Padding="24, 18" VerticalOptions="Center" FontSize="24" FontFamily="sans-serif-medium" x:Name="VersionLabel"/>
+			<Label x:Name="ContentLabel" LineHeight="1.2"  Margin="24, 0"/>
+			<FlexLayout Wrap="Wrap" JustifyContent="End" HorizontalOptions="End" Margin="24, 12, 24, 18" AlignItems="End">
+				<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}" 
+			Text="{Static res:AppResources.UpdateView_Skip}" x:Name="SkipButton" Clicked="SkipButton_Clicked" Padding="16, 0" Margin="0, 0, 0, 4" 
+			MinimumHeightRequest="40" />
+				<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}" 
+			Text="{Static res:AppResources.UpdateView_Remind}" x:Name="RemindButton" Clicked="RemindButton_Clicked" Padding="16, 0" Margin="0, 0, 0, 4" 
+			MinimumHeightRequest="40" />
+				<Button MinimumHeightRequest="40" CornerRadius="48" Padding="24, 0" Margin="0,0,0,4"
+			Text="{Static res:AppResources.UpdateView_Update}" x:Name="UpdateButton" Clicked="UpdateButton_Clicked"/>
+			</FlexLayout>
+		</VerticalStackLayout>
+	</ScrollView>
+</ContentView>

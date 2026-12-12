@@ -1,4 +1,3 @@
-using Newtonsoft.Json;
 using Plugin.BLE.Abstractions.Contracts;
 using System;
 using System.Collections.Concurrent;
@@ -6,6 +5,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WkcCommunicator.Types
 {

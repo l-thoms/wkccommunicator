@@ -3,7 +3,6 @@ using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Behaviors;
 using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Maui.Views;
-using Newtonsoft.Json;
 using Plugin.BLE.Abstractions.Contracts;
 using System;
 using System.Collections;
@@ -469,7 +468,7 @@ namespace WkcCommunicator.Utils.Protocol
 			WkcDeviceInfo[]? infos = null;
 			try
 			{
-				infos = JsonConvert.DeserializeObject<WkcDeviceInfo[]>(preference);
+				infos = JsonSerializer.Deserialize<WkcDeviceInfo[]>(preference);
 			}
 			catch (Exception ex)
 			{
@@ -522,12 +521,12 @@ namespace WkcCommunicator.Utils.Protocol
 
 		public void SaveDevicePreference()
 		{
-			Preferences.Set(SavedDevicesPreference, JsonConvert.SerializeObject(SavedDevices));
+			Preferences.Set(SavedDevicesPreference, JsonSerializer.Serialize(SavedDevices));
 			// Chat-only keys are as durable as full-access keys: without this the application would have to
 			// be repeated after every app restart. The list stays untouched while it has not been loaded yet,
 			// so a save before that cannot empty it.
 			if (ChatOnlyDevices != null)
-				Preferences.Set(ChatOnlyDevicesPreference, JsonConvert.SerializeObject(ChatOnlyDevices));
+				Preferences.Set(ChatOnlyDevicesPreference, JsonSerializer.Serialize(ChatOnlyDevices));
 			SyncBackgroundImages();
 		}
 

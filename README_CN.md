@@ -76,7 +76,6 @@ dotnet publish WkcCommunicator.csproj -f <target-framework> -c Release
 
 | 组件 | 许可 |
 | --- | --- |
-| [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) | MIT |
 | [Plugin.BLE](https://github.com/dotnet-bluetooth-le/dotnet-bluetooth-le) | Apache License 2.0 |
 | [Material Symbols](https://github.com/google/material-design-icons) | Apache License 2.0 |
 | [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui)、[CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT |

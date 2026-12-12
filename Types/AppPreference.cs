@@ -1,4 +1,5 @@
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WkcCommunicator.Types
 {
@@ -15,7 +16,7 @@ namespace WkcCommunicator.Types
 			{
 				if (_current == null)
 				{
-					var deserialized = JsonConvert.DeserializeObject<AppPreference>(Preferences.Get("AppPreference", "{}"));
+					var deserialized = JsonSerializer.Deserialize<AppPreference>(Preferences.Get("AppPreference", "{}"));
 					_current = deserialized ?? new AppPreference();
 					_current.NormalizeCardElements();
 				}
@@ -27,16 +28,27 @@ namespace WkcCommunicator.Types
 		public void Save()
 		{
 			if (App.Current as App != null)
-				Preferences.Set("AppPreference", JsonConvert.SerializeObject(this));
+				Preferences.Set("AppPreference", JsonSerializer.Serialize(this));
 		}
 
 		public DeviceLabelAppearance Appearance { get; set; } = DeviceLabelAppearance.Card;
 		public CardTitle CardTitle { get; set; } = CardTitle.DeviceName;
 
-		[JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
 		public List<CardElement> CardElements { get; private set; } = [CardElement.Owner, CardElement.PersonalSignature];
 
 		public CardStyle CardStyle { get; set; } = CardStyle.Half;
+
+		/// <summary>
+		/// No more than once every minute for every two queries.
+		/// </summary>
+		public DateTime LastCheckUpdateTime { get; set; } = DateTime.MinValue;
+
+		/// <summary>
+		/// Stop automatically checking for new versions for a week.
+		/// </summary>
+		public DateTime SkipCheckUpdateTime { get; set; } = DateTime.MinValue;
+
+		public string? SkipUpdateVersion { get; set; }
 
 		/// <summary>Keeps the list usable whatever the stored json holds: never null, no repeats, within the limit.</summary>
 		private void NormalizeCardElements()

@@ -155,10 +155,11 @@ namespace WkcCommunicator.Utils.Ui
 				VerticalOptions = LayoutOptions.Center,
 				Margin = 12,
 
+				// Shadow is disabled in the material 3 style
 				Shadow = new Shadow
 				{
 					Brush = Brush.Black,
-					Opacity = 0.25f,
+					Opacity = 0f,
 					Offset = new Point(0, 4),
 					Radius = 8,
 				},

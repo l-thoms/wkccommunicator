@@ -393,4 +393,16 @@
   <data name="ChatPage_MessageSentSuccessfully" xml:space="preserve">
     <value>發送成功</value>
   </data>
+  <data name="UpdateView_NewVersionAvailable" xml:space="preserve">
+    <value>新版本可用: {0}</value>
+  </data>
+  <data name="UpdateView_Remind" xml:space="preserve">
+    <value>以後再提醒我</value>
+  </data>
+  <data name="UpdateView_Skip" xml:space="preserve">
+    <value>忽略此版本</value>
+  </data>
+  <data name="UpdateView_Update" xml:space="preserve">
+    <value>前往更新</value>
+  </data>
 </root>

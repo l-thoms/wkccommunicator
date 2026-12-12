@@ -10,8 +10,9 @@ public partial class DevicePopupView : ContentView
 {
 	private WkcDeviceInfo? DeviceInfo { get; set; }
 	private AdapterManager Manager { get => AdapterManager.Current; }
-	private bool IsShowing { get; set; } = false;
-	private Page? ParentPage { get; set; } = null;
+	private bool _isShowing = false;
+	private Page? _parentPage = null;
+	private bool _closed = false;
 
 	public DevicePopupView()
 	{
@@ -99,32 +100,28 @@ public partial class DevicePopupView : ContentView
 
 	public async Task ShowAsync(Page parent, WkcDeviceInfo? deviceInfo)
 	{
-		if (deviceInfo == null || IsShowing) return;
+		if (deviceInfo == null || _isShowing) return;
 
-		IsShowing = true;
+		_isShowing = true;
 		try
 		{
-			ParentPage = parent;
+			_parentPage = parent;
 			UpdateByDeviceInfo(deviceInfo);
-			Closed = false;
+			_closed = false;
 			await App.ShowCommonPopupAsync(parent, this);
 		}
 		finally
 		{
-			IsShowing = false;
+			_isShowing = false;
 		}
 	}
 
-	// A popup can be closed only once: the delete flow closes this menu and opens the next popup, so a
-	// second tap must neither close nor re-open anything.
-	private bool Closed { get; set; }
-
 	private async Task CloseAsync()
 	{
-		if (Closed) return;
+		if (_closed) return;
 
-		Closed = true;
-		await App.ClosePopupSafeAsync(ParentPage);
+		_closed = true;
+		await App.ClosePopupSafeAsync(_parentPage);
 	}
 
 	private async void ConnectButton_Clicked(object sender, EventArgs e)
@@ -167,7 +164,7 @@ public partial class DevicePopupView : ContentView
 	private async void DeleteButton_Clicked(object sender, EventArgs e)
 	{
 		await CloseAsync();
-		if (ParentPage != null && DeviceInfo != null)
-		await DevicePopupActions.ShowDeletePopupAsync(ParentPage, DeviceInfo);
+		if (_parentPage != null && DeviceInfo != null)
+		await DevicePopupActions.ShowDeletePopupAsync(_parentPage, DeviceInfo);
 	}
 }

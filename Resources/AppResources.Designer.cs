@@ -887,5 +887,41 @@ namespace WkcCommunicator.Resources {
                 return ResourceManager.GetString("Table_UnnamedProperty", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   查找类似 New Version Available: {0} 的本地化字符串。
+        /// </summary>
+        internal static string UpdateView_NewVersionAvailable {
+            get {
+                return ResourceManager.GetString("UpdateView_NewVersionAvailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Remind me later 的本地化字符串。
+        /// </summary>
+        internal static string UpdateView_Remind {
+            get {
+                return ResourceManager.GetString("UpdateView_Remind", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Skip this version 的本地化字符串。
+        /// </summary>
+        internal static string UpdateView_Skip {
+            get {
+                return ResourceManager.GetString("UpdateView_Skip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Update 的本地化字符串。
+        /// </summary>
+        internal static string UpdateView_Update {
+            get {
+                return ResourceManager.GetString("UpdateView_Update", resourceCulture);
+            }
+        }
     }
 }

@@ -393,4 +393,16 @@
   <data name="ChatPage_MessageSentSuccessfully" xml:space="preserve">
     <value>Message sent successfully</value>
   </data>
+  <data name="UpdateView_NewVersionAvailable" xml:space="preserve">
+    <value>New Version Available: {0}</value>
+  </data>
+  <data name="UpdateView_Remind" xml:space="preserve">
+    <value>Remind me later</value>
+  </data>
+  <data name="UpdateView_Skip" xml:space="preserve">
+    <value>Skip this version</value>
+  </data>
+  <data name="UpdateView_Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
 </root>
