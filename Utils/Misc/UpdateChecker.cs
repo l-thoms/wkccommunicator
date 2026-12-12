@@ -135,12 +135,14 @@ public static class UpdateChecker
 				return result;
 			string versionString = nodeName.GetValue<string>();
 
-			//if (CompareAppVersion(versionString))
+			result = true;
+			AppPreference.Current.LastCheckUpdateTime = DateTime.Now;
+			if (CompareAppVersion(versionString))
 			{
 				UpdatedVersion = versionString;
 				UpdateAvailable = true;
-				result = true;
 			}
+			else return result;
 
 			// Get changelog
 			_changeLog.Clear();
@@ -172,7 +174,6 @@ public static class UpdateChecker
 		finally
 		{
 			_completionSource.TrySetResult(result);
-			AppPreference.Current.LastCheckUpdateTime = DateTime.Now;
 			AppPreference.Current.Save();
 			IsChecked |= result;
 			_isChecking = false;

@@ -405,4 +405,13 @@
   <data name="UpdateView_Update" xml:space="preserve">
     <value>前往更新</value>
   </data>
+  <data name="AppInfoView_CheckForUpdates" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="AppInfoView_Latest" xml:space="preserve">
+    <value>当前版本已是最新</value>
+  </data>
+  <data name="AppInfoView_FailedToGetUpdates" xml:space="preserve">
+    <value>获取更新失败</value>
+  </data>
 </root>

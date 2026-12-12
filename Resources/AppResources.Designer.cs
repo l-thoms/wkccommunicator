@@ -61,6 +61,33 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Check for updates 的本地化字符串。
+        /// </summary>
+        internal static string AppInfoView_CheckForUpdates {
+            get {
+                return ResourceManager.GetString("AppInfoView_CheckForUpdates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Failed to get updates 的本地化字符串。
+        /// </summary>
+        internal static string AppInfoView_FailedToGetUpdates {
+            get {
+                return ResourceManager.GetString("AppInfoView_FailedToGetUpdates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 The current version is already the latest 的本地化字符串。
+        /// </summary>
+        internal static string AppInfoView_Latest {
+            get {
+                return ResourceManager.GetString("AppInfoView_Latest", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 License:  的本地化字符串。
         /// </summary>
         internal static string AppInfoView_License {

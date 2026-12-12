@@ -5,7 +5,7 @@
 			 BackgroundColor="{AppThemeBinding Dark={StaticResource SurfaceContainerDark}, Light={StaticResource SurfaceContainerLight}}">
 	<ScrollView MaximumWidthRequest="420" VerticalOptions="Center">
 		<VerticalStackLayout>
-			<Label Padding="24, 18" VerticalOptions="Center" FontSize="24" FontFamily="sans-serif-medium" x:Name="VersionLabel"/>
+			<Label Padding="24, 24, 24, 18" VerticalOptions="Center" FontSize="24" FontFamily="sans-serif-medium" x:Name="VersionLabel"/>
 			<Label x:Name="ContentLabel" LineHeight="1.2"  Margin="24, 0"/>
 			<FlexLayout Wrap="Wrap" JustifyContent="End" HorizontalOptions="End" Margin="24, 12, 24, 18" AlignItems="End">
 				<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}" 

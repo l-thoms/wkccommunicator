@@ -4,6 +4,7 @@
              x:Class="WkcCommunicator.Controls.AppInfoView"
 			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
 			 xmlns:app="clr-namespace:WkcCommunicator"
+			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
 			 xmlns:applicationModel="clr-namespace:Microsoft.Maui.ApplicationModel;assembly=Microsoft.Maui.Essentials">
 	<VerticalStackLayout Spacing="12">
 		<Image Source="icon.png" MaximumWidthRequest="80"/>
@@ -17,7 +18,12 @@
 			<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_License}" Grid.Row="2" Grid.Column="0"/>
 			<Label Style="{StaticResource LabelLighter}" Text="GNU GPL-3.0 License" Grid.Row="2" Grid.Column="1"/>
 		</Grid>
-		<Button Grid.Row="0" Grid.Column="0" Padding="0" MaximumWidthRequest="400" Margin="0, 12, 0, 0"
-		Text="{x:Static res:AppResources.AppInfoView_ProjectRepository}" HorizontalOptions="Fill" Clicked="ButtonRepo_Clicked"/>
+		<HorizontalStackLayout HorizontalOptions="End" Spacing="6">
+			<controls:UnaccentedButton MinimumHeightRequest="40" Margin="0, 12, 0, 0" Padding="24, 0" BackgroundColor="Transparent" 
+			Text="{x:Static res:AppResources.AppInfoView_ProjectRepository}" HorizontalOptions="Fill" Clicked="ButtonRepo_Clicked"
+			TextColor="{AppThemeBinding Dark={StaticResource PrimaryDark}, Light={StaticResource Primary}}" />
+			<Button MinimumHeightRequest="40" Margin="0, 12, 0, 0" Padding="24, 0"
+			Text="{x:Static res:AppResources.AppInfoView_CheckForUpdates}" HorizontalOptions="Fill" Clicked="ButtonUpdate_Clicked"/>
+		</HorizontalStackLayout>
 	</VerticalStackLayout>
 </ContentView>

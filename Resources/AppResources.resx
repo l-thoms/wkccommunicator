@@ -405,4 +405,13 @@
   <data name="UpdateView_Update" xml:space="preserve">
     <value>Update</value>
   </data>
+  <data name="AppInfoView_CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="AppInfoView_Latest" xml:space="preserve">
+    <value>The current version is already the latest</value>
+  </data>
+  <data name="AppInfoView_FailedToGetUpdates" xml:space="preserve">
+    <value>Failed to get updates</value>
+  </data>
 </root>

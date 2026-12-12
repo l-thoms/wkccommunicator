@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Resources;
+using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
@@ -72,13 +73,13 @@ namespace WkcCommunicator
 				application.RequestedThemeChanged += (_, _) => ApplyTheme();
 
 			Select(0);
-			CheckUpdate();
+			if (DateTime.Now - AppPreference.Current.SkipCheckUpdateTime < TimeSpan.FromDays(7))
+				CheckUpdate();
 		}
 
 		private async void CheckUpdate()
 		{
-			bool updateResult = await UpdateChecker.CheckAsync(true);
-			Debug.WriteLine($"Update result: {updateResult}");
+			bool updateResult = await UpdateChecker.CheckAsync();
 			if (updateResult)
 			{
 				var updateView = new UpdateView();

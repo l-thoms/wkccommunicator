@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Maui;
+using CommunityToolkit.Maui.Alerts;
 using CommunityToolkit.Maui.Extensions;
 using CommunityToolkit.Maui.Views;
 
@@ -6,25 +7,11 @@ namespace WkcCommunicator.Controls;
 
 public partial class AppInfoView : ContentView
 {
-	private Page? ParentPage{ get; set; }
-
+	private bool _isUpdateVisible = false;
 	public AppInfoView()
 	{
 		InitializeComponent();
 		this.BindingContext = this;
-	}
-
-	public AppInfoView(Page parent)
-	{
-		InitializeComponent();
-		this.BindingContext = this;
-		ParentPage = parent;
-	}
-
-	private async Task Close()
-	{
-		if (ParentPage != null)
-			await App.ClosePopupSafeAsync(ParentPage);
 	}
 
 	private async void ButtonRepo_Clicked(object sender, EventArgs e)
@@ -39,17 +26,42 @@ public partial class AppInfoView : ContentView
 			};
 			await Browser.Default.OpenAsync(uri, options);
 		}
-		catch{; }
+		catch {; }
 	}
 
-	private async void ButtonOk_Clicked(object sender, EventArgs e)
+	private Page? FindParentPage(IElement? element)
 	{
-		await Close();
+		if (element == null) return null;
+		if (element as Page is { } page)
+			return page;
+		return FindParentPage(element.Parent);
 	}
 
-	public static async Task ShowAppInfo(Page parent)
+	private async void ButtonUpdate_Clicked(object sender, EventArgs e)
 	{
-		var appInfoView = new AppInfoView(parent);
-		await App.ShowCommonPopupAsync(parent, appInfoView);
+		if (_isUpdateVisible) return;
+		_isUpdateVisible = true;
+		await UpdateChecker.CheckAsync(true);
+		using var source = new CancellationTokenSource();
+		if (UpdateChecker.IsChecked)
+		{
+			if (UpdateChecker.UpdateAvailable)
+			{
+				if (FindParentPage(this) is { } parent)
+				{
+					var updateView = new UpdateView();
+					await updateView.ShowAsync(parent);
+				}
+			}
+			else
+			{
+				await Toast.Make(AppResources.AppInfoView_Latest).Show(source.Token);
+			}
+		}
+		else
+		{
+			await Toast.Make(AppResources.AppInfoView_FailedToGetUpdates).Show(source.Token);
+		}
+		_isUpdateVisible = false;
 	}
 }
