@@ -75,7 +75,7 @@
 				<VerticalStackLayout Spacing="12">
 					<Label Text="{x:Static res:AppResources.PreferencePage_Appearance}"
 						TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-
+					<controls:SegmentedControl x:Name="ThemeSegmentedControl"/>
 				</VerticalStackLayout>
 			</Border>
 

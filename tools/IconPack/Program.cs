@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using SkiaSharp;
@@ -205,8 +205,8 @@ internal static class Scanner
 	private static readonly Regex AttachedName = new("IconImage\\.Name=\"(?<name>[^\"{}]+)\"", RegexOptions.Compiled);
 	// {utils:Icon Name=wifi, Size=24, Color=#112233, Fill=True}
 	private static readonly Regex MarkupIcon = new(@"\{\s*utils:Icon\b(?<args>[^}]*)\}", RegexOptions.Compiled);
-	// IconsHelper.GetIcon("wifi", ...) 鈥?the name itself is a literal
-	private static readonly Regex CodeName = new(@"IconsHelper\.GetIcon\(\s*""(?<name>[^""]+)""", RegexOptions.Compiled);
+	// IconsHelper.GetIcon("wifi", ...) or IconsHelper.GetBaseIcon("wifi", ...): the name itself is a literal
+	private static readonly Regex CodeName = new(@"IconsHelper\.(?:GetIcon|GetBaseIcon)\(\s*""(?<name>[^""]+)""", RegexOptions.Compiled);
 	private static readonly Regex CodeSize = new(@"size:\s*(?<size>[0-9]+(?:\.[0-9]+)?)", RegexOptions.Compiled);
 	private static readonly Regex QuotedAttribute = new(@"(?<key>[\w.:]+)\s*=\s*""(?<value>[^""]*)""", RegexOptions.Compiled);
 	private static readonly Regex BareArgument = new(@"(?<key>[\w.]+)\s*[:=]\s*(?<value>[^,}""]*)", RegexOptions.Compiled);
@@ -283,6 +283,7 @@ internal static class Scanner
 				// Code that passes a computed name (status icons, tab icons): every string literal of the file
 				// that names a glyph is treated as used, with the sizes the file mentions.
 				if (!text.Contains("IconsHelper.GetIcon(", StringComparison.Ordinal) &&
+					!text.Contains("IconsHelper.GetBaseIcon(", StringComparison.Ordinal) &&
 					!text.Contains("IconImage", StringComparison.Ordinal))
 					continue;
 

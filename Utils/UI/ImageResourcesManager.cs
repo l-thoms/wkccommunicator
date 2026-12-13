@@ -633,8 +633,7 @@ namespace WkcCommunicator.Utils.Ui
 				return null;
 			}
 		}
-		/// Hosts that only answer the IPv4/HTTP1.1 client; remembered so they are not tried twice.
-		/// </summary>
+
 		private static readonly ConcurrentDictionary<string, bool> Ipv4Hosts =
 			new(StringComparer.OrdinalIgnoreCase);
 

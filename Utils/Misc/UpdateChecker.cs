@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -146,7 +146,7 @@ public static class UpdateChecker
 
 			// Get changelog
 			_changeLog.Clear();
-			if (node["assets"] is not { } nodeAssets || nodeAssets.GetValueKind() != JsonValueKind.Array) 
+			if (node["assets"] is not { } nodeAssets || nodeAssets.GetValueKind() != JsonValueKind.Array)
 				return result;
 			var nodeAssetsArray = nodeAssets.AsArray();
 			string? changelogUrl = null;

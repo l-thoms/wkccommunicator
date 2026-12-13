@@ -28,6 +28,7 @@ public partial class PreferencePage : ContentPage
 				await CloseAsync();
 			}),
 		});
+		LoadSegmentedControl();
 	}
 	private static async Task CloseAsync()
 	{
@@ -123,5 +124,10 @@ public partial class PreferencePage : ContentPage
 	public void ClearEvents()
 	{
 		PreferenceChanged = null;
+	}
+
+	void LoadSegmentedControl()
+	{
+		ThemeSegmentedControl.AddRange(["123", "456", "789"]);
 	}
 }

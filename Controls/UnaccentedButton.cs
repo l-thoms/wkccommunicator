@@ -4,6 +4,15 @@ namespace WkcCommunicator.Controls;
 
 public partial class UnaccentedButton : Button
 {
+	public UnaccentedButton()
+	{
+		// The events of the control, not the touch of the platform: MAUI listens to the touch of its own view to
+		// raise Pressed and Released, and a listener set here would replace that one (the platform keeps a single
+		// OnTouchListener), which is why the control never reported a press.
+		Pressed += OnPressed;
+		Released += OnReleased;
+	}
+
 	protected override void OnHandlerChanged()
 	{
 		base.OnHandlerChanged();
@@ -16,21 +25,35 @@ public partial class UnaccentedButton : Button
 		if (platformView.Background is Android.Graphics.Drawables.RippleDrawable ripple)
 			ripple.SetColor(Android.Content.Res.ColorStateList.ValueOf(new Android.Graphics.Color(StateLayerColor())));
 
-		// The foreground is the layer of the held press: it is empty while the button is idle and carries
-		// the state layer of the theme once the button is touched, so a long press keeps the highlight after
-		// the ripple of the platform has faded. It is an own drawable because the ripple of the platform
-		// never reports the press (the framework drops it), and the foreground is the one layer the platform
-		// does not replace when it draws the background of the button again.
+		// The state layer is the foreground: the layer the platform does not replace when it draws the background
+		// of the button again, and the one that stays visible while a long press keeps the highlight.
 		AttachStateLayer(platformView);
-
-		platformView.Touch -= OnPlatformTouch;
-		platformView.Touch += OnPlatformTouch;
 #endif
 	}
 
 #if ANDROID
 	private Android.Graphics.Drawables.GradientDrawable? _stateLayer;
 	private Android.Animation.ValueAnimator? _stateLayerAnimation;
+
+	private void OnPressed(object? sender, EventArgs e)
+	{
+		ShowStateLayer();
+	}
+
+	private void OnReleased(object? sender, EventArgs e)
+	{
+		HideStateLayer();
+	}
+
+	private void ShowStateLayer()
+	{
+		if (Handler?.PlatformView is Android.Views.View platformView)
+			FollowShape(platformView);
+
+		AnimateStateLayer(1f, 1000);
+	}
+
+	private void HideStateLayer() => AnimateStateLayer(0f, 400);
 
 	private void AttachStateLayer(Android.Views.View platformView)
 	{
@@ -43,31 +66,6 @@ public partial class UnaccentedButton : Button
 		platformView.Foreground = stateLayer;
 	}
 
-	private void OnPlatformTouch(object? sender, Android.Views.View.TouchEventArgs e)
-	{
-		if (sender is not Android.Views.View platformView || e.Event is not { } motion)
-			return;
-
-		switch (motion.ActionMasked)
-		{
-			case Android.Views.MotionEventActions.Down:
-			case Android.Views.MotionEventActions.PointerDown:
-				FollowShape(platformView);
-				AnimateStateLayer(1f, 1000);
-				break;
-
-			case Android.Views.MotionEventActions.Up:
-			case Android.Views.MotionEventActions.PointerUp:
-			case Android.Views.MotionEventActions.Cancel:
-			case Android.Views.MotionEventActions.Outside:
-			case Android.Views.MotionEventActions.HoverExit:
-				AnimateStateLayer(0f, 400);
-				break;
-		}
-
-		// The button still handles the touch, so a click and the ripple it starts stay as they are.
-		e.Handled = false;
-	}
 
 	/// <summary>Gives the state layer the shape of the button border it is drawn on.</summary>
 	private void FollowShape(Android.Views.View platformView)
@@ -101,7 +99,17 @@ public partial class UnaccentedButton : Button
 		Android.Animation.ValueAnimator animator = Android.Animation.ValueAnimator.OfFloat(_stateLayer.Alpha / 255f, target);
 		animator.SetDuration(duration);
 		animator.Update += (_, args) =>
+		{
+			if (_stateLayer is null)
+				return;
+
 			_stateLayer.Alpha = (int)(255 * (float)(args.Animation.AnimatedValue ?? 0f));
+
+			// Changing the alpha of a drawable does not repaint the view, so the layer would only appear on the
+			// next layout pass: the frame of the animation asks for the redraw itself.
+			if (Handler?.PlatformView is Android.Views.View platformView)
+				platformView.Invalidate();
+		};
 		animator.Start();
 
 		_stateLayerAnimation = animator;

@@ -17,7 +17,7 @@ namespace WkcCommunicator.Platforms.Android
 	/// Shows a MAUI view as a popup, on a dialog window of its own.
 	///
 	/// The popup is not a page of the shell: it is a dialog fragment whose window fills the screen, paints no
-	/// background and holds two views of ours 闁?a scrim that dims the app and the surface that holds the MAUI
+	/// background and holds two views of ours 闂?a scrim that dims the app and the surface that holds the MAUI
 	/// content. Everything the transition touches is therefore ours: the scrim fades with the same alpha the
 	/// status bar gets, the surface fades and scales in, a tap on the scrim closes the popup, and dismissing
 	/// the fragment is the only way the window can go away, so a closed popup can never stay on top of the app
@@ -277,39 +277,38 @@ namespace WkcCommunicator.Platforms.Android
 			foreach (NativePopupDialog popup in s_open)
 				clear *= 1f - Math.Clamp(popup._scrimAlpha, 0f, 1f);
 
-			float dim = 1f - clear;
+			ApplyBarDim(1f - clear);
+		}
 
-			var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+		// The scrim that covers the band of the bar on the versions that draw behind it. It belongs to the window
+		// of the activity that is in front, because a page opened in its own window (PageHostActivity) has a band
+		// of its own and the bar of the shell is not on screen then.
+		private static AView? s_barScrim;
+		private static global::Android.Views.ViewGroup? s_barScrimParent;
 
-			// Android 15 and later paint the bar transparent and let the app draw behind it, so there the tone
-			// is a band view of the activity; the colour of the window is ignored by those versions.
+		/// <summary>
+		/// Paints the bar of the activity that is in front with <paramref name="dim"/> of the popup scrim: 0 is the
+		/// theme bar of the app, 1 the fully dimmed one.
+		/// </summary>
+		private static void ApplyBarDim(float dim)
+		{
 			try
 			{
-				if (activity is MainActivity main)
-					main.SetPopupStatusBarDim(dim);
-			}
-			catch (Exception ex)
-			{
-				System.Diagnostics.Debug.WriteLine($"Dimming the status bar band failed: {ex.Message}");
-			}
+				if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { } activity ||
+					activity.Window is not { } window)
+					return;
 
-			if (activity?.Window is not { } window)
-				return;
+				float alpha = Math.Clamp(dim, 0f, 1f);
 
-			try
-			{
 				bool night = (activity.Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask)
 					== global::Android.Content.Res.UiMode.NightYes;
-
-				// Icons are white while the bar is dimmed; without a dim they follow the theme.
-				AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
-					.AppearanceLightStatusBars = dim <= 0.02f && !night;
+				var surface = AppColors.Surface(night).ToPlatform();
+				bool shell = activity is MainActivity;
 
 				if (!OperatingSystem.IsAndroidVersionAtLeast(35))
 				{
-					var surface = AppColors.Surface(night).ToPlatform();
-
-					float factor = 1f - dim;
+					// The platform paints the bar of the window, so the dim is its colour.
+					float factor = 1f - alpha;
 
 					window.SetStatusBarColor(AColor.Argb(
 						255,
@@ -317,12 +316,69 @@ namespace WkcCommunicator.Platforms.Android
 						(int)Math.Round(surface.G * factor),
 						(int)Math.Round(surface.B * factor)));
 				}
+				else if (!shell)
+				{
+					// These versions ignore that colour and let the app draw behind the bar. The window of the
+					// shell paints its whole band itself (below), so only a page window needs a view of its own.
+					ApplyBarScrim(activity, window, alpha);
+				}
+
+				// Icons are white while the bar is dimmed; without a dim they follow the theme.
+				AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
+					.AppearanceLightStatusBars = alpha <= 0.02f && !night;
+
+				// The window of the shell paints its whole band itself (the rail keeps its colour).
+				if (activity is MainActivity main)
+					main.ApplyStatusBarBand(1f - alpha);
 			}
 			catch (Exception ex)
 			{
-				System.Diagnostics.Debug.WriteLine($"Painting the app status bar failed: {ex.Message}");
+				System.Diagnostics.Debug.WriteLine($"Painting the status bar failed: {ex.Message}");
 			}
 		}
+
+		/// <summary>The band of the bar of <paramref name="activity"/>, dimmed by the alpha of the popup.</summary>
+		private static void ApplyBarScrim(global::Android.App.Activity activity, global::Android.Views.Window window, float alpha)
+		{
+			if (window.DecorView is not global::Android.Views.ViewGroup decor)
+				return;
+
+			if (s_barScrim is null || !ReferenceEquals(s_barScrimParent, decor) || s_barScrim.Parent is null)
+			{
+				s_barScrim = new AView(activity);
+				s_barScrim.SetBackgroundColor(AColor.Black);
+				s_barScrim.Clickable = false;
+				s_barScrim.Focusable = false;
+				s_barScrim.Alpha = 0f;
+
+				decor.AddView(s_barScrim, new FrameLayout.LayoutParams(
+					ViewGroup.LayoutParams.MatchParent, 0)
+				{
+					Gravity = GravityFlags.Top,
+				});
+
+				s_barScrimParent = decor;
+				s_barScrim.BringToFront();
+			}
+
+			int pixels = 0;
+
+			if (activity.Resources?.GetIdentifier("status_bar_height", "dimen", "android") is { } id && id != 0)
+				pixels = activity.Resources!.GetDimensionPixelSize(id);
+
+			if (pixels <= 0 && OperatingSystem.IsAndroidVersionAtLeast(30) && decor.RootWindowInsets is { } insets)
+				pixels = insets.GetInsets(global::Android.Views.WindowInsets.Type.StatusBars()).Top;
+
+			if (s_barScrim.LayoutParameters is { } parameters && parameters.Height != pixels)
+			{
+				parameters.Height = pixels;
+				s_barScrim.LayoutParameters = parameters;
+			}
+
+			s_barScrim.Alpha = alpha;
+			s_barScrim.BringToFront();
+		}
+
 
 		/// <summary>
 		/// Puts the bar of the app back the way it is without a popup: the theme colour, the theme icons and no
@@ -332,9 +388,12 @@ namespace WkcCommunicator.Platforms.Android
 		{
 			try
 			{
-				if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity activity)
-					activity.SetPopupStatusBarDim(0f);
+				// The window that is in front owns the bar that is on screen: it is a page window when a page was
+				// opened in its own window, and the window of the shell otherwise.
+				ApplyBarDim(0f);
 
+				// The window of the shell keeps its own band as well; the call above already repainted it when the
+				// activity in front is that window, this one covers the case where it is not.
 				if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault() is MainWindow window)
 					window.ApplyStatusBarColor();
 			}
@@ -346,7 +405,8 @@ namespace WkcCommunicator.Platforms.Android
 
 		public void DismissNow()
 		{
-			s_open.Remove(this);
+			bool removed = s_open.Remove(this);
+
 			if (s_open.Count > 0)
 				PaintSharedStatusBar();
 			else

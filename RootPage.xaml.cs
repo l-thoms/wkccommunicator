@@ -75,7 +75,7 @@ namespace WkcCommunicator
 				});
 			};
 
-			PreferenceButton.Source = IconsHelper.GetIcon("tune", size: 24, color: IconsHelper.ThemeIconColor);
+			PreferenceImage.Source = IconsHelper.GetIcon("tune", size: 24, color: IconsHelper.ThemeIconColor);
 
 			if (Application.Current is { } application)
 				application.RequestedThemeChanged += (_, _) => ApplyTheme();
@@ -144,7 +144,7 @@ namespace WkcCommunicator
 		{
 			Rail.Refresh();
 			TabBar.Refresh();
-			PreferenceButton.Source = IconsHelper.GetIcon("tune", size: 24, color: IconsHelper.ThemeIconColor);
+			PreferenceImage.Source = IconsHelper.GetIcon("tune", size: 24, color: IconsHelper.ThemeIconColor);
 		}
 
 		/// <summary>

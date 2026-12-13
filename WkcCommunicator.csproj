@@ -183,6 +183,9 @@
 	  <MauiXaml Update="Controls\CheckBoxWithText.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
+	  <MauiXaml Update="Controls\SegmentedControl.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Controls\UnaccentedButton.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>

@@ -62,14 +62,23 @@
                 HeightRequest="54"
                 TextColor="{DynamicResource ThemeOnSurface}" />
 
-				<ImageButton
-                x:Name="PreferenceButton"
-                Grid.Column="1"
-                WidthRequest="48"
-                HeightRequest="48"
-                BackgroundColor="Transparent"
-                Clicked="PreferenceButton_Clicked"
-                Padding="12" />
+				<Grid
+                    Grid.Column="1">
+				    <controls:UnaccentedButton
+                    CornerRadius="24"
+                    x:Name="PreferenceButton"
+                    WidthRequest="48"
+                    HeightRequest="48"
+                    BackgroundColor="Transparent"
+                    Clicked="PreferenceButton_Clicked" />
+
+					<Image 
+                    InputTransparent="True"
+                    x:Name="PreferenceImage"
+                    Margin="12"
+                    HorizontalOptions="Fill"
+                    VerticalOptions="Fill"/>
+				</Grid>
 			</Grid>
 
 			<!--  The page of the selected destination.  -->
