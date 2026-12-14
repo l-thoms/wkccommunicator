@@ -417,4 +417,31 @@
   <data name="PreferencePage_Appearance" xml:space="preserve">
     <value>Appearance</value>
   </data>
+  <data name="DeviceSettingsPage_FollowSystem" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="DeviceSettingsPage_ThemeColor" xml:space="preserve">
+    <value>Theme Color</value>
+  </data>
+  <data name="DeviceSettingsPage_LightDarkTheme" xml:space="preserve">
+    <value>Light &amp; Dark Theme</value>
+  </data>
+  <data name="DeviceSettingsPage_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="DeviceSettingsPage_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="DeviceSettingsPage_DefaultColor" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="DeviceSettingsPage_Custom" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="DeviceSettingsPage_FromWallpaper" xml:space="preserve">
+    <value>Wallpaper</value>
+  </data>
+  <data name="DeviceSettingsPage_FollowDeviceCardColor" xml:space="preserve">
+    <value>Follow device card color</value>
+  </data>
 </root>

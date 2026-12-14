@@ -556,6 +556,33 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Custom 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_Custom {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_Custom", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Dark 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_Dark {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_Dark", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Default 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_DefaultColor {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_DefaultColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Delete Device 的本地化字符串。
         /// </summary>
         internal static string DeviceSettingsPage_DeleteDevice {
@@ -583,6 +610,51 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Follow device card color 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_FollowDeviceCardColor {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_FollowDeviceCardColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 System 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_FollowSystem {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_FollowSystem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Wallpaper 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_FromWallpaper {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_FromWallpaper", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Light 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_Light {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_Light", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Light &amp; Dark Theme 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_LightDarkTheme {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_LightDarkTheme", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Manufacturer 的本地化字符串。
         /// </summary>
         internal static string DeviceSettingsPage_Manufacturer {
@@ -597,6 +669,15 @@ namespace WkcCommunicator.Resources {
         internal static string DeviceSettingsPage_Owner {
             get {
                 return ResourceManager.GetString("DeviceSettingsPage_Owner", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Theme Color 的本地化字符串。
+        /// </summary>
+        internal static string DeviceSettingsPage_ThemeColor {
+            get {
+                return ResourceManager.GetString("DeviceSettingsPage_ThemeColor", resourceCulture);
             }
         }
         

@@ -95,8 +95,6 @@ public partial class PreferencePage : ContentPage
 				else
 				{
 					checkbox.IsChecked = false;
-					if (elements.Count > 2)
-						elements.RemoveRange(2, elements.Count - 2);
 					using var source = new CancellationTokenSource();
 					await Toast.Make(AppResources.PreferencePage_CardInformationExceed).Show(source.Token);
 				}
@@ -128,6 +126,10 @@ public partial class PreferencePage : ContentPage
 
 	void LoadSegmentedControl()
 	{
-		ThemeSegmentedControl.AddRange(["123", "456", "789"]);
+		ThemeSegmentedControl.AddRange([
+			AppResources.DeviceSettingsPage_FollowSystem,
+			AppResources.DeviceSettingsPage_Light,
+			AppResources.DeviceSettingsPage_Dark,
+		]);
 	}
 }

@@ -3,19 +3,6 @@ using WkcCommunicator.Types;
 
 namespace WkcCommunicator.Utils.Ui
 {
-	/// <summary>Where the colour scheme of the application comes from.</summary>
-	public enum ThemeColorSource
-	{
-		/// <summary>The palette of Colors.xaml (the seed of the app icon, orange).</summary>
-		Default = 0,
-
-		/// <summary>The colours the platform derived from the wallpaper (Android 12 and later).</summary>
-		Wallpaper = 1,
-
-		/// <summary>A scheme generated from a colour that was picked by the user.</summary>
-		Seed = 2,
-	}
-
 	/// <summary>
 	/// The colour scheme of the application, chosen in code.
 	///

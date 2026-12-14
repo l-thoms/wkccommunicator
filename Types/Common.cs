@@ -100,4 +100,11 @@ namespace WkcCommunicator.Types
 		Shortcut,
 		Settings
 	}
+
+	public enum ThemeColorSource
+	{
+		Default = 0,
+		Wallpaper = 1,
+		Seed = 2,
+	}
 }

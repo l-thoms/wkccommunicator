@@ -417,4 +417,31 @@
   <data name="PreferencePage_Appearance" xml:space="preserve">
     <value>外觀與個性化</value>
   </data>
+  <data name="DeviceSettingsPage_FollowSystem" xml:space="preserve">
+    <value>跟隨系統</value>
+  </data>
+  <data name="DeviceSettingsPage_ThemeColor" xml:space="preserve">
+    <value>主題色</value>
+  </data>
+  <data name="DeviceSettingsPage_LightDarkTheme" xml:space="preserve">
+    <value>深淺色模式</value>
+  </data>
+  <data name="DeviceSettingsPage_Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="DeviceSettingsPage_Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="DeviceSettingsPage_DefaultColor" xml:space="preserve">
+    <value>默認橙色</value>
+  </data>
+  <data name="DeviceSettingsPage_Custom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="DeviceSettingsPage_FromWallpaper" xml:space="preserve">
+    <value>壁纸取色</value>
+  </data>
+  <data name="DeviceSettingsPage_FollowDeviceCardColor" xml:space="preserve">
+    <value>跟隨設備卡片顏色</value>
+  </data>
 </root>
