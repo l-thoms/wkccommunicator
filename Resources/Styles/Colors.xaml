@@ -99,4 +99,8 @@
 	<SolidColorBrush x:Key="Gray600Brush" Color="{StaticResource Gray600}"/>
 	<SolidColorBrush x:Key="Gray900Brush" Color="{StaticResource Gray900}"/>
 	<SolidColorBrush x:Key="Gray950Brush" Color="{StaticResource Gray950}"/>
+    <!-- The banner of a warning keeps its own pair of colours: it is a state of the app, not a role of the theme. -->
+    <Color x:Key="WarningContainer">#FFEA80</Color>
+    <Color x:Key="OnWarningContainer">#998000</Color>
+
 </ResourceDictionary>

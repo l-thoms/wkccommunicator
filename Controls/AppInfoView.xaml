@@ -9,7 +9,7 @@
 	<VerticalStackLayout Spacing="12">
 		<Image Source="icon.png" MaximumWidthRequest="80"/>
 		<Label HorizontalOptions="Center" FontSize="Medium" FontAttributes="Bold" Text="WKC Communicator" 
-		TextColor="{AppThemeBinding Dark={StaticResource Gray200}, Light={StaticResource Gray600}}"/>
+		TextColor="{AppThemeBinding Dark={DynamicResource Gray200}, Light={DynamicResource Gray600}}"/>
 		<Grid RowDefinitions="Auto, Auto, Auto" ColumnDefinitions="Auto, *" RowSpacing="12" HorizontalOptions="Center">
 			<Label Style="{StaticResource LabelLighter}" Text="{x:Static res:AppResources.AppInfoView_Version}" Grid.Row="0" Grid.Column="0"/>
 			<Label Style="{StaticResource LabelLighter}" Text="{x:Static applicationModel:AppInfo.VersionString}" Grid.Row="0" Grid.Column="1"/>

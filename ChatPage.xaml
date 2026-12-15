@@ -20,9 +20,9 @@
 						<Label x:Name="ChatTitleLabel"
 						TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
 						<controls:OutlinedEditor AutoSize="TextChanges" x:Name="MessageEditor" MinimumHeightRequest="240" TextChanged="MessageEditor_TextChanged"/>
-						<Grid Padding="12, 6" IsVisible="False" x:Name="WarningGrid" BackgroundColor="#ffea80" ColumnSpacing="12" HorizontalOptions="Fill" ColumnDefinitions="Auto, *">
-							<Image Grid.Column="0" utils:IconImage.Name="error" HeightRequest="24" utils:IconImage.Color="#998000" VerticalOptions="Center"/>
-							<Label Grid.Column="1" TextColor="#998000" VerticalOptions="Center" MaxLines="2" LineBreakMode="WordWrap" HorizontalOptions="Fill"
+						<Grid Padding="12, 6" IsVisible="False" x:Name="WarningGrid" BackgroundColor="{DynamicResource WarningContainer}" ColumnSpacing="12" HorizontalOptions="Fill" ColumnDefinitions="Auto, *">
+							<Image Grid.Column="0" utils:IconImage.Name="error" HeightRequest="24" utils:IconImage.Color="{DynamicResource OnWarningContainer}" VerticalOptions="Center"/>
+							<Label Grid.Column="1" TextColor="{DynamicResource OnWarningContainer}" VerticalOptions="Center" MaxLines="2" LineBreakMode="WordWrap" HorizontalOptions="Fill"
 							Text="{x:Static res:AppResources.ChatPage_MessageLengthTrimmingWarning}"/>
 						</Grid>
 						<Grid HorizontalOptions="Fill" ColumnDefinitions="*, *" ColumnSpacing="8" MaximumWidthRequest="600">

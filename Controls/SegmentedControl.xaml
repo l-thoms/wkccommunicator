@@ -1,7 +1,7 @@
 <ContentView x:Class="WkcCommunicator.Controls.SegmentedControl">
-	<Border StrokeThickness="0" x:Name="SegmentedBorder">
+	<Border StrokeThickness="0" HeightRequest="40" x:Name="SegmentedBorder">
 		<Border.StrokeShape>
-			<RoundRectangle CornerRadius="{Binding Height, Source={x:Reference SegmentedBorder}}"/>
+			<RoundRectangle CornerRadius="20"/>
 		</Border.StrokeShape>
 		<Grid ColumnSpacing="2" x:Name="SegmentedGrid">
 		</Grid>

@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator.Types
 {
@@ -72,20 +74,58 @@ namespace WkcCommunicator.Types
 		}
 	}
 
+	/// <summary>The part of the preferences a change belongs to.</summary>
+	public enum PreferenceArea
+	{
+		/// <summary>How a device is drawn in a list (card or classic).</summary>
+		Appearance,
+
+		/// <summary>What the title of a card shows.</summary>
+		CardTitle,
+
+		/// <summary>How the background of a card is drawn.</summary>
+		CardStyle,
+
+		/// <summary>Which elements the card of a device shows.</summary>
+		CardElements,
+
+		/// <summary>Where the colours of the app come from.</summary>
+		Theme,
+
+		/// <summary>When the app last checked for a new version.</summary>
+		Update,
+	}
+
+	/// <summary>The arguments of <see cref="AppPreference.Changed"/>.</summary>
+	public sealed class PreferenceChangedEventArgs(PreferenceArea area) : EventArgs
+	{
+		public PreferenceArea Area { get; } = area;
+	}
+
+	/// <summary>
+	/// The preferences of the app.
+	///
+	/// Every property writes the store when it is set, and raises <see cref="Changed"/> with the area that changed,
+	/// so a page never saves by hand and never forwards an event: the pages read the values and set them, and
+	/// everything that has to follow a value listens here.
+	/// </summary>
 	public class AppPreference
 	{
+		/// <summary>Raised after a preference was written and stored.</summary>
+		public event EventHandler<PreferenceChangedEventArgs>? Changed;
+
+		/// <summary>Raised when the card of a device changed its look.</summary>
 		public event EventHandler? CardStyleChanged;
+
+		/// <summary>Raised when the colour scheme changed.</summary>
 		public event EventHandler? ThemeChanged;
 
 		private static AppPreference? _current = null;
 
-		private AppPreference()
+		/// <summary>Public so the serializer can rebuild the instance of <see cref="Current"/>; it is only created there.</summary>
+		public AppPreference()
 		{
-			CardElements.ElementChanged += (_, _) =>
-			{
-				Save();
-				CardStyleChanged?.Invoke(this, new EventArgs());
-			};
+			CardElements.ElementChanged += (_, _) => Commit(PreferenceArea.CardElements);
 		}
 
 		public static AppPreference Current
@@ -94,7 +134,15 @@ namespace WkcCommunicator.Types
 			{
 				if (_current == null)
 				{
-					var deserialized = JsonSerializer.Deserialize<AppPreference>(Preferences.Get("AppPreference", "{}"));
+					AppPreference? deserialized = null;
+					try
+					{
+						JsonSerializer.Deserialize<AppPreference>(Preferences.Get("AppPreference", "{}"));
+					}
+					catch
+					{
+						Debug.WriteLine("Failed to deserialize preference");
+					}
 					_current = deserialized ?? new AppPreference();
 				}
 
@@ -102,19 +150,44 @@ namespace WkcCommunicator.Types
 			}
 		}
 
-		public void Save()
+		/// <summary>Stores the values. Every setter calls it, so nothing outside this class has to save.</summary>
+		private void Save()
 		{
 			if (App.Current as App != null)
 				Preferences.Set("AppPreference", JsonSerializer.Serialize(this));
+		}
+
+		/// <summary>Stores the values and announces the area that changed.</summary>
+		private void Commit(PreferenceArea area)
+		{
+			Save();
+
+			Changed?.Invoke(this, new PreferenceChangedEventArgs(area));
+
+			switch (area)
+			{
+				case PreferenceArea.Appearance:
+				case PreferenceArea.CardTitle:
+				case PreferenceArea.CardStyle:
+				case PreferenceArea.CardElements:
+					CardStyleChanged?.Invoke(this, new EventArgs());
+					break;
+
+				case PreferenceArea.Theme:
+					ThemeChanged?.Invoke(this, new EventArgs());
+					break;
+			}
 		}
 
 		public DeviceLabelAppearance Appearance
 		{
 			get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
-				CardStyleChanged?.Invoke(this, new EventArgs());
+				Commit(PreferenceArea.Appearance);
 			}
 		} = DeviceLabelAppearance.Card;
 
@@ -122,9 +195,11 @@ namespace WkcCommunicator.Types
 		{
 			get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
-				CardStyleChanged?.Invoke(this, new EventArgs());
+				Commit(PreferenceArea.CardTitle);
 			}
 		} = CardTitle.DeviceName;
 
@@ -134,9 +209,11 @@ namespace WkcCommunicator.Types
 		{
 			get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
-				CardStyleChanged?.Invoke(this, new EventArgs());
+				Commit(PreferenceArea.CardStyle);
 			}
 		} = CardStyle.Half;
 
@@ -145,30 +222,37 @@ namespace WkcCommunicator.Types
 		{
 			get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
-				ThemeChanged?.Invoke(this, new EventArgs());
+				Commit(PreferenceArea.Theme);
 			}
 		} = ThemeColorSource.Default;
 
 		/// <summary>The colour a seed scheme is generated from, as "#RRGGBB", or empty.</summary>
-		public string ThemeSeed
+		public uint ThemeSeed
 		{
 			get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
-				ThemeChanged?.Invoke(this, new EventArgs());
+				Commit(PreferenceArea.Theme);
 			}
-		} = string.Empty;
+		} = ColorSpaces.ColorPresets[0].ToUint();
 
 		/// <summary>
 		/// No more than once every minute for every two queries.
 		/// </summary>
 		public DateTime LastCheckUpdateTime { get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
+				Commit(PreferenceArea.Update);
 			}
 		} = DateTime.MinValue;
 
@@ -177,15 +261,21 @@ namespace WkcCommunicator.Types
 		/// </summary>
 		public DateTime SkipCheckUpdateTime { get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
+				Commit(PreferenceArea.Update);
 			}
 		} = DateTime.MinValue;
 
 		public string? SkipUpdateVersion { get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
+				Commit(PreferenceArea.Update);
 			}
 		}
 
@@ -193,9 +283,11 @@ namespace WkcCommunicator.Types
 		{
 			get => field; set
 			{
+				if (field == value)
+					return;
+
 				field = value;
-				Save();
-				ThemeChanged?.Invoke(this, new EventArgs());
+				Commit(PreferenceArea.Theme);
 			}
 		} = AppTheme.Unspecified;
 	}

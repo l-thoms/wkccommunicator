@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator
@@ -20,7 +21,13 @@ namespace WkcCommunicator
 
 			// The colour scheme of the stored choice is installed before the first window, so the views are built
 			// with it; see AppTheme.
+			App.Current?.UserAppTheme = AppPreference.Current.Theme;
 			AppColors.Install();
+
+			// Choosing a theme of the app changes the requested theme without changing the ui mode of the
+			// activity, so the generated palette follows the requested theme here rather than waiting for a
+			// configuration change of the window (the system switch still arrives the same way).
+			RequestedThemeChanged += (_, _) => AppColors.RefreshForSystemTheme();
 		}
 
 		protected override Window CreateWindow(IActivationState? activationState)

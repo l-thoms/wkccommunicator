@@ -1,3 +1,4 @@
+using CommunityToolkit.Maui.Core.Extensions;
 using Microsoft.Maui.Graphics;
 
 namespace WkcCommunicator.Utils.Ui
@@ -12,6 +13,16 @@ namespace WkcCommunicator.Utils.Ui
 	/// </summary>
 	public static class ColorSpaces
 	{
+		private static Color[] _colorPresets = [
+			Color.FromUint(0xFFDD1100), 
+			Color.FromUint(0xFF008F40), 
+			Color.FromUint(0xFF00878D), 
+			Color.FromUint(0xFF465FFF), 
+			Color.FromUint(0xFFB700D5),
+			Color.FromUint(0xFFAE6100)
+		];
+		public static IReadOnlyList<Color> ColorPresets => _colorPresets.AsReadOnly();
+
 		/// <summary>sRGB to CIE XYZ (D65), on the 0..100 scale Material uses (white is (95.047, 100, 108.883)).</summary>
 		public static (double X, double Y, double Z) XyzFromColor(Color color)
 		{
@@ -81,5 +92,41 @@ namespace WkcCommunicator.Utils.Ui
 			double clamped = Math.Clamp(channel, 0, 1);
 			return (float)(clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * Math.Pow(clamped, 1 / 2.4) - 0.055);
 		}
+
+		public static float GetLuma(this Color color)
+		{
+			return color.Red * 0.2126f + color.Green * 0.7152f + color.Blue * 0.0722f;
+		}
+
+		public static LumaCorrectedHsl GetLumaCorrectedHsl(this Color color)
+		{
+			return new LumaCorrectedHsl(color.GetHue(), color.GetSaturation(), color.GetLuma());
+		}
+
+		public static Color GetColor(this LumaCorrectedHsl lumaCorrected)
+		{
+			var middleColor = Color.FromHsla(lumaCorrected.Hue, lumaCorrected.Saturation, 0.5f);
+			var middleLuma = middleColor.GetLuma();
+			float brightness;
+			if (lumaCorrected.Luma < middleLuma)
+				brightness = lumaCorrected.Luma / middleLuma / 2;
+			else
+				brightness = 0.5f + (lumaCorrected.Luma - middleLuma) / (1 - middleLuma);
+			return Color.FromHsla(lumaCorrected.Hue, lumaCorrected.Saturation, brightness);
+		}
 	}
+
+	/// <summary>
+	/// Use YUV-Based luma to better handle the readability.
+	/// </summary>
+	/// <param name="Hue">
+	/// Same as HSL hue, ranges from 0 to 1
+	/// </param>
+	/// <param name="Saturation">
+	/// Same as HSL saturation, ranges from 0 to 1
+	/// </param>
+	/// <param name="Luma">
+	/// YUV luma
+	/// </param>
+	public record struct LumaCorrectedHsl(float Hue, float Saturation, float Luma);
 }

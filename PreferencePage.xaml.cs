@@ -3,6 +3,7 @@ using CommunityToolkit.Maui.Alerts;
 using System.Diagnostics;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
+using WkcCommunicator.Utils.Ui;
 
 namespace WkcCommunicator;
 
@@ -10,7 +11,6 @@ public partial class PreferencePage : ContentPage
 {
 	private bool Init { get; set; } = true;
 
-	public event EventHandler? PreferenceChanged;
 
 	public PreferencePage()
 	{
@@ -24,11 +24,10 @@ public partial class PreferencePage : ContentPage
 		{
 			Command = new Command(async () =>
 			{
-				ClearEvents();
 				await CloseAsync();
 			}),
 		});
-		LoadSegmentedControl();
+		LoadPresets();
 	}
 	private static async Task CloseAsync()
 	{
@@ -64,9 +63,9 @@ public partial class PreferencePage : ContentPage
 	private void CheckSave(Action action)
 	{
 		if (Init) return;
+
+		// The value itself stores and announces the change (see AppPreference): the page only sets it.
 		action();
-		PreferenceChanged?.Invoke(this, new EventArgs());
-		AppPreference.Current.Save();
 	}
 
 	private void AppearanceChanged(object sender, CheckedChangedEventArgs e) =>
@@ -119,17 +118,102 @@ public partial class PreferencePage : ContentPage
 		}
 	}
 
-	public void ClearEvents()
-	{
-		PreferenceChanged = null;
-	}
-
-	void LoadSegmentedControl()
+	void LoadPresets()
 	{
 		ThemeSegmentedControl.AddRange([
-			AppResources.DeviceSettingsPage_FollowSystem,
-			AppResources.DeviceSettingsPage_Light,
-			AppResources.DeviceSettingsPage_Dark,
+			AppResources.PreferencePage_FollowSystem,
+			AppResources.PreferencePage_Light,
+			AppResources.PreferencePage_Dark,
 		]);
+		ThemeSegmentedControl.SelectedIndex = (int)AppPreference.Current.Theme;
+		ThemeSegmentedControl.SelectedIndexChanged += (_, _) =>
+		{
+			AppPreference.Current.Theme = (AppTheme)ThemeSegmentedControl.SelectedIndex;
+			App.Current?.UserAppTheme = AppPreference.Current.Theme;
+		};
+
+		ThemeColorSegmentedControl.AddRange([
+			AppResources.PreferencePage_DefaultColor,
+			AppResources.PreferencePage_FromWallpaper,
+			AppResources.PreferencePage_Custom
+		]);
+		ThemeColorSegmentedControl.SelectedIndex = (int)AppPreference.Current.ThemeSource;
+		ColorCustomizationBorder.IsVisible = AppPreference.Current.ThemeSource == ThemeColorSource.Seed;
+		ThemeColorSegmentedControl.SelectedIndexChanged += (_, _) =>
+		{
+			AppPreference.Current.ThemeSource = (ThemeColorSource)ThemeColorSegmentedControl.SelectedIndex;
+			switch (ThemeColorSegmentedControl.SelectedIndex)
+			{
+				case 0: AppColors.UseDefault(); break;
+				case 1: AppColors.UseWallpaper(); break;
+				case 2: AppColors.UseSeed(Color.FromUint(AppPreference.Current.ThemeSeed)); break;
+			}
+			ColorCustomizationBorder.IsVisible = AppPreference.Current.ThemeSource == ThemeColorSource.Seed;
+		};
+
+		var colorPresets = ColorSpaces.ColorPresets;
+		bool presetsContains = false;
+
+		for (int i = 0; i < ColorPresetsGrid.Count; i++)
+		{
+			if (ColorPresetsGrid[i] is not Border border) continue;
+			border.StrokeThickness = 0;
+			var button = border.Content as Button;
+			button?.BackgroundColor = colorPresets[i];
+			if (i < 5)
+			{
+				if (colorPresets[i].ToUint() == AppPreference.Current.ThemeSeed)
+				{
+					border.StrokeThickness = 2;
+					presetsContains = true;
+				}
+			}
+			else
+			{
+				if (!presetsContains)
+				{
+					border.StrokeThickness = 2;
+					if (AppPreference.Current.ThemeSeed >> 24 != 0xFF)
+						AppPreference.Current.ThemeSeed = colorPresets[i].ToUint();
+				}
+			}
+		}
+
+		SetCustomColorSign();
+	}
+
+	private void SetCustomColorSign()
+	{
+		var color = Color.FromUint(AppPreference.Current.ThemeSeed);
+		CustomColorButton.BackgroundColor = color;
+		CustomColorAddSign.SetValue(TintedImage.TintColorProperty, color.GetLuma() > 0.5 ? Colors.Black : Colors.White);
+	}
+
+	private void ColorPresetsSelectorButton_Clicked(object sender, EventArgs e)
+	{
+		if (sender is not Button button ||
+			button.Parent is not Border border ||
+			border.Parent is not Grid grid) return;
+
+		foreach(var control in grid)
+		{
+			if (control is Border itemBorder)
+			{
+				itemBorder.StrokeThickness = 0;
+				if (ReferenceEquals(itemBorder, border))
+				{
+					var selectedColor = ColorSpaces.ColorPresets[grid.IndexOf(border)];
+					AppPreference.Current.ThemeSeed = selectedColor.ToUint();
+					AppColors.UseSeed(selectedColor);
+				}
+			}
+		}
+		border.StrokeThickness = 2;
+		
+	}
+
+	private void CustomColorButton_Clicked(object sender, EventArgs e)
+	{
+
 	}
 }

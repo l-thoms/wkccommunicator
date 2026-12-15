@@ -60,9 +60,9 @@
 				<Label Grid.Column="1" Grid.Row="8" x:Name="MacAddressLabel"/>
 			</Grid>
 			<Border BackgroundColor="{DynamicResource ThemeSecondary}" HorizontalOptions="Fill" Margin="36, 12"/>
-			<Grid Padding="12, 6" x:Name="WarningGrid" BackgroundColor="#ffea80" ColumnSpacing="12" HorizontalOptions="Fill" ColumnDefinitions="Auto, *">
-				<Image Grid.Column="0" utils:IconImage.Name="error" HeightRequest="24" utils:IconImage.Color="#998000" VerticalOptions="Center"/>
-				<Label x:Name="WarningLabel" Grid.Column="1" TextColor="#998000" VerticalOptions="Center" MaxLines="2" LineBreakMode="WordWrap" HorizontalOptions="Fill"/>
+			<Grid Padding="12, 6" x:Name="WarningGrid" BackgroundColor="{DynamicResource WarningContainer}" ColumnSpacing="12" HorizontalOptions="Fill" ColumnDefinitions="Auto, *">
+				<Image Grid.Column="0" utils:IconImage.Name="error" HeightRequest="24" utils:IconImage.Color="{DynamicResource OnWarningContainer}" VerticalOptions="Center"/>
+				<Label x:Name="WarningLabel" Grid.Column="1" TextColor="{DynamicResource OnWarningContainer}" VerticalOptions="Center" MaxLines="2" LineBreakMode="WordWrap" HorizontalOptions="Fill"/>
 			</Grid>
 			<Grid x:Name="ConnectGrid">
 				<HorizontalStackLayout Spacing="12" Padding="18, 0">

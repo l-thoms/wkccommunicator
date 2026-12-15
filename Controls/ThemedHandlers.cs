@@ -153,12 +153,26 @@ namespace WkcCommunicator.Controls
 		/// <summary>A radio button or a check box: primary when checked, outline otherwise.</summary>
 		private static void ApplyCompoundButton(CompoundButton button, bool dark)
 		{
+			Microsoft.Maui.Graphics.Color onSurface = Utils.Ui.AppColors.OnSurface(dark);
 			AColor primary = Utils.Ui.AppColors.Primary(dark).ToPlatform();
 			AColor outline = Utils.Ui.AppColors.Outline(dark).ToPlatform();
+			AColor onPrimary = Utils.Ui.AppColors.OnPrimary(dark).ToPlatform();
 
-			int[][] states = [[Android.Resource.Attribute.StateChecked], []];
-			button.ButtonTintList = new ColorStateList(states, [primary, outline]);
+			int[][] states = [[-Android.Resource.Attribute.StateEnabled], [Android.Resource.Attribute.StateChecked], []];
+			AColor disabled = WithAlpha(onSurface, 0.38f);
+			button.ButtonTintList = new ColorStateList(states, [disabled, primary, outline]);
 			button.ButtonTintMode = Android.Graphics.PorterDuff.Mode.SrcIn;
+
+			// The tick of a Material check box is a drawable of its own: the box follows buttonTint, the mark follows
+			// buttonIconTint, whose default comes from the compiled theme (?attr/colorOnPrimary) and therefore only
+			// knows the light and the dark palette of the resources, never the scheme of the app. It is written here
+			// from the scheme, the same way the box is.
+			if (button is Google.Android.Material.CheckBox.MaterialCheckBox checkBox)
+			{
+				checkBox.ButtonIconTintList = new ColorStateList(states, [disabled, onPrimary, onPrimary]);
+				checkBox.ButtonIconTintMode = Android.Graphics.PorterDuff.Mode.SrcIn;
+			}
+
 			button.RefreshDrawableState();
 		}
 

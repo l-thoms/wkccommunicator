@@ -417,31 +417,40 @@
   <data name="PreferencePage_Appearance" xml:space="preserve">
     <value>Appearance</value>
   </data>
-  <data name="DeviceSettingsPage_FollowSystem" xml:space="preserve">
+  <data name="PreferencePage_FollowSystem" xml:space="preserve">
     <value>System</value>
   </data>
-  <data name="DeviceSettingsPage_ThemeColor" xml:space="preserve">
+  <data name="PreferencePage_ThemeColor" xml:space="preserve">
     <value>Theme Color</value>
   </data>
-  <data name="DeviceSettingsPage_LightDarkTheme" xml:space="preserve">
+  <data name="PreferencePage_LightDarkTheme" xml:space="preserve">
     <value>Light &amp; Dark Theme</value>
   </data>
-  <data name="DeviceSettingsPage_Dark" xml:space="preserve">
+  <data name="PreferencePage_Dark" xml:space="preserve">
     <value>Dark</value>
   </data>
-  <data name="DeviceSettingsPage_Light" xml:space="preserve">
+  <data name="PreferencePage_Light" xml:space="preserve">
     <value>Light</value>
   </data>
-  <data name="DeviceSettingsPage_DefaultColor" xml:space="preserve">
+  <data name="PreferencePage_DefaultColor" xml:space="preserve">
     <value>Default</value>
   </data>
-  <data name="DeviceSettingsPage_Custom" xml:space="preserve">
+  <data name="PreferencePage_Custom" xml:space="preserve">
     <value>Custom</value>
   </data>
-  <data name="DeviceSettingsPage_FromWallpaper" xml:space="preserve">
+  <data name="PreferencePage_FromWallpaper" xml:space="preserve">
     <value>Wallpaper</value>
   </data>
-  <data name="DeviceSettingsPage_FollowDeviceCardColor" xml:space="preserve">
+  <data name="PreferencePage_FollowDeviceCardColor" xml:space="preserve">
     <value>Follow device card color</value>
+  </data>
+  <data name="PreferencePage_BrightnessReadabilityWarning" xml:space="preserve">
+    <value>Excessive or insufficient brightness of the theme color may impair readability.</value>
+  </data>
+  <data name="PreferencePage_SaturationRetintWarning" xml:space="preserve">
+    <value>Insufficient saturation may make the theme color re-tinted.</value>
+  </data>
+  <data name="PreferencePage_CustomColor" xml:space="preserve">
+    <value>Custom Color</value>
   </data>
 </root>

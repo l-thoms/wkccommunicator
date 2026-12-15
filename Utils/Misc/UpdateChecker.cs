@@ -174,7 +174,6 @@ public static class UpdateChecker
 		finally
 		{
 			_completionSource.TrySetResult(result);
-			AppPreference.Current.Save();
 			IsChecked |= result;
 			_isChecking = false;
 		}

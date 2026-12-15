@@ -196,10 +196,10 @@ namespace WkcCommunicator.Controls
 		private void ApplyTheme()
 		{
 			bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
-			Color surface = Themed("SurfaceContainer", dark ? "#241F1B" : "#F7ECE5");
-			Color selectedIndicator = Themed("SecondaryContainer", dark ? "#5A422E" : "#FFDCC2");
-			Color selected = Themed("Primary", dark ? "#FFB77B" : "#88511D");
-			Color plain = Themed("OnSurfaceVariant", dark ? "#CFC4BE" : "#4C4541");
+			Color surface = Utils.Ui.AppColors.SurfaceContainer(dark);
+			Color selectedIndicator = Utils.Ui.AppColors.SecondaryContainer(dark);
+			Color selected = Utils.Ui.AppColors.Primary(dark);
+			Color plain = Utils.Ui.AppColors.OnSurfaceVariant(dark);
 
 			BackgroundColor = surface;
 			foreach (RailItem item in _items)

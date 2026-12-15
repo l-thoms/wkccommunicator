@@ -4,7 +4,8 @@
              xmlns:res="clr-namespace:WkcCommunicator.Resources"
              x:Class="WkcCommunicator.PreferencePage"
              xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-             Title="{x:Static res:AppResources.Application_PreferencePage}">
+             Title="{x:Static res:AppResources.Application_PreferencePage}"
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 	<ScrollView>
 		<VerticalStackLayout MaximumWidthRequest="800">
 			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
@@ -67,15 +68,74 @@
 				</Border>
 			</VerticalStackLayout>
 
-			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
-			BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-				<Border.StrokeShape>
-					<RoundRectangle CornerRadius="12"/>
-				</Border.StrokeShape>
+			<Border Margin="24, 0, 24, 24" Style="{DynamicResource BorderCollectionsOuter}">
 				<VerticalStackLayout Spacing="12">
-					<Label Text="{x:Static res:AppResources.PreferencePage_Appearance}"
-						TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-					<controls:SegmentedControl x:Name="ThemeSegmentedControl"/>
+					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
+						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="auto_fix" Style="{DynamicResource ImageIconInsetTitle}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.PreferencePage_Appearance}"/>
+					</HorizontalStackLayout>
+
+					<Border Style="{DynamicResource BorderCollectionsInner}">
+						<VerticalStackLayout Spacing="2">
+							<Border Style="{DynamicResource BorderItems}">
+								<VerticalStackLayout Spacing="8">
+									<HorizontalStackLayout Spacing="8" >
+										<controls:TintedImage utils:IconImage.Name="dark_mode" Style="{DynamicResource ImageIconInset}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_LightDarkTheme}" Style="{DynamicResource LabelItems}"/>
+									</HorizontalStackLayout>
+									<controls:SegmentedControl x:Name="ThemeSegmentedControl"/>
+								</VerticalStackLayout>
+							</Border>
+							<Border Style="{DynamicResource BorderItems}">
+								<VerticalStackLayout Spacing="8">
+									<HorizontalStackLayout Spacing="8" >
+										<controls:TintedImage utils:IconImage.Name="palette" Style="{DynamicResource ImageIconInset}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_ThemeColor}" Style="{DynamicResource LabelItems}"/>
+									</HorizontalStackLayout>
+									<controls:SegmentedControl x:Name="ThemeColorSegmentedControl"/>
+								</VerticalStackLayout>
+							</Border>
+							<Border Style="{DynamicResource BorderItems}" x:Name="ColorCustomizationBorder">
+								<VerticalStackLayout Spacing="8">
+									<HorizontalStackLayout Spacing="8" >
+										<controls:TintedImage utils:IconImage.Name="dashboard_customize" Style="{DynamicResource ImageIconInset}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_CustomColor}" Style="{DynamicResource LabelItems}"/>
+									</HorizontalStackLayout>
+									<Grid RowDefinitions="*,*" ColumnDefinitions="*,*,*" RowSpacing="12" ColumnSpacing="12" HeightRequest="180" x:Name="ColorPresetsGrid">
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="0" Grid.Column="0">
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
+											Clicked="ColorPresetsSelectorButton_Clicked"/>
+										</Border>
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="0" Grid.Column="1">
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											Clicked="ColorPresetsSelectorButton_Clicked"/>
+										</Border>
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="0" Grid.Column="2">
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											Clicked="ColorPresetsSelectorButton_Clicked"/>
+										</Border>
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="0">
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											Clicked="ColorPresetsSelectorButton_Clicked"/>
+										</Border>
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="1">
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											Clicked="ColorPresetsSelectorButton_Clicked"/>
+										</Border>
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="2">
+											<Grid>
+												<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+												Clicked="CustomColorButton_Clicked" x:Name="CustomColorButton"/>
+												<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="add" HeightRequest="30" WidthRequest="30"
+												utils:IconImage.Size="30" x:Name="CustomColorAddSign" InputTransparent="True" Opacity="0.8"/>
+											</Grid>
+										</Border>
+									</Grid>
+								</VerticalStackLayout>
+							</Border>
+						</VerticalStackLayout>
+					</Border>
+
 				</VerticalStackLayout>
 			</Border>
 

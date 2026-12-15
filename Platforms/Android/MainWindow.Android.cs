@@ -35,7 +35,7 @@ public partial class MainWindow
 		if (activity?.Window is not { } window)
 			return;
 
-		var night = IsNightMode(activity);
+		var night = AppColors.IsDarkMode;
 
 		var color = AppColors.Surface(night).ToPlatform();
 
@@ -64,7 +64,7 @@ public partial class MainWindow
 		if (activity?.Window is not { } window)
 			return;
 
-		var night = IsNightMode(activity);
+		var night = AppColors.IsDarkMode;
 
 		var color = AppColors.Surface(night).ToPlatform();
 
@@ -75,10 +75,4 @@ public partial class MainWindow
 		window.DecorView?.SetBackgroundColor(dimmed);
 #endif
 	}
-
-#if ANDROID
-	static bool IsNightMode(Android.App.Activity activity) =>
-		(activity.Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
-			== Android.Content.Res.UiMode.NightYes;
-#endif
 }

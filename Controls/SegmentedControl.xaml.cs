@@ -19,9 +19,12 @@ public partial class SegmentedControl : ContentView, IList<string>
 		get => field;
 		set
 		{
-			field = value;
-			UpdateControl();
-			SelectedIndexChanged?.Invoke(this, new EventArgs());
+			if (field != value)
+			{
+				field = value;
+				UpdateControl();
+				SelectedIndexChanged?.Invoke(this, new EventArgs());
+			}
 		}
 	}
 
@@ -30,6 +33,21 @@ public partial class SegmentedControl : ContentView, IList<string>
 	public SegmentedControl()
 	{
 		InitializeComponent();
+
+		// The shape follows the height of the control once it is laid out: a corner radius bound to the height of the
+		// very border that draws it leaves the control without a size when a parent measures it with a constraint,
+		// which is why it disappeared as soon as it was placed inside another border.
+		SegmentedBorder.SizeChanged += (_, _) => SetCornerRadius();
+		SetCornerRadius();
+	}
+
+	/// <summary>Keeps the shape of the control a pill, at whatever height the layout settles.</summary>
+	private void SetCornerRadius()
+	{
+		double height = SegmentedBorder.Height > 0 ? SegmentedBorder.Height : 40;
+
+		if (SegmentedBorder.StrokeShape is Microsoft.Maui.Controls.Shapes.RoundRectangle shape)
+			shape.CornerRadius = new CornerRadius(height / 2);
 	}
 
 	public int IndexOf(string item) => _items.IndexOf(item);

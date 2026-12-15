@@ -211,9 +211,57 @@ internal static class Scanner
 	private static readonly Regex QuotedAttribute = new(@"(?<key>[\w.:]+)\s*=\s*""(?<value>[^""]*)""", RegexOptions.Compiled);
 	private static readonly Regex BareArgument = new(@"(?<key>[\w.]+)\s*[:=]\s*(?<value>[^,}""]*)", RegexOptions.Compiled);
 	private static readonly Regex StringLiteral = new(@"""(?<value>[^""\\\r\n]+)""", RegexOptions.Compiled);
+	// <Style ... x:Key="ImageIconInsetFilled"> ... </Style>, with one <Setter> per stroke.
+	private static readonly Regex StyleBlock = new(
+		@"<Style\b[^>]*x:Key=""(?<key>[^""]+)""[^>]*>(?<body>.*?)</Style>",
+		RegexOptions.Compiled | RegexOptions.Singleline);
+	private static readonly Regex SetterElement = new(@"<Setter\b[^>]*/>", RegexOptions.Compiled);
+	private static readonly Regex SetterIconProperty = new(@"Property=""[^""]*IconImage\.(?<name>\w+)""", RegexOptions.Compiled);
+	private static readonly Regex SetterValue = new(@"Value=""(?<value>[^""]*)""", RegexOptions.Compiled);
+	private static readonly Regex StyleReference = new(
+		@"Style=""\{(?:Dynamic|Static)Resource\s+(?<key>[^}]+)\}""", RegexOptions.Compiled);
+
+	/// <summary>
+	/// The icon attributes of the named styles, collected in a first pass: the size, the fill and a literal
+	/// colour of an icon usually sit in its Style rather than on the element, and the request has to be rendered
+	/// with them, otherwise the image the view asks for does not exist.
+	/// </summary>
+	private static Dictionary<string, string> CollectStyles(string projectDirectory)
+	{
+		var styles = new Dictionary<string, string>(StringComparer.Ordinal);
+
+		foreach (string file in Directory.EnumerateFiles(projectDirectory, "*.xaml", SearchOption.AllDirectories))
+		{
+			if (IsBuildOutput(file))
+				continue;
+
+			string text = StripComments(File.ReadAllText(file));
+
+			foreach (Match block in StyleBlock.Matches(text))
+			{
+				string attributes = string.Empty;
+
+				foreach (Match setter in SetterElement.Matches(block.Groups["body"].Value))
+				{
+					Match property = SetterIconProperty.Match(setter.Value);
+					Match value = SetterValue.Match(setter.Value);
+
+					if (property.Success && value.Success)
+						attributes += $" utils:IconImage.{property.Groups["name"].Value}=\"{value.Groups["value"].Value}\"";
+				}
+
+				if (attributes.Length > 0)
+					styles[block.Groups["key"].Value.Trim()] = attributes;
+			}
+		}
+
+		return styles;
+	}
 
 	public static IEnumerable<Candidate> Scan(string projectDirectory, IReadOnlyList<uint> palette)
 	{
+		Dictionary<string, string> styles = CollectStyles(projectDirectory);
+
 		foreach (string pattern in SourcePatterns)
 		{
 			foreach (string file in Directory.EnumerateFiles(projectDirectory, pattern, SearchOption.AllDirectories))
@@ -254,6 +302,10 @@ internal static class Scanner
 						continue;
 
 					string element = ElementOf(text, match.Index);
+					Match styleReference = StyleReference.Match(element);
+					if (styleReference.Success && styles.TryGetValue(styleReference.Groups["key"].Value.Trim(), out string? styleAttributes))
+						element += styleAttributes;
+
 					int size = (int)ReadNumber(element, "Size", 24);
 					bool fill = ReadFlag(element, "Fill");
 					string colorText = ReadArgument(element, "Color");

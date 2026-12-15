@@ -33,14 +33,6 @@ public class DeviceSelectedEventArgs : EventArgs
 	}
 }
 
-public static class ColorExtensions
-{
-	public static float GetLuma(this Color color)
-	{
-		return color.Red * 0.2126f + color.Green * 0.7152f + color.Blue * 0.0722f;
-	}
-}
-
 public partial class DeviceLabel : ContentView
 {
 	public static readonly BindableProperty DeviceInfoProperty =

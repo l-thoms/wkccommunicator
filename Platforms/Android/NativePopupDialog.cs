@@ -300,8 +300,7 @@ namespace WkcCommunicator.Platforms.Android
 
 				float alpha = Math.Clamp(dim, 0f, 1f);
 
-				bool night = (activity.Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask)
-					== global::Android.Content.Res.UiMode.NightYes;
+				bool night = AppColors.IsDarkMode;
 				var surface = AppColors.Surface(night).ToPlatform();
 				bool shell = activity is MainActivity;
 
@@ -498,9 +497,7 @@ namespace WkcCommunicator.Platforms.Android
 			if (context is null)
 				return AColor.White;
 
-			bool night = (context.Resources?.Configuration?.UiMode & global::Android.Content.Res.UiMode.NightMask)
-				== global::Android.Content.Res.UiMode.NightYes;
-			return AppColors.Surface(night).ToPlatform();
+			return AppColors.Surface(AppColors.IsDarkMode).ToPlatform();
 		}
 
 		private static float AnimationScale()

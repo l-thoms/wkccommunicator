@@ -556,33 +556,6 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Custom 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_Custom {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_Custom", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Dark 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_Dark {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_Dark", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Default 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_DefaultColor {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_DefaultColor", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   查找类似 Delete Device 的本地化字符串。
         /// </summary>
         internal static string DeviceSettingsPage_DeleteDevice {
@@ -610,51 +583,6 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Follow device card color 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_FollowDeviceCardColor {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_FollowDeviceCardColor", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 System 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_FollowSystem {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_FollowSystem", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Wallpaper 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_FromWallpaper {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_FromWallpaper", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Light 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_Light {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_Light", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Light &amp; Dark Theme 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_LightDarkTheme {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_LightDarkTheme", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   查找类似 Manufacturer 的本地化字符串。
         /// </summary>
         internal static string DeviceSettingsPage_Manufacturer {
@@ -669,15 +597,6 @@ namespace WkcCommunicator.Resources {
         internal static string DeviceSettingsPage_Owner {
             get {
                 return ResourceManager.GetString("DeviceSettingsPage_Owner", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Theme Color 的本地化字符串。
-        /// </summary>
-        internal static string DeviceSettingsPage_ThemeColor {
-            get {
-                return ResourceManager.GetString("DeviceSettingsPage_ThemeColor", resourceCulture);
             }
         }
         
@@ -880,6 +799,15 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Excessive or insufficient brightness of the theme color may impair readability. 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_BrightnessReadabilityWarning {
+            get {
+                return ResourceManager.GetString("PreferencePage_BrightnessReadabilityWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Card 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_Card {
@@ -934,11 +862,74 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Custom 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Custom {
+            get {
+                return ResourceManager.GetString("PreferencePage_Custom", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Custom Color 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_CustomColor {
+            get {
+                return ResourceManager.GetString("PreferencePage_CustomColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Dark 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Dark {
+            get {
+                return ResourceManager.GetString("PreferencePage_Dark", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Default 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_DefaultColor {
+            get {
+                return ResourceManager.GetString("PreferencePage_DefaultColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Device View Apperance 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_DeviceViewAppearance {
             get {
                 return ResourceManager.GetString("PreferencePage_DeviceViewAppearance", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Follow device card color 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_FollowDeviceCardColor {
+            get {
+                return ResourceManager.GetString("PreferencePage_FollowDeviceCardColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 System 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_FollowSystem {
+            get {
+                return ResourceManager.GetString("PreferencePage_FollowSystem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Wallpaper 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_FromWallpaper {
+            get {
+                return ResourceManager.GetString("PreferencePage_FromWallpaper", resourceCulture);
             }
         }
         
@@ -975,6 +966,42 @@ namespace WkcCommunicator.Resources {
         internal static string PreferencePage_ImageOnly {
             get {
                 return ResourceManager.GetString("PreferencePage_ImageOnly", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Light 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Light {
+            get {
+                return ResourceManager.GetString("PreferencePage_Light", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Light &amp; Dark Theme 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_LightDarkTheme {
+            get {
+                return ResourceManager.GetString("PreferencePage_LightDarkTheme", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Insufficient saturation may make the theme color re-tinted. 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_SaturationRetintWarning {
+            get {
+                return ResourceManager.GetString("PreferencePage_SaturationRetintWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Theme Color 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_ThemeColor {
+            get {
+                return ResourceManager.GetString("PreferencePage_ThemeColor", resourceCulture);
             }
         }
         

@@ -6,9 +6,9 @@ namespace WkcCommunicator.Utils.Ui
 	/// <summary>
 	/// The colour scheme of the application, chosen in code.
 	///
-	/// Calling one of the <c>Use…</c> methods rebuilds the complete Material 3 role set and writes it into two
+	/// Calling one of the <c>Use闂?/c> methods rebuilds the complete Material 3 role set and writes it into two
 	/// merged dictionaries of the application: the palette keys of Colors.xaml (both the light and the dark one,
-	/// which is what the code that paints the chrome reads) and the <c>Theme…</c> keys, which hold the colour of
+	/// which is what the code that paints the chrome reads) and the <c>Theme闂?/c> keys, which hold the colour of
 	/// the mode that is on screen and are what the views bind to with <c>DynamicResource</c>.
 	///
 	/// Nothing is recreated: the views follow the dictionary, and the new colours are faded in over a few hundred
@@ -51,7 +51,39 @@ namespace WkcCommunicator.Utils.Ui
 			("OnSurfaceVariant", "OnSurfaceVariantLight", "OnSurfaceVariantDark"),
 			("Outline", "OutlineLight", "OutlineDark"),
 			("OutlineVariant", "OutlineVariantLight", "OutlineVariantDark"),
+
+			// The roles the palette of Colors.xaml does not carry. They are always generated from the scheme, so a
+			// view can use the error tone or a finer surface step without a colour of its own.
+			("Error", "Error", "ErrorDark"),
+			("OnError", "OnError", "OnErrorDark"),
+			("ErrorContainer", "ErrorContainer", "ErrorContainerDark"),
+			("OnErrorContainer", "OnErrorContainer", "OnErrorContainerDark"),
+			("SurfaceDim", "SurfaceDim", "SurfaceDimDark"),
+			("SurfaceBright", "SurfaceBright", "SurfaceBrightDark"),
+			("SurfaceContainerLowest", "SurfaceContainerLowest", "SurfaceContainerLowestDark"),
+			("SurfaceContainerLow", "SurfaceContainerLow", "SurfaceContainerLowDark"),
+			("SurfaceContainerHigh", "SurfaceContainerHigh", "SurfaceContainerHighDark"),
+			("SurfaceContainerHighest", "SurfaceContainerHighest", "SurfaceContainerHighestDark"),
+			("InverseSurface", "InverseSurface", "InverseSurfaceDark"),
+			("InverseOnSurface", "InverseOnSurface", "InverseOnSurfaceDark"),
+			("InversePrimary", "InversePrimary", "InversePrimaryDark"),
+			("SurfaceTint", "SurfaceTint", "SurfaceTintDark"),
+			("Scrim", "Scrim", "ScrimDark"),
+			("Shadow", "Shadow", "ShadowDark"),
 		];
+
+		/// <summary>The tonal palettes whose ramp is published as resources, for example <c>Error100</c>.</summary>
+		private static readonly (string Name, Func<MaterialScheme, TonalPalette> Palette)[] Ramps =
+		[
+			("Primary", scheme => scheme.Primary),
+			("Secondary", scheme => scheme.Secondary),
+			("Accent", scheme => scheme.Accent),
+			("Tertiary", scheme => scheme.Tertiary),
+			("Neutral", scheme => scheme.Neutral),
+			("NeutralVariant", scheme => scheme.NeutralVariant),
+			("Error", scheme => scheme.Error),
+		];
+
 
 		private static readonly Dictionary<string, Color> Defaults = new();
 
@@ -59,8 +91,15 @@ namespace WkcCommunicator.Utils.Ui
 		private static ResourceDictionary? _theme;
 		private static MaterialScheme? _light;
 		private static MaterialScheme? _dark;
+		private static MaterialScheme? _extraLight;
+		private static MaterialScheme? _extraDark;
 		private static bool _installed;
 		private static string? _animation;
+
+		// The fade that is running: its version lets a newer fade cancel it, and the target it heads for lets a
+		// repeated announcement of the same scheme be ignored.
+		private static int _animationVersion;
+		private static Dictionary<string, Color>? _target;
 
 		/// <summary>Where the colours in use come from.</summary>
 		public static ThemeColorSource ColorSource { get; private set; } = ThemeColorSource.Default;
@@ -76,6 +115,17 @@ namespace WkcCommunicator.Utils.Ui
 		{
 			get
 			{
+				// Setting the theme of the app swaps the requested theme of the application without touching the
+				// ui mode of the activity, so the requested theme is the answer; it follows the system mode by
+				// itself where the user left the choice to the system.
+				AppTheme theme = Application.Current?.RequestedTheme ?? AppTheme.Unspecified;
+
+				if (theme == AppTheme.Dark)
+					return true;
+
+				if (theme == AppTheme.Light)
+					return false;
+
 #if ANDROID
 				try
 				{
@@ -85,10 +135,10 @@ namespace WkcCommunicator.Utils.Ui
 				}
 				catch
 				{
-					// No activity yet: the platform theme is the answer below.
+					// No activity yet and no requested theme: the light one is the answer.
 				}
 #endif
-				return Application.Current?.RequestedTheme == AppTheme.Dark;
+				return false;
 			}
 		}
 
@@ -109,8 +159,8 @@ namespace WkcCommunicator.Utils.Ui
 				var stored = AppPreference.Current;
 				source = stored.ThemeSource;
 
-				if (!string.IsNullOrWhiteSpace(stored.ThemeSeed))
-					seed = Color.FromArgb(stored.ThemeSeed);
+				if (stored.ThemeSeed >> 24 != 0xFF)
+					seed = Color.FromUint(stored.ThemeSeed);
 			}
 			catch
 			{
@@ -126,11 +176,14 @@ namespace WkcCommunicator.Utils.Ui
 
 			_light = light;
 			_dark = dark;
+			RefreshExtraSchemes();
 			ColorSource = source;
 			SeedColor = resolved ? resolvedSeed : null;
 
 			CacheDefaults();
+			RefreshExtraSchemes();
 			EnsureDictionaries();
+			WriteRampValues();
 			WriteValues();
 
 			_installed = true;
@@ -165,6 +218,27 @@ namespace WkcCommunicator.Utils.Ui
 
 		// The colours the application chrome paints itself with, resolved for the theme that is on screen.
 
+		/// <summary>
+		/// Copies the colours of the roles for the mode that is on screen into the resources of a view tree that is
+		/// not part of the window of the application (a page that an activity of its own hosts). Such a tree does not
+		/// receive the change notifications of the resources of the application, so its own dictionary is kept in
+		/// step here; every key exists in the dictionary first, so the views that follow it with
+		/// <c>DynamicResource</c> are told about every new value.
+		/// </summary>
+		public static void ApplyThemeTo(ResourceDictionary resources)
+		{
+			if (_theme is null)
+				return;
+
+			foreach (var role in PaletteRoles)
+			{
+				string key = "Theme" + role.Role;
+
+				if (_theme.TryGetValue(key, out object? value) && value is Color color)
+					resources[key] = color;
+			}
+		}
+
 		public static Color Surface(bool dark) => PaletteValue("Surface", dark);
 
 		public static Color SurfaceContainer(bool dark) => PaletteValue("SurfaceContainer", dark);
@@ -181,6 +255,63 @@ namespace WkcCommunicator.Utils.Ui
 
 		public static Color OutlineVariant(bool dark) => PaletteValue("OutlineVariant", dark);
 
+		public static Color SecondaryContainer(bool dark) => PaletteValue("SecondaryContainer", dark);
+
+		public static Color Error(bool dark) => PaletteValue("Error", dark);
+
+		public static Color OnError(bool dark) => PaletteValue("OnError", dark);
+
+		public static Color ErrorContainer(bool dark) => PaletteValue("ErrorContainer", dark);
+
+		public static Color OnErrorContainer(bool dark) => PaletteValue("OnErrorContainer", dark);
+
+		public static Color SurfaceDim(bool dark) => PaletteValue("SurfaceDim", dark);
+
+		public static Color SurfaceBright(bool dark) => PaletteValue("SurfaceBright", dark);
+
+		public static Color SurfaceContainerLowest(bool dark) => PaletteValue("SurfaceContainerLowest", dark);
+
+		public static Color SurfaceContainerLow(bool dark) => PaletteValue("SurfaceContainerLow", dark);
+
+		public static Color SurfaceContainerHigh(bool dark) => PaletteValue("SurfaceContainerHigh", dark);
+
+		public static Color SurfaceContainerHighest(bool dark) => PaletteValue("SurfaceContainerHighest", dark);
+
+		public static Color InverseSurface(bool dark) => PaletteValue("InverseSurface", dark);
+
+		public static Color InverseOnSurface(bool dark) => PaletteValue("InverseOnSurface", dark);
+
+		public static Color InversePrimary(bool dark) => PaletteValue("InversePrimary", dark);
+
+		public static Color SurfaceTint(bool dark) => PaletteValue("SurfaceTint", dark);
+
+		public static Color Scrim(bool dark) => PaletteValue("Scrim", dark);
+
+		public static Color Shadow(bool dark) => PaletteValue("Shadow", dark);
+
+		/// <summary>The colour of one step of a ramp, for example <c>Error</c> at 800.</summary>
+		public static Color Ramp(string palette, double level, bool dark)
+		{
+			MaterialScheme? scheme = dark ? _extraDark : _extraLight;
+
+			return scheme is null ? Colors.Transparent : PaletteTone(scheme, palette, level);
+		}
+
+		/// <summary>One step of a palette of a scheme; <c>Gray</c> is the grey ramp of the neutral palette.</summary>
+		private static Color PaletteTone(MaterialScheme scheme, string palette, double level)
+		{
+			if (palette.Equals("Gray", StringComparison.Ordinal))
+				return scheme.Neutral.GrayRamp(level);
+
+			foreach (var entry in Ramps)
+			{
+				if (entry.Name == palette)
+					return entry.Palette(scheme).Ramp(level);
+			}
+
+			return Colors.Transparent;
+		}
+
 		private static bool Apply(ThemeColorSource source, Color? seed, bool persist)
 		{
 			CreateSchemes(source, seed, out MaterialScheme? light, out MaterialScheme? dark, out bool resolved, out Color? resolvedSeed);
@@ -190,10 +321,12 @@ namespace WkcCommunicator.Utils.Ui
 
 			_light = light;
 			_dark = dark;
+			RefreshExtraSchemes();
 			ColorSource = source;
 			SeedColor = resolved ? resolvedSeed : null;
 
 			EnsureDictionaries();
+			WriteRampValues();
 			Animate(TargetValues());
 
 			if (persist)
@@ -202,8 +335,7 @@ namespace WkcCommunicator.Utils.Ui
 				{
 					var stored = AppPreference.Current;
 					stored.ThemeSource = source;
-					stored.ThemeSeed = SeedColor is { } color ? ToHex(color) : string.Empty;
-					stored.Save();
+					stored.ThemeSeed = SeedColor is { } color ? color.ToUint() : 0;
 				}
 				catch
 				{
@@ -335,22 +467,42 @@ namespace WkcCommunicator.Utils.Ui
 			}
 		}
 
-		/// <summary>The dictionary that carries the generated palette, and the one the views bind to.</summary>
+		/// <summary>
+		/// Builds the scheme the roles that palette of Colors.xaml does not carry are read from: the error roles, the
+		/// finer surface steps and the tone ramps. The default source keeps its exact palette for the roles it has,
+		/// so these are generated from that primary instead of replacing the palette.
+		/// </summary>
+		private static void RefreshExtraSchemes()
+		{
+			if (_light is not null && _dark is not null)
+			{
+				_extraLight = _light;
+				_extraDark = _dark;
+				return;
+			}
+
+			Color primary = Defaults.TryGetValue("Primary", out Color stored) ? stored : Color.FromArgb("#F3AC70");
+			CreateSeedSchemes(primary, out MaterialScheme light, out MaterialScheme dark);
+			_extraLight = light;
+			_extraDark = dark;
+		}
+
+		/// <summary>
+		/// The dictionary that carries the generated palette, and the one the views bind to. The values are written
+		/// into the dictionary of the application itself rather than into a merged one: a change in a dictionary
+		/// that was merely added to <see cref="ResourceDictionary.MergedDictionaries"/> from code is not passed on
+		/// to the views that follow a key with <c>DynamicResource</c>, while a change of the application dictionary
+		/// is.
+		/// </summary>
 		private static void EnsureDictionaries()
 		{
 			if (Application.Current is not { } application)
 				return;
 
-			if (_palette is null)
+			if (!ReferenceEquals(_palette, application.Resources))
 			{
-				_palette = new ResourceDictionary();
-				application.Resources.MergedDictionaries.Add(_palette);
-			}
-
-			if (_theme is null)
-			{
-				_theme = new ResourceDictionary();
-				application.Resources.MergedDictionaries.Add(_theme);
+				_palette = application.Resources;
+				_theme = application.Resources;
 			}
 		}
 
@@ -368,6 +520,59 @@ namespace WkcCommunicator.Utils.Ui
 			}
 
 			return values;
+		}
+
+		/// <summary>
+		/// Writes the tone ramps of every palette: Primary100 -> Error950 in steps of ten, so a level between two round
+		/// steps (150, 70, 820) is a resource as well. The ramps are the same in both modes and do not take part in the
+		/// fade of a scheme change - a fade would rewrite hundreds of resources on every frame.
+		/// </summary>
+		private static void WriteRampValues()
+		{
+			if (_palette is null)
+				return;
+
+			WriteRamps((key, color) => _palette[key] = color);
+			RampVersion++;
+		}
+
+		/// <summary>Changes whenever the tone ramps were rewritten, so a caller can tell whether it has to sync them.</summary>
+		public static int RampVersion { get; private set; }
+
+		/// <summary>
+		/// Copies the tone ramps (the <c>Neutral*</c>, <c>Gray*</c>, <c>Primary*</c> … keys) into the resources of a
+		/// view tree that is not part of the window of the application. A page hosted by an activity of its own does
+		/// not receive the notifications of the resources of the application, so a style that follows a ramp key (or
+		/// an <c>AppThemeBinding</c> around one) would keep the colours of the previous theme colour.
+		/// </summary>
+		public static void ApplyRampsTo(ResourceDictionary resources)
+		{
+			if (_extraLight is null)
+				return;
+
+			WriteRamps((key, color) => resources[key] = color);
+		}
+
+		/// <summary>Writes the current ramps through <paramref name="set"/>, one entry per palette and level.</summary>
+		private static void WriteRamps(Action<string, Color> set)
+		{
+			if (_extraLight is not { } scheme)
+				return;
+
+			foreach (var (name, palette) in Ramps)
+			{
+				TonalPalette tones = palette(scheme);
+
+				foreach (int level in TonalPalette.RampLevels)
+					set($"{name}{level}", tones.Ramp(level));
+			}
+
+			// The grey ramp is the neutral palette, so it keeps the tint of the theme colour; its tones are the steps
+			// of the template (Gray100 .. Gray950), so every key of the template follows the theme as well.
+			TonalPalette neutral = scheme.Neutral;
+
+			foreach (int level in TonalPalette.RampLevels)
+				set($"Gray{level}", neutral.GrayRamp(level));
 		}
 
 		/// <summary>The values that are on screen right now, used as the starting point of a fade.</summary>
@@ -388,6 +593,15 @@ namespace WkcCommunicator.Utils.Ui
 		/// <summary>Fades the dictionary from what is on screen to <paramref name="target"/>.</summary>
 		private static void Animate(Dictionary<string, Color> target)
 		{
+			// A theme change is announced from more than one place (the requested theme of the application and the
+			// configuration change of the window), and a fade that is already on its way to the same scheme must not
+			// start over: two fades running at once write two different values for every frame, which shows as the
+			// whole interface flashing back and forth. Only one fade runs at a time, and a new target cancels it.
+			if (IsTarget(target))
+				return;
+
+			_target = target;
+
 			if (_palette is null || _theme is null)
 			{
 				WriteValues(target);
@@ -404,10 +618,14 @@ namespace WkcCommunicator.Utils.Ui
 			}
 
 			_animation = "theme";
+			int version = ++_animationVersion;
 			DateTime started = DateTime.UtcNow;
 
 			void Step()
 			{
+				if (version != _animationVersion)
+					return;
+
 				double progress = (DateTime.UtcNow - started).TotalMilliseconds / TransitionMilliseconds;
 
 				if (progress >= 1)
@@ -424,6 +642,21 @@ namespace WkcCommunicator.Utils.Ui
 			// The first frame is written immediately, so a change that lands between two frames is not lost.
 			WriteBlend(from, target, 0);
 			dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(16), Step);
+		}
+
+		/// <summary>The target of the running (or the last) fade is the same scheme as <paramref name="target"/>.</summary>
+		private static bool IsTarget(Dictionary<string, Color> target)
+		{
+			if (_target is null || _target.Count != target.Count)
+				return false;
+
+			foreach (var entry in target)
+			{
+				if (!_target.TryGetValue(entry.Key, out Color value) || !value.Equals(entry.Value))
+					return false;
+			}
+
+			return true;
 		}
 		/// <summary>Writes one step of the fade: every entry is mixed by <paramref name="progress"/>.</summary>
 		private static void WriteBlend(Dictionary<string, Color> from, Dictionary<string, Color> target, double progress)
@@ -451,6 +684,11 @@ namespace WkcCommunicator.Utils.Ui
 			if (_palette is null || _theme is null)
 				return;
 
+			// A value written directly ends any fade that was still running.
+			_animationVersion++;
+			_animation = null;
+			_target = target;
+
 			foreach (var entry in target ?? TargetValues())
 			{
 				if (entry.Key.StartsWith("Theme", StringComparison.Ordinal))
@@ -469,34 +707,71 @@ namespace WkcCommunicator.Utils.Ui
 		{
 			MaterialScheme? scheme = dark ? _dark : _light;
 
-			if (scheme is null)
+			// The roles the palette of Colors.xaml does not carry come from a scheme that is always available: the
+			// one of the source, or one built from the primary of the palette when the source is the palette itself.
+			MaterialScheme? extra = scheme ?? (dark ? _extraDark : _extraLight);
+
+			if (extra is null)
 			{
 				string key = KeyOf(role, dark);
 				return Defaults.TryGetValue(key, out Color fallback) ? fallback : Colors.Transparent;
 			}
 
+			Color Pick(Func<MaterialScheme, Color> value)
+			{
+				if (scheme is not null)
+					return value(scheme);
+
+				// The palette of Colors.xaml wins for the roles it carries, so the default source keeps exactly the
+				// colours it had; the roles it does not carry fall through to the generated scheme.
+				string key = KeyOf(role, dark);
+
+				if (Defaults.TryGetValue(key, out Color stored))
+					return stored;
+
+				return extra is not null ? value(extra) : Colors.Transparent;
+			}
+
 			return role switch
 			{
-				"Primary" => scheme.Primary,
-				"OnPrimary" => scheme.OnPrimary,
-				"PrimaryContainer" => scheme.PrimaryContainer,
-				"OnPrimaryContainer" => scheme.OnPrimaryContainer,
-				"Secondary" => scheme.Secondary,
-				"OnSecondary" => scheme.OnSecondary,
-				"SecondaryContainer" => scheme.SecondaryContainer,
-				"OnSecondaryContainer" => scheme.OnSecondaryContainer,
-				"Tertiary" => scheme.Tertiary,
-				"OnTertiary" => scheme.OnTertiary,
-				"TertiaryContainer" => scheme.TertiaryContainer,
-				"OnTertiaryContainer" => scheme.OnTertiaryContainer,
-				"Surface" => scheme.Surface,
-				"SurfaceContainer" => scheme.SurfaceContainer,
-				"SurfaceVariant" => scheme.SurfaceVariant,
-				"OnSurface" => scheme.OnSurface,
-				"OnSurfaceVariant" => scheme.OnSurfaceVariant,
-				"Outline" => scheme.Outline,
-				"OutlineVariant" => scheme.OutlineVariant,
-				_ => scheme.Neutral.Tone(30),
+				"Primary" => Pick(s => s.PrimaryRole),
+				"OnPrimary" => Pick(s => s.OnPrimary),
+				"PrimaryContainer" => Pick(s => s.PrimaryContainer),
+				"OnPrimaryContainer" => Pick(s => s.OnPrimaryContainer),
+				"Secondary" => Pick(s => s.SecondaryRole),
+				"OnSecondary" => Pick(s => s.OnSecondary),
+				"SecondaryContainer" => Pick(s => s.SecondaryContainer),
+				"OnSecondaryContainer" => Pick(s => s.OnSecondaryContainer),
+				"Tertiary" => Pick(s => s.TertiaryRole),
+				"OnTertiary" => Pick(s => s.OnTertiary),
+				"TertiaryContainer" => Pick(s => s.TertiaryContainer),
+				"OnTertiaryContainer" => Pick(s => s.OnTertiaryContainer),
+				"Surface" => Pick(s => s.Surface),
+				"SurfaceContainer" => Pick(s => s.SurfaceContainer),
+				"SurfaceVariant" => Pick(s => s.SurfaceVariant),
+				"OnSurface" => Pick(s => s.OnSurface),
+				"OnSurfaceVariant" => Pick(s => s.OnSurfaceVariant),
+				"Outline" => Pick(s => s.Outline),
+				"OutlineVariant" => Pick(s => s.OutlineVariant),
+
+				"Error" => Pick(s => s.ErrorRole),
+				"OnError" => Pick(s => s.OnError),
+				"ErrorContainer" => Pick(s => s.ErrorContainer),
+				"OnErrorContainer" => Pick(s => s.OnErrorContainer),
+				"SurfaceDim" => Pick(s => s.SurfaceDim),
+				"SurfaceBright" => Pick(s => s.SurfaceBright),
+				"SurfaceContainerLowest" => Pick(s => s.SurfaceContainerLowest),
+				"SurfaceContainerLow" => Pick(s => s.SurfaceContainerLow),
+				"SurfaceContainerHigh" => Pick(s => s.SurfaceContainerHigh),
+				"SurfaceContainerHighest" => Pick(s => s.SurfaceContainerHighest),
+				"InverseSurface" => Pick(s => s.InverseSurface),
+				"InverseOnSurface" => Pick(s => s.InverseOnSurface),
+				"InversePrimary" => Pick(s => s.InversePrimary),
+				"SurfaceTint" => Pick(s => s.SurfaceTint),
+				"Scrim" => Pick(s => s.Scrim),
+				"Shadow" => Pick(s => s.Shadow),
+
+				_ => extra.Neutral.Tone(30),
 			};
 		}
 

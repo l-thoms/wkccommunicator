@@ -417,31 +417,40 @@
   <data name="PreferencePage_Appearance" xml:space="preserve">
     <value>外觀與個性化</value>
   </data>
-  <data name="DeviceSettingsPage_FollowSystem" xml:space="preserve">
+  <data name="PreferencePage_FollowSystem" xml:space="preserve">
     <value>跟隨系統</value>
   </data>
-  <data name="DeviceSettingsPage_ThemeColor" xml:space="preserve">
+  <data name="PreferencePage_ThemeColor" xml:space="preserve">
     <value>主題色</value>
   </data>
-  <data name="DeviceSettingsPage_LightDarkTheme" xml:space="preserve">
+  <data name="PreferencePage_LightDarkTheme" xml:space="preserve">
     <value>深淺色模式</value>
   </data>
-  <data name="DeviceSettingsPage_Dark" xml:space="preserve">
+  <data name="PreferencePage_Dark" xml:space="preserve">
     <value>深色</value>
   </data>
-  <data name="DeviceSettingsPage_Light" xml:space="preserve">
+  <data name="PreferencePage_Light" xml:space="preserve">
     <value>浅色</value>
   </data>
-  <data name="DeviceSettingsPage_DefaultColor" xml:space="preserve">
+  <data name="PreferencePage_DefaultColor" xml:space="preserve">
     <value>默認橙色</value>
   </data>
-  <data name="DeviceSettingsPage_Custom" xml:space="preserve">
-    <value>自定义</value>
+  <data name="PreferencePage_Custom" xml:space="preserve">
+    <value>自訂</value>
   </data>
-  <data name="DeviceSettingsPage_FromWallpaper" xml:space="preserve">
+  <data name="PreferencePage_FromWallpaper" xml:space="preserve">
     <value>壁纸取色</value>
   </data>
-  <data name="DeviceSettingsPage_FollowDeviceCardColor" xml:space="preserve">
+  <data name="PreferencePage_FollowDeviceCardColor" xml:space="preserve">
     <value>跟隨設備卡片顏色</value>
+  </data>
+  <data name="PreferencePage_BrightnessReadabilityWarning" xml:space="preserve">
+    <value>主題色過亮或過暗可能會帶來可讀性問題。</value>
+  </data>
+  <data name="PreferencePage_SaturationRetintWarning" xml:space="preserve">
+    <value>飽和度設定過低可能會導致主題色產生其他色調。</value>
+  </data>
+  <data name="PreferencePage_CustomColor" xml:space="preserve">
+    <value>自訂顏色</value>
   </data>
 </root>

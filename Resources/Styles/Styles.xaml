@@ -3,7 +3,8 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-	xmlns:controls="clr-namespace:WkcCommunicator.Controls">
+	xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+    xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 
 	<Style TargetType="ActivityIndicator">
 		<Setter Property="Color" Value="{DynamicResource ThemePrimary}" />
@@ -178,13 +179,13 @@
 	</Style>
 
 	<Style TargetType="Label" x:Key="LabelLighter">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
+		<Setter Property="TextColor" Value="{AppThemeBinding Light={DynamicResource Gray600}, Dark={DynamicResource Gray300}}" />
 		<Setter Property="BackgroundColor" Value="Transparent" />
 		<Setter Property="FontSize" Value="14" />
 	</Style>
 
 	<Style TargetType="Label" x:Key="LabelLightest">
-		<Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray400}}" />
+		<Setter Property="TextColor" Value="{AppThemeBinding Light={DynamicResource Gray500}, Dark={DynamicResource Gray400}}" />
 		<Setter Property="BackgroundColor" Value="Transparent" />
 		<Setter Property="FontSize" Value="14" />
 	</Style>
@@ -367,7 +368,7 @@
                     <VisualState x:Name="TitleBarTitleInactive">
                         <VisualState.Setters>
                             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Black}}" />
-                            <Setter Property="ForegroundColor" Value="{AppThemeBinding Light={StaticResource Gray400}, Dark={StaticResource Gray500}}" />
+                            <Setter Property="ForegroundColor" Value="{DynamicResource ThemeOutline}" />
                         </VisualState.Setters>
                     </VisualState>
                 </VisualStateGroup>
@@ -399,6 +400,88 @@
 		<Setter Property="BarTextColor" Value="{DynamicResource ThemePrimary}" />
 		<Setter Property="UnselectedTabColor" Value="{DynamicResource ThemeOnSurfaceVariant}" />
 		<Setter Property="SelectedTabColor" Value="{DynamicResource ThemePrimary}" />
+	</Style>
+
+	<Style TargetType="Border" x:Key="BorderCollectionsOuter">
+		<Setter Property="StrokeThickness" Value="0"/>
+		<Setter Property="StrokeShape">
+			<Setter.Value>
+				<RoundRectangle CornerRadius="24"/>
+			</Setter.Value>
+		</Setter>
+		<Setter Property="Padding" Value="8"/>
+		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource Neutral150}, Dark={DynamicResource Neutral800}}"/>
+	</Style>
+
+	<Style TargetType="Border" x:Key="BorderCollectionsInner">
+		<Setter Property="StrokeThickness" Value="0"/>
+		<Setter Property="StrokeShape">
+			<Setter.Value>
+				<RoundRectangle CornerRadius="16"/>
+			</Setter.Value>
+		</Setter>
+	</Style>
+
+	<Style TargetType="Border" x:Key="BorderItems">
+		<Setter Property="StrokeThickness" Value="0"/>
+		<Setter Property="StrokeShape">
+			<Setter.Value>
+				<RoundRectangle CornerRadius="4"/>
+			</Setter.Value>
+		</Setter>
+		<Setter Property="Padding" Value="18, 16"/>
+		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource Gray70}, Dark={DynamicResource Gray900}}"/>
+	</Style>
+
+	<Style TargetType="HorizontalStackLayout" x:Key="CollectionsTitleContainer">
+		<Setter Property="Margin" Value="8, 8, 8, 4"/>
+		<Setter Property="Spacing" Value="8"/>
+	</Style>
+
+	<Style TargetType="Label" x:Key="LabelCollectionsTitle">
+		<Setter Property="TextColor" Value="{DynamicResource ThemePrimary}"/>
+		<Setter Property="FontSize" Value="Medium"/>
+		<Setter Property="FontAttributes" Value="Bold"/>
+	</Style>
+
+	<Style TargetType="controls:TintedImage" x:Key="ImageIconInsetTitle">
+		<Setter Property="utils:IconImage.Color" Value="#FFFFFFFF"/>
+		<Setter Property="utils:IconImage.Fill" Value="True"/>
+		<Setter Property="HeightRequest" Value="24"/>
+		<Setter Property="WidthRequest" Value="24"/>
+		<Setter Property="utils:IconImage.Size" Value="24"/>
+		<Setter Property="TintColor" Value="{DynamicResource ThemePrimary}"/>
+		<Setter Property="VerticalOptions" Value="Center"/>
+	</Style>
+
+	<!--Use Gray* for dark theme and Neutral* for light theme for visual harmonization-->
+
+	<Style TargetType="controls:TintedImage" x:Key="ImageIconInset">
+		<Setter Property="utils:IconImage.Color" Value="#FFFFFFFF"/>
+		<Setter Property="utils:IconImage.Fill" Value="False"/>
+		<Setter Property="HeightRequest" Value="24"/>
+		<Setter Property="WidthRequest" Value="24"/>
+		<Setter Property="utils:IconImage.Size" Value="24"/>
+		<Setter Property="TintColor" Value="{AppThemeBinding Light={DynamicResource Neutral800}, Dark={DynamicResource Gray200}}"/>
+		<Setter Property="VerticalOptions" Value="Center"/>
+	</Style>
+
+	<Style TargetType="Label" x:Key="LabelItems">
+		<Setter Property="FontFamily" Value="sans-serif-medium"/>
+		<Setter Property="TextColor" Value="{AppThemeBinding Light={DynamicResource Neutral800}, Dark={DynamicResource Gray200}}"/>
+		<Setter Property="FontSize" Value="16"/>
+		<Setter Property="VerticalOptions" Value="Center"/>
+	</Style>
+
+	<Style TargetType="Border" x:Key="BorderColorPresetsSelector">
+		<Setter Property="StrokeShape">
+			<Setter.Value>
+				<RoundRectangle CornerRadius="12"/>
+			</Setter.Value>
+		</Setter>
+		<Setter Property="Stroke" Value="{DynamicResource ThemePrimary}"/>
+		<Setter Property="StrokeThickness" Value="2"/>
+		<Setter Property="Padding" Value="2"/>
 	</Style>
 
 </ResourceDictionary>

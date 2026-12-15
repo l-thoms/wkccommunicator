@@ -90,6 +90,10 @@ namespace WkcCommunicator
 	public sealed class PageHostActivity : MauiAppCompatActivity
 	{
 		private int _statusBarHeight;
+		private LinearLayout? _root;
+		private Google.Android.Material.AppBar.MaterialToolbar? _bar;
+		private Page? _page;
+		private int _rampVersion = -1;
 
 		protected override void OnCreate(Bundle? savedInstanceState)
 		{
@@ -112,14 +116,17 @@ namespace WkcCommunicator
 
 			Window?.SetStatusBarColor(surface);
 			if (Window is not null)
-				Window.DecorView.SystemUiVisibility = (StatusBarVisibility)SystemUiFlags.LightStatusBar;
+				AndroidX.Core.View.WindowCompat.GetInsetsController(Window, Window.DecorView)!
+					.AppearanceLightStatusBars = !WkcCommunicator.Utils.Ui.AppColors.IsDarkMode;
 
 			var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
 			root.SetBackgroundColor(surface);
+			_root = root;
 
 			// The title bar is the Material toolbar, not a hand drawn row: it brings the back arrow, the
 			// title style of Material 3 and no shadow under the bar.
 			var bar = new Google.Android.Material.AppBar.MaterialToolbar(this);
+			_bar = bar;
 			// The appearance has to be set before the title, otherwise the title keeps the default style.
 			bar.SetNavigationIcon(Resource.Drawable.abc_ic_ab_back_material);
 			bar.NavigationIcon?.SetTint(WkcCommunicator.Utils.Ui.ThemePalette.ToolbarIcon.ToPlatform());
@@ -131,12 +138,103 @@ namespace WkcCommunicator
 			bar.SetNavigationOnClickListener(new ToolbarBack(this));
 			root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
+			// The page is not a child of the window of the application, so it does not hear the changes of the
+			// resources of the application; it carries the colours of the mode that is on screen in its own
+			// resources instead, which are kept up to date here (see AppColors.ApplyThemeTo).
+			_page = page;
+			SyncPageThemeResource();
+			SyncPageRamps();
+			WkcCommunicator.Utils.Ui.AppColors.ApplyThemeTo(page.Resources);
+
 			AView content = page.ToPlatform(mauiContext);
 			if (content.Parent != null)
 				content.RemoveFromParent();
 			root.AddView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
 
 			SetContentView(root);
+
+			WkcCommunicator.Utils.Ui.AppColors.Changed += OnColorsChanged;
+			if (Microsoft.Maui.Controls.Application.Current is { } application)
+				application.RequestedThemeChanged += OnRequestedThemeChanged;
+		}
+
+		protected override void OnDestroy()
+		{
+			WkcCommunicator.Utils.Ui.AppColors.Changed -= OnColorsChanged;
+			if (Microsoft.Maui.Controls.Application.Current is { } application)
+				application.RequestedThemeChanged -= OnRequestedThemeChanged;
+			base.OnDestroy();
+		}
+
+		private void OnColorsChanged(object? sender, EventArgs e) => RepaintChrome();
+
+		private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) => RepaintChrome();
+
+		/// <summary>
+		/// Gives the page the theme of the application in its own resources: the page is not a child of the window of
+		/// the application, so the notification of a theme switch never reaches it, and an <c>AppThemeBinding</c>
+		/// (which listens for that notification on the element it is applied to) would keep the Light or the Dark
+		/// branch it was created with. The key is the one MAUI uses to carry that notification.
+		/// </summary>
+		private void SyncPageThemeResource()
+		{
+			if (_page is not { } page)
+				return;
+
+			object theme = WkcCommunicator.Utils.Ui.AppColors.IsDarkMode ? AppTheme.Dark : AppTheme.Light;
+			string key = Microsoft.Maui.Controls.AppThemeBinding.AppThemeResource;
+
+			if (!page.Resources.TryGetValue(key, out object? current) || !Equals(current, theme))
+				page.Resources[key] = theme;
+		}
+
+		/// <summary>
+		/// Keeps the tone ramps (Neutral*, Gray* …) of the page in step with the scheme: they are rewritten when the
+		/// theme colour changes, and the page, not being in the tree of the application, is not told by itself.
+		/// </summary>
+		private void SyncPageRamps()
+		{
+			if (_page is not { } page)
+				return;
+
+			if (_rampVersion == WkcCommunicator.Utils.Ui.AppColors.RampVersion)
+				return;
+
+			_rampVersion = WkcCommunicator.Utils.Ui.AppColors.RampVersion;
+			WkcCommunicator.Utils.Ui.AppColors.ApplyRampsTo(page.Resources);
+		}
+
+		/// <summary>Paints the window, the title bar and its bar with the colours that are on screen now.</summary>
+		private void RepaintChrome()
+		{
+			RunOnUiThread(() =>
+			{
+				Android.Graphics.Color surface = WkcCommunicator.Utils.Ui.ThemePalette.Surface.ToPlatform();
+				Android.Graphics.Color title = WkcCommunicator.Utils.Ui.ThemePalette.TitleText.ToPlatform();
+
+				// The page follows the same change through its own dictionary (it is not in the tree of the
+				// application, so the application cannot tell it).
+				SyncPageThemeResource();
+				SyncPageRamps();
+
+				if (_page is { } page)
+					WkcCommunicator.Utils.Ui.AppColors.ApplyThemeTo(page.Resources);
+
+				Window?.SetStatusBarColor(surface);
+				Window?.DecorView?.SetBackgroundColor(surface);
+				_root?.SetBackgroundColor(surface);
+
+				if (_bar is not null)
+				{
+					_bar.SetBackgroundColor(surface);
+					_bar.SetTitleTextColor(title.ToArgb());
+					_bar.NavigationIcon?.SetTint(WkcCommunicator.Utils.Ui.ThemePalette.ToolbarIcon.ToPlatform());
+				}
+
+				if (Window is not null)
+					AndroidX.Core.View.WindowCompat.GetInsetsController(Window, Window.DecorView)!
+						.AppearanceLightStatusBars = !WkcCommunicator.Utils.Ui.AppColors.IsDarkMode;
+			});
 		}
 
 

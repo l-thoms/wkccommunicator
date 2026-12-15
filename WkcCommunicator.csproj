@@ -215,7 +215,7 @@
 		The tool scans the sources for usages, and the rendered files are added as MauiImage items whose
 		BaseSize is the device independent size encoded in the file name.
 	-->
-	<Target Name="GenerateIconResources" BeforeTargets="PrepareForBuild" Inputs="$(IconFontFile);$(IconColorsFile);$(IconPackProject);@(Compile);@(MauiXaml)" Outputs="$(IntermediateOutputPath)icons/iconpack.stamp">
+	<Target Name="GenerateIconResources" BeforeTargets="PrepareForBuild" Inputs="$(IconFontFile);$(IconColorsFile);$(IconPackProject);tools/IconPack/*.cs;@(Compile);@(MauiXaml)" Outputs="$(IntermediateOutputPath)icons/iconpack.stamp">
 		<PropertyGroup>
 			<IconGeneratedDirectory>$(IntermediateOutputPath)icons</IconGeneratedDirectory>
 		</PropertyGroup>

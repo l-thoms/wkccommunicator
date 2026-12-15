@@ -9,7 +9,7 @@
 			<Label HorizontalOptions="Center" Text="{x:Static res:AppResources.DeleteView_Warning}" Style="{StaticResource LabelLighter}" FontSize="Medium"/>
 			<HorizontalStackLayout HorizontalOptions="Center" Spacing="12">
 				<controls:UnaccentedButton Text="{x:Static res:AppResources.DeleteView_Cancel}" Padding="0, 0" HorizontalOptions="Center" WidthRequest="120" Clicked="CancelButton_Clicked"/>
-				<Button Text="{x:Static res:AppResources.DeleteView_Delete}" TextColor="White" BackgroundColor="#d92e24"  Padding="0, 0" HorizontalOptions="Center" WidthRequest="120" Clicked="DeleteButton_Clicked"/>
+				<Button Text="{x:Static res:AppResources.DeleteView_Delete}" TextColor="{DynamicResource ThemeOnError}" BackgroundColor="{DynamicResource ThemeError}"  Padding="0, 0" HorizontalOptions="Center" WidthRequest="120" Clicked="DeleteButton_Clicked"/>
 			</HorizontalStackLayout>
 		</VerticalStackLayout>
     </Grid>

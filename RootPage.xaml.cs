@@ -182,7 +182,7 @@ namespace WkcCommunicator
 			foreach (var view in _views)
 			{
 				if (view is MainPage mainPage)
-					mainPage.StartListenPreference(preferencePage);
+					mainPage.StartListenPreference();
 			}
 			PageNavigator.Open(preferencePage);
 		}

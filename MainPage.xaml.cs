@@ -468,14 +468,26 @@ namespace WkcCommunicator
 			CheckNavigated();
 		}
 
-		public void StartListenPreference(PreferencePage preferencePage)
+		private bool _isListeningPreference;
+
+		/// <summary>
+		/// Follows the preferences that change the list of devices. The event belongs to the preferences, not to the
+		/// page that edits them, so the page is created and closed without anyone subscribing or unsubscribing.
+		/// </summary>
+		public void StartListenPreference()
 		{
-			preferencePage.PreferenceChanged += PreferencePage_PreferenceChanged;
+			if (_isListeningPreference)
+				return;
+
+			_isListeningPreference = true;
+			AppPreference.Current.Changed += OnPreferenceChanged;
 		}
 
-		private void PreferencePage_PreferenceChanged(object? sender, EventArgs e)
+		private void OnPreferenceChanged(object? sender, PreferenceChangedEventArgs e)
 		{
-			CheckNavigated();
+			if (e.Area is PreferenceArea.Appearance or PreferenceArea.CardTitle
+				or PreferenceArea.CardStyle or PreferenceArea.CardElements)
+				CheckNavigated();
 		}
 	}
 }

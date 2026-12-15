@@ -5,7 +5,7 @@
 Android is the supported platform. Platform-specific code lives in `Platforms/`; contributions that
 add other platforms are welcome as long as the Android build and the protocol behaviour stay intact.
 
-## Rules that must not be broken
+## Basic rules
 
 1. **Keep older protocol versions working.** Devices in the field speak v0.2 and v0.3. Gate new  behaviour on `ConnectedDevice.ProtocolVersion` and keep the legacy path alive  (`AdapterManager.IsDeviceLegacy`, `LegacySettingsBorder`, time sync). A new protocol revision may  never require a device update.
 2. **Do not guess how the device behaves.** When device-side detail is needed, ask the user for  evidence first: a UVC capture of the device screen, serial logs, firmware source. Never invent a  device behaviour (timing, packet layout, notification order) from the app side alone.
@@ -14,6 +14,7 @@ add other platforms are welcome as long as the Android build and the protocol be
 5. **Detach a view before disconnecting it.** `DisconnectHandlers()` on a view that is still in a  layout makes the later removal throw (`MauiContext should have been set on parent`):  copy the children, `Clear()` the layout, then disconnect.
 6. **Popups go through `App.ShowCommonPopupAsync` / `App.ClosePopupSafeAsync`.** They share one  screen: a second popup shown while the previous one is dismissing crashes the window.
 7. **Table reloads are coalesced and serialized.** `AdapterManager` debounces whole-table  notifications (private `RequestTableReload`), pages run at most one clear+load at a time, and  `InsetTableToLayout` removes an old copy of the same table before adding a new one.
+8. **Follow Material 3 styles.** Due to current limitations of MAUI, some controls may not well adapt to the lastest Material 3 styles, so redesigning some controls, such as replacing default handlers is allowed. For example, MAUI does not directly provide tonal buttons but accented, but changing background and text color of button to imitate tonal style does not cover ripple or highlight colors, so replacing handlers is necessary.
 
 ## Protocol facts worth knowing
 

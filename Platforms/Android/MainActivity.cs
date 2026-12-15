@@ -144,8 +144,7 @@ namespace WkcCommunicator
             float density = Resources?.DisplayMetrics?.Density ?? 1;
             int railWidth = wide ? (int)(80 * density) : 0;
 
-            bool night = (Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
-                == Android.Content.Res.UiMode.NightYes;
+            bool night = AppColors.IsDarkMode;
             var rail = AppColors.SurfaceContainer(night).ToPlatform();
             var rest = AppColors.Surface(night).ToPlatform();
 
@@ -313,8 +312,6 @@ namespace WkcCommunicator
         {
             base.OnPause();
             App.ResetPopupLease();
-            // The chrome repaints itself while a scheme fades; the bars follow through the same event.
-            AppColors.Changed += OnColorsChanged;
         }
 
 
@@ -328,8 +325,7 @@ namespace WkcCommunicator
         }
         internal AColor StatusBarBaseColor()
         {
-            bool night = (Resources?.Configuration?.UiMode & Android.Content.Res.UiMode.NightMask)
-                == Android.Content.Res.UiMode.NightYes;
+            bool night = AppColors.IsDarkMode;
             return AppColors.Surface(night).ToPlatform();
         }
 

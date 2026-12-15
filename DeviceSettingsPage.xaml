@@ -54,7 +54,7 @@
 						<Label Text="{x:Static res:AppResources.DeviceSettingsPage_Connection}"
 						TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
 						<controls:UnaccentedButton Text="{x:Static res:AppResources.DeviceSettingsPage_Disconnect}" Clicked="DisconnectButton_Clicked"/>
-						<Button TextColor="White" BackgroundColor="#d92e24" Text="{x:Static res:AppResources.DeviceSettingsPage_DeleteDevice}" Clicked="DeleteDeviceButton_Clicked"/>
+						<Button TextColor="{DynamicResource ThemeOnError}" BackgroundColor="{DynamicResource ThemeError}" Text="{x:Static res:AppResources.DeviceSettingsPage_DeleteDevice}" Clicked="DeleteDeviceButton_Clicked"/>
 					</VerticalStackLayout>
 				</Border>
 			</VerticalStackLayout>

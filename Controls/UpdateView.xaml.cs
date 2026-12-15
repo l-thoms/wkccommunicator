@@ -27,14 +27,12 @@ public partial class UpdateView : ContentView
 	private async void SkipButton_Clicked(object sender, EventArgs e)
 	{
 		Preference.SkipUpdateVersion = UpdateChecker.UpdatedVersion;
-		Preference.Save();
 		await CloseAsync();
     }
 
 	private async void RemindButton_Clicked(object sender, EventArgs e)
 	{
 		Preference.SkipCheckUpdateTime = DateTime.Now;
-		Preference.Save();
 		await CloseAsync();
 	}
 
