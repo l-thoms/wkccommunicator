@@ -98,26 +98,26 @@ namespace WkcCommunicator.Utils.Ui
 			return color.Red * 0.2126f + color.Green * 0.7152f + color.Blue * 0.0722f;
 		}
 
-		public static LumaCorrectedHsl GetLumaCorrectedHsl(this Color color)
+		public static YuvCorrectedHsl GetYuvCorrectedHsl(this Color color)
 		{
-			return new LumaCorrectedHsl(color.GetHue(), color.GetSaturation(), color.GetLuma());
+			return new YuvCorrectedHsl(color.GetHue(), color.GetSaturation(), color.GetLuma());
 		}
 
-		public static Color GetColor(this LumaCorrectedHsl lumaCorrected)
+		public static Color GetColor(this YuvCorrectedHsl yuvCorrected)
 		{
-			var middleColor = Color.FromHsla(lumaCorrected.Hue, lumaCorrected.Saturation, 0.5f);
+			var middleColor = Color.FromHsla(yuvCorrected.Hue, yuvCorrected.Saturation, 0.5f);
 			var middleLuma = middleColor.GetLuma();
 			float brightness;
-			if (lumaCorrected.Luma < middleLuma)
-				brightness = lumaCorrected.Luma / middleLuma / 2;
+			if (yuvCorrected.Brightness < middleLuma)
+				brightness = yuvCorrected.Brightness / middleLuma / 2;
 			else
-				brightness = 0.5f + (lumaCorrected.Luma - middleLuma) / (1 - middleLuma);
-			return Color.FromHsla(lumaCorrected.Hue, lumaCorrected.Saturation, brightness);
+				brightness = 0.5f + (yuvCorrected.Brightness - middleLuma) / (1 - middleLuma) / 2;
+			return Color.FromHsla(yuvCorrected.Hue, yuvCorrected.Saturation, brightness);
 		}
 	}
 
 	/// <summary>
-	/// Use YUV-Based luma to better handle the readability.
+	/// Use YUV-Based brightness to better handle the readability.
 	/// </summary>
 	/// <param name="Hue">
 	/// Same as HSL hue, ranges from 0 to 1
@@ -125,8 +125,8 @@ namespace WkcCommunicator.Utils.Ui
 	/// <param name="Saturation">
 	/// Same as HSL saturation, ranges from 0 to 1
 	/// </param>
-	/// <param name="Luma">
-	/// YUV luma
+	/// <param name="Brightness">
+	/// YUV brightness
 	/// </param>
-	public record struct LumaCorrectedHsl(float Hue, float Saturation, float Luma);
+	public record struct YuvCorrectedHsl(float Hue, float Saturation, float Brightness);
 }

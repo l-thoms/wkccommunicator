@@ -84,6 +84,31 @@ namespace WkcCommunicator.Utils.Ui
 			("Error", scheme => scheme.Error),
 		];
 
+		/// <summary>The resource keys of every ramp step, in the order <see cref="ComputeRamps"/> emits them.</summary>
+		private static readonly string[] RampKeyNames = CreateRampKeyNames();
+
+		private static string[] CreateRampKeyNames()
+		{
+			List<string> keys = new(808);
+
+			foreach (var (name, _) in Ramps)
+			{
+				foreach (int level in TonalPalette.RampLevels)
+					keys.Add($"{name}{level}");
+			}
+
+			foreach (int level in TonalPalette.RampLevels)
+				keys.Add($"Gray{level}");
+
+			return keys.ToArray();
+		}
+
+		// The view trees that are not in the window of the application (the preference page hosted by an
+		// activity of its own) and therefore need the tone ramps copied to their own resources. Weak references:
+		// a closed page is released without telling this class.
+		private static readonly List<WeakReference<ResourceDictionary>> RampTargets = new();
+		private static int _rampPublishVersion;
+
 
 		private static readonly Dictionary<string, Color> Defaults = new();
 
@@ -159,7 +184,7 @@ namespace WkcCommunicator.Utils.Ui
 				var stored = AppPreference.Current;
 				source = stored.ThemeSource;
 
-				if (stored.ThemeSeed >> 24 != 0xFF)
+				if (stored.ThemeSeed >> 24 == 0xFF)
 					seed = Color.FromUint(stored.ThemeSeed);
 			}
 			catch
@@ -314,6 +339,17 @@ namespace WkcCommunicator.Utils.Ui
 
 		private static bool Apply(ThemeColorSource source, Color? seed, bool persist)
 		{
+			// The same source and seed as the scheme on screen need no new scheme, fade or ramp update: nothing
+			// would change. The stored choice is still written when the caller asked for it (a custom colour is
+			// also stored by the preference page itself before it applies it).
+			if (_installed && source != ThemeColorSource.Wallpaper && source == ColorSource && SameSeed(seed, SeedColor))
+			{
+				if (persist)
+					PersistChoice(source, seed);
+
+				return true;
+			}
+
 			CreateSchemes(source, seed, out MaterialScheme? light, out MaterialScheme? dark, out bool resolved, out Color? resolvedSeed);
 
 			if (source != ThemeColorSource.Default && !resolved)
@@ -326,24 +362,67 @@ namespace WkcCommunicator.Utils.Ui
 			SeedColor = resolved ? resolvedSeed : null;
 
 			EnsureDictionaries();
-			WriteRampValues();
+			StartRampPublication();
 			Animate(TargetValues());
 
 			if (persist)
-			{
-				try
-				{
-					var stored = AppPreference.Current;
-					stored.ThemeSource = source;
-					stored.ThemeSeed = SeedColor is { } color ? color.ToUint() : 0;
-				}
-				catch
-				{
-					// A preference store that cannot be written only costs the choice at the next start.
-				}
-			}
+				PersistChoice(source, resolved ? resolvedSeed : null);
 
 			return resolved;
+		}
+
+		private static bool SameSeed(Color? first, Color? second) =>
+			first is null ? second is null : first.Equals(second);
+
+		/// <summary>
+		/// Stores where the colours come from. The seed belongs to the custom source: switching to the default
+		/// palette or to the wallpaper keeps the colour the user picked, so going back to the custom source uses
+		/// it again.
+		/// </summary>
+		private static void PersistChoice(ThemeColorSource source, Color? seed)
+		{
+			try
+			{
+				var stored = AppPreference.Current;
+				stored.ThemeSource = source;
+
+				if (source == ThemeColorSource.Seed && seed is { } chosen)
+					stored.ThemeSeed = chosen.ToUint();
+			}
+			catch
+			{
+				// A preference store that cannot be written only costs the choice at the next start.
+			}
+		}
+
+		/// <summary>Follows the card colour of a device; the stored theme of the preferences is left alone.</summary>
+		public static void UseDevice(Color seed) => Apply(ThemeColorSource.Seed, seed, persist: false);
+
+		/// <summary>Returns to the theme the preferences select, after a device colour followed a device.</summary>
+		public static void UseConfigured()
+		{
+			ThemeColorSource source = ThemeColorSource.Default;
+			Color? seed = null;
+
+			try
+			{
+				AppPreference stored = AppPreference.Current;
+				source = stored.ThemeSource;
+
+				if (source == ThemeColorSource.Seed)
+				{
+					if (stored.ThemeSeed >> 24 == 0xFF)
+						seed = Color.FromUint(stored.ThemeSeed);
+					else
+						source = ThemeColorSource.Default;
+				}
+			}
+			catch
+			{
+				source = ThemeColorSource.Default;
+			}
+
+			Apply(source, seed, persist: false);
 		}
 
 		/// <summary>The schemes of a source, or <c>false</c> where the source cannot produce one.</summary>
@@ -357,6 +436,7 @@ namespace WkcCommunicator.Utils.Ui
 
 			if (source == ThemeColorSource.Seed && seed is { } picked)
 			{
+				resolved = true;
 				CreateSeedSchemes(picked, out light, out dark);
 				return;
 			}
@@ -527,44 +607,101 @@ namespace WkcCommunicator.Utils.Ui
 		/// steps (150, 70, 820) is a resource as well. The ramps are the same in both modes and do not take part in the
 		/// fade of a scheme change - a fade would rewrite hundreds of resources on every frame.
 		/// </summary>
+		/// <summary>Writes the ramps synchronously; used while installing, before any view exists.</summary>
 		private static void WriteRampValues()
 		{
-			if (_palette is null)
+			if (_palette is null || _extraLight is not { } scheme)
 				return;
 
-			WriteRamps((key, color) => _palette[key] = color);
+			foreach (var entry in ComputeRamps(scheme))
+				_palette[entry.Key] = entry.Value;
+
 			RampVersion++;
 		}
 
-		/// <summary>Changes whenever the tone ramps were rewritten, so a caller can tell whether it has to sync them.</summary>
-		public static int RampVersion { get; private set; }
-
 		/// <summary>
-		/// Copies the tone ramps (the <c>Neutral*</c>, <c>Gray*</c>, <c>Primary*</c> … keys) into the resources of a
-		/// view tree that is not part of the window of the application. A page hosted by an activity of its own does
-		/// not receive the notifications of the resources of the application, so a style that follows a ramp key (or
-		/// an <c>AppThemeBinding</c> around one) would keep the colours of the previous theme colour.
+		/// Computes the ramps of the scheme on a background thread and writes them into the resources in small
+		/// batches over the next frames. Writing all 808 keys at once (the colour maths and one resource change
+		/// notification per key) took long enough to freeze the interface at the start of a theme change, while
+		/// the fade itself stayed smooth; the fade now runs from the first frame and the ramps arrive in step
+		/// with it.
 		/// </summary>
-		public static void ApplyRampsTo(ResourceDictionary resources)
+		private static void StartRampPublication()
 		{
-			if (_extraLight is null)
-				return;
+			int version = ++_rampPublishVersion;
 
-			WriteRamps((key, color) => resources[key] = color);
-		}
-
-		/// <summary>Writes the current ramps through <paramref name="set"/>, one entry per palette and level.</summary>
-		private static void WriteRamps(Action<string, Color> set)
-		{
 			if (_extraLight is not { } scheme)
 				return;
+
+			var dispatcher = Application.Current?.Dispatcher;
+
+			if (dispatcher is null)
+			{
+				WriteRampValues();
+				return;
+			}
+
+			_ = Task.Run(() =>
+			{
+				List<KeyValuePair<string, Color>> ramps;
+
+				try
+				{
+					ramps = ComputeRamps(scheme);
+				}
+				catch
+				{
+					return;
+				}
+
+				dispatcher.Dispatch(() => PublishRamps(ramps, version));
+			});
+		}
+
+		private static void PublishRamps(List<KeyValuePair<string, Color>> ramps, int version)
+		{
+			const int Chunk = 48;
+			int index = 0;
+
+			void PublishChunk()
+			{
+				if (version != _rampPublishVersion)
+					return;
+
+				int end = Math.Min(index + Chunk, ramps.Count);
+
+				for (; index < end; index++)
+				{
+					KeyValuePair<string, Color> entry = ramps[index];
+
+					if (_palette is not null)
+						_palette[entry.Key] = entry.Value;
+
+					PublishRampToTargets(entry.Key, entry.Value);
+				}
+
+				if (index < ramps.Count)
+				{
+					Application.Current?.Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(16), PublishChunk);
+					return;
+				}
+
+				RampVersion++;
+			}
+
+			PublishChunk();
+		}
+
+		private static List<KeyValuePair<string, Color>> ComputeRamps(MaterialScheme scheme)
+		{
+			List<KeyValuePair<string, Color>> ramps = new(808);
 
 			foreach (var (name, palette) in Ramps)
 			{
 				TonalPalette tones = palette(scheme);
 
 				foreach (int level in TonalPalette.RampLevels)
-					set($"{name}{level}", tones.Ramp(level));
+					ramps.Add(new($"{name}{level}", tones.Ramp(level)));
 			}
 
 			// The grey ramp is the neutral palette, so it keeps the tint of the theme colour; its tones are the steps
@@ -572,9 +709,58 @@ namespace WkcCommunicator.Utils.Ui
 			TonalPalette neutral = scheme.Neutral;
 
 			foreach (int level in TonalPalette.RampLevels)
-				set($"Gray{level}", neutral.GrayRamp(level));
+				ramps.Add(new($"Gray{level}", neutral.GrayRamp(level)));
+
+			return ramps;
 		}
 
+		private static void PublishRampToTargets(string key, Color color)
+		{
+			for (int i = RampTargets.Count - 1; i >= 0; i--)
+			{
+				if (!RampTargets[i].TryGetTarget(out ResourceDictionary? resources))
+				{
+					RampTargets.RemoveAt(i);
+					continue;
+				}
+
+				resources[key] = color;
+			}
+		}
+
+		/// <summary>Changes whenever the tone ramps were rewritten, so a caller can tell whether it has to sync them.</summary>
+		public static int RampVersion { get; private set; }
+
+		/// <summary>
+		/// Lets a view tree that is not in the window of the application (a page hosted by an activity of its
+		/// own) follow the tone ramps. It receives the ramps that are in use now, and every later change is copied
+		/// into its resources together with the application's own (see <see cref="StartRampPublication"/>).
+		/// </summary>
+		public static void AttachRampTarget(ResourceDictionary resources)
+		{
+			if (_palette is not null)
+			{
+				foreach (string key in RampKeyNames)
+				{
+					if (_palette.TryGetValue(key, out object? value) && value is Color color)
+						resources[key] = color;
+				}
+			}
+
+			for (int i = RampTargets.Count - 1; i >= 0; i--)
+			{
+				if (!RampTargets[i].TryGetTarget(out ResourceDictionary? target))
+				{
+					RampTargets.RemoveAt(i);
+					continue;
+				}
+
+				if (ReferenceEquals(target, resources))
+					return;
+			}
+
+			RampTargets.Add(new WeakReference<ResourceDictionary>(resources));
+		}
 		/// <summary>The values that are on screen right now, used as the starting point of a fade.</summary>
 		private static Dictionary<string, Color> CurrentValues()
 		{
@@ -639,8 +825,9 @@ namespace WkcCommunicator.Utils.Ui
 				dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(16), Step);
 			}
 
-			// The first frame is written immediately, so a change that lands between two frames is not lost.
-			WriteBlend(from, target, 0);
+			// The first step is scheduled for the next frame instead of writing a blend of progress 0 right away:
+			// that write changed nothing (every entry was its current value) and only cost a frame at the start
+			// of the fade, which showed as a small freeze while the animation itself was smooth.
 			dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(16), Step);
 		}
 
@@ -822,5 +1009,15 @@ namespace WkcCommunicator.Utils.Ui
 
 		private static string ToHex(Color color) =>
 			$"#{(int)Math.Round(color.Red * 255):X2}{(int)Math.Round(color.Green * 255):X2}{(int)Math.Round(color.Blue * 255):X2}";
+
+		public static void ResetColorState()
+		{
+			switch(AppPreference.Current.ThemeSource)
+			{
+				case ThemeColorSource.Default: UseDefault(); break;
+				case ThemeColorSource.Wallpaper: UseWallpaper(); break;
+				case ThemeColorSource.Seed: UseSeed(Color.FromUint(AppPreference.Current.ThemeSeed)); break;
+			}
+		}
 	}
 }

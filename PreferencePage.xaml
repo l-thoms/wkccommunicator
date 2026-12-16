@@ -101,7 +101,7 @@
 										<controls:TintedImage utils:IconImage.Name="dashboard_customize" Style="{DynamicResource ImageIconInset}"/>
 										<Label Text="{Static res:AppResources.PreferencePage_CustomColor}" Style="{DynamicResource LabelItems}"/>
 									</HorizontalStackLayout>
-									<Grid RowDefinitions="*,*" ColumnDefinitions="*,*,*" RowSpacing="12" ColumnSpacing="12" HeightRequest="180" x:Name="ColorPresetsGrid">
+									<Grid RowDefinitions="*,*" ColumnDefinitions="*,*,*" RowSpacing="12" ColumnSpacing="12" HeightRequest="120" x:Name="ColorPresetsGrid">
 										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="0" Grid.Column="0">
 											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
@@ -122,7 +122,7 @@
 											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
 										</Border>
-										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="2">
+										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="2" x:Name="CustomColorBorder">
 											<Grid>
 												<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
 												Clicked="CustomColorButton_Clicked" x:Name="CustomColorButton"/>
@@ -131,7 +131,23 @@
 											</Grid>
 										</Border>
 									</Grid>
+									<Border x:Name="ColorWarningBorder" Style="{DynamicResource BorderWarning}" Margin="0, 4, 0, 0">
+										<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *">
+											<controls:TintedImage Style="{DynamicResource ImageIconWarning}" Grid.Column="0"/>
+											<Label Style="{DynamicResource LabelWarning}" Text="{Static res:AppResources.PreferencePage_ThemeColorWarning}" Grid.Column="1"/>
+										</Grid>
+									</Border>
 								</VerticalStackLayout>
+							</Border>
+							<Border Style="{DynamicResource BorderItems}">
+								<Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8">
+									<controls:TintedImage Style="{DynamicResource ImageIconInset}" Grid.Column="0" utils:IconImage.Name="auto_awesome"/>
+									<VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+										<Label Text="{Static res:AppResources.PreferencePage_FollowDeviceCardColor}" Style="{DynamicResource LabelItems}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_FollowDeviceCardColorDescription}" Style="{DynamicResource LabelItemsDescription}"/>
+									</VerticalStackLayout>
+									<Switch x:Name="FollowDeviceColorSwitch" Grid.Column="2" VerticalOptions="Center"/>
+								</Grid>
 							</Border>
 						</VerticalStackLayout>
 					</Border>

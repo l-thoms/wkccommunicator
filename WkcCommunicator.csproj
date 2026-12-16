@@ -171,6 +171,9 @@
 	  <MauiXaml Update="Controls\AppInfoView.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
+	  <MauiXaml Update="Controls\ColorPickerView.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Controls\DeviceSeparator.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>

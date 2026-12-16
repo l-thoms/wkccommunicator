@@ -171,9 +171,6 @@
   <data name="DeviceLabel_Model" xml:space="preserve">
     <value>Model</value>
   </data>
-  <data name="DeviceLabel_Cancel" xml:space="preserve">
-    <value>Cancel</value>
-  </data>
   <data name="DeviceLabel_DeleteDevice" xml:space="preserve">
     <value>Delete Device</value>
   </data>
@@ -185,9 +182,6 @@
   </data>
   <data name="PairingView_InputPassKey" xml:space="preserve">
     <value>Input Pass Key</value>
-  </data>
-  <data name="PairingView_Cancel" xml:space="preserve">
-    <value>Cancel</value>
   </data>
   <data name="MyDevicePage_Keys" xml:space="preserve">
     <value>Keys</value>
@@ -221,9 +215,6 @@
   </data>
   <data name="DeleteView_Warning" xml:space="preserve">
     <value>You’ll need to verify again after deleting. Delete it?</value>
-  </data>
-  <data name="DeleteView_Cancel" xml:space="preserve">
-    <value>Cancel</value>
   </data>
   <data name="DeleteView_Delete" xml:space="preserve">
     <value>Delete</value>
@@ -260,9 +251,6 @@
   </data>
   <data name="AppInfoView_ProjectRepository" xml:space="preserve">
     <value>Project Repository</value>
-  </data>
-  <data name="AppInfoView_OK" xml:space="preserve">
-    <value>OK</value>
   </data>
   <data name="MainPage_ChatOnly" xml:space="preserve">
     <value>Chat Only</value>
@@ -444,13 +432,31 @@
   <data name="PreferencePage_FollowDeviceCardColor" xml:space="preserve">
     <value>Follow device card color</value>
   </data>
-  <data name="PreferencePage_BrightnessReadabilityWarning" xml:space="preserve">
-    <value>Excessive or insufficient brightness of the theme color may impair readability.</value>
-  </data>
-  <data name="PreferencePage_SaturationRetintWarning" xml:space="preserve">
-    <value>Insufficient saturation may make the theme color re-tinted.</value>
-  </data>
   <data name="PreferencePage_CustomColor" xml:space="preserve">
     <value>Custom Color</value>
+  </data>
+  <data name="ColorPickerView_Name" xml:space="preserve">
+    <value>Color Picker</value>
+  </data>
+  <data name="ColorPickerView_Hue" xml:space="preserve">
+    <value>Hue</value>
+  </data>
+  <data name="ColorPickerView_Saturation" xml:space="preserve">
+    <value>Saturation</value>
+  </data>
+  <data name="ColorPickerView_Brightness" xml:space="preserve">
+    <value>Brightness</value>
+  </data>
+  <data name="Common_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="PreferencePage_ThemeColorWarning" xml:space="preserve">
+    <value>Colors that are too bright, too dark, or unsaturated may result in a significant difference between the actual application theme color and the selected one.</value>
+  </data>
+  <data name="PreferencePage_FollowDeviceCardColorDescription" xml:space="preserve">
+    <value>Switch theme color to device card color after connecting to device or starting a chat session</value>
   </data>
 </root>

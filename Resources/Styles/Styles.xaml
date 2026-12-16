@@ -333,7 +333,7 @@
 			of MAUI is a single colour per layer, which cannot express the three layers of a Material 3 switch, so
 			OnColor and ThumbColor are left alone here and the handler paints the track, the ring and the thumb.
 		-->
-		<Setter Property="MinimumHeightRequest" Value="32" />
+		<Setter Property="MinimumHeightRequest" Value="40" />
 		<Setter Property="MinimumWidthRequest" Value="52" />
 	</Style>
 
@@ -466,11 +466,15 @@
 		<Setter Property="VerticalOptions" Value="Center"/>
 	</Style>
 
-	<Style TargetType="Label" x:Key="LabelItems">
-		<Setter Property="FontFamily" Value="sans-serif-medium"/>
+	<Style TargetType="Label" x:Key="LabelItemsDescription">
 		<Setter Property="TextColor" Value="{AppThemeBinding Light={DynamicResource Neutral800}, Dark={DynamicResource Gray200}}"/>
-		<Setter Property="FontSize" Value="16"/>
+		<Setter Property="FontSize" Value="12"/>
 		<Setter Property="VerticalOptions" Value="Center"/>
+	</Style>
+
+	<Style TargetType="Label" x:Key="LabelItems" BaseResourceKey="LabelItemsDescription">
+		<Setter Property="FontFamily" Value="sans-serif-medium"/>
+		<Setter Property="FontSize" Value="16"/>
 	</Style>
 
 	<Style TargetType="Border" x:Key="BorderColorPresetsSelector">
@@ -482,6 +486,43 @@
 		<Setter Property="Stroke" Value="{DynamicResource ThemePrimary}"/>
 		<Setter Property="StrokeThickness" Value="2"/>
 		<Setter Property="Padding" Value="2"/>
+	</Style>
+
+	<Style TargetType="Label" x:Key="LabelPopupTitle">
+		<Setter Property="Padding" Value="24, 24, 24, 18"/>
+		<Setter Property="VerticalOptions" Value="Center"/>
+		<Setter Property="FontSize" Value="24"/>
+		<Setter Property="FontFamily" Value="sans-serif-medium"/>
+	</Style>
+
+	<Style TargetType="Border" x:Key="BorderWarning">
+		<Setter Property="StrokeThickness" Value="0"/>
+		<Setter Property="BackgroundColor" Value="{DynamicResource WarningContainer}"/>
+		<Setter Property="StrokeShape">
+			<Setter.Value>
+				<RoundRectangle CornerRadius="12"/>
+			</Setter.Value>
+		</Setter>
+		<Setter Property="Padding" Value="10"/>
+	</Style>
+
+	<Style TargetType="controls:TintedImage" x:Key="ImageIconWarning">
+		<Setter Property="utils:IconImage.Color" Value="#FFFFFFFF"/>
+		<Setter Property="utils:IconImage.Fill" Value="False"/>
+		<Setter Property="HeightRequest" Value="24"/>
+		<Setter Property="WidthRequest" Value="24"/>
+		<Setter Property="utils:IconImage.Size" Value="24"/>
+		<Setter Property="TintColor" Value="{DynamicResource OnWarningContainer}"/>
+		<Setter Property="VerticalOptions" Value="Center"/>
+		<Setter Property="utils:IconImage.Name" Value="error"/>
+	</Style>
+
+	<Style TargetType="Label" x:Key="LabelWarning">
+		<Setter Property="TextColor" Value="{DynamicResource OnWarningContainer}"/>
+		<Setter Property="VerticalOptions" Value="Center"/>
+		<Setter Property="LineBreakMode" Value="WordWrap"/>
+		<Setter Property="HorizontalTextAlignment" Value="Start"/>
+		<Setter Property="HorizontalOptions" Value="Fill"/>
 	</Style>
 
 </ResourceDictionary>

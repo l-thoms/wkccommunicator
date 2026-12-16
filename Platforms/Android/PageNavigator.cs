@@ -93,7 +93,6 @@ namespace WkcCommunicator
 		private LinearLayout? _root;
 		private Google.Android.Material.AppBar.MaterialToolbar? _bar;
 		private Page? _page;
-		private int _rampVersion = -1;
 
 		protected override void OnCreate(Bundle? savedInstanceState)
 		{
@@ -143,7 +142,7 @@ namespace WkcCommunicator
 			// resources instead, which are kept up to date here (see AppColors.ApplyThemeTo).
 			_page = page;
 			SyncPageThemeResource();
-			SyncPageRamps();
+			WkcCommunicator.Utils.Ui.AppColors.AttachRampTarget(page.Resources);
 			WkcCommunicator.Utils.Ui.AppColors.ApplyThemeTo(page.Resources);
 
 			AView content = page.ToPlatform(mauiContext);
@@ -188,21 +187,6 @@ namespace WkcCommunicator
 				page.Resources[key] = theme;
 		}
 
-		/// <summary>
-		/// Keeps the tone ramps (Neutral*, Gray* …) of the page in step with the scheme: they are rewritten when the
-		/// theme colour changes, and the page, not being in the tree of the application, is not told by itself.
-		/// </summary>
-		private void SyncPageRamps()
-		{
-			if (_page is not { } page)
-				return;
-
-			if (_rampVersion == WkcCommunicator.Utils.Ui.AppColors.RampVersion)
-				return;
-
-			_rampVersion = WkcCommunicator.Utils.Ui.AppColors.RampVersion;
-			WkcCommunicator.Utils.Ui.AppColors.ApplyRampsTo(page.Resources);
-		}
 
 		/// <summary>Paints the window, the title bar and its bar with the colours that are on screen now.</summary>
 		private void RepaintChrome()
@@ -215,7 +199,6 @@ namespace WkcCommunicator
 				// The page follows the same change through its own dictionary (it is not in the tree of the
 				// application, so the application cannot tell it).
 				SyncPageThemeResource();
-				SyncPageRamps();
 
 				if (_page is { } page)
 					WkcCommunicator.Utils.Ui.AppColors.ApplyThemeTo(page.Resources);

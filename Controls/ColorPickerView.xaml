@@ -1,0 +1,44 @@
+<ContentView x:Class="WkcCommunicator.Controls.ColorPickerView"
+             xmlns:res="clr-namespace:WkcCommunicator.Resources"
+			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+			 InputTransparent="False"
+			 BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
+	<ScrollView MaximumWidthRequest="480" VerticalOptions="Center">
+		<VerticalStackLayout>
+			<Label Style="{DynamicResource LabelPopupTitle}" x:Name="TitleLabel" Text="{Static res:AppResources.ColorPickerView_Name}"/>
+			<VerticalStackLayout Margin="24, 0, 24, 18">
+				<Grid RowDefinitions="Auto, Auto, Auto, Auto" ColumnDefinitions="Auto, *, Auto">
+					<Label Text="Hex" Grid.Row="0" Grid.Column="0" VerticalOptions="Center"/>
+					<Entry x:Name="ColorHexEntry" Grid.Row="0" Grid.Column="1" Margin="12, 0" TextChanged="ColorHexEntry_TextChanged"
+					VerticalOptions="Center" IsEnabled="True"/>
+					<Border Stroke="{DynamicResource ThemePrimary}" StrokeThickness="2" Padding="2" HeightRequest="48" WidthRequest="48" Grid.Column="2"
+					VerticalOptions="Center" StrokeShape="Ellipse" Grid.Row="0">
+						<Border StrokeThickness="0" x:Name="ColorViewerBorder" StrokeShape="Ellipse"/>
+					</Border>
+
+					<Label Text="{Static res:AppResources.ColorPickerView_Hue}" Grid.Row="1" Grid.Column="0" VerticalOptions="Center"/>
+					<Label Text="{Static res:AppResources.ColorPickerView_Saturation}" Grid.Row="2" Grid.Column="0" VerticalOptions="Center"/>
+					<Label Text="{Static res:AppResources.ColorPickerView_Brightness}" Grid.Row="3" Grid.Column="0" VerticalOptions="Center"/>
+
+					<Slider Margin="6, 0, 0, 0" Minimum="0" Maximum="360" x:Name="HueSlider" Grid.Row="1" Grid.Column="1" ValueChanged="Slider_ValueChanged" VerticalOptions="Center"/>
+					<Slider Margin="6, 0, 0, 0" Minimum="0" Maximum="100" x:Name="SaturationSlider" Grid.Row="2" Grid.Column="1" ValueChanged="Slider_ValueChanged" VerticalOptions="Center"/>
+					<Slider Margin="6, 0, 0, 0" Minimum="0" Maximum="100" x:Name="BrightnessSlider" Grid.Row="3" Grid.Column="1" ValueChanged="Slider_ValueChanged" VerticalOptions="Center"/>
+
+					<Label Text="{Binding Source={x:Reference HueSlider}, Path=Value, StringFormat='{0:F0}'}" Grid.Row="1" Grid.Column="2"
+					VerticalOptions="Center" HorizontalOptions="End" HorizontalTextAlignment="End" Margin="4, 0"/>
+					<Label Text="{Binding Source={x:Reference SaturationSlider}, Path=Value, StringFormat='{0:F0}'}" Grid.Row="2" Grid.Column="2"
+					VerticalOptions="Center" HorizontalOptions="End" HorizontalTextAlignment="End" Margin="4, 0"/>
+					<Label Text="{Binding Source={x:Reference BrightnessSlider}, Path=Value, StringFormat='{0:F0}'}" Grid.Row="3" Grid.Column="2"
+					VerticalOptions="Center" HorizontalOptions="End" HorizontalTextAlignment="End" Margin="4, 0"/>
+				</Grid>
+				<FlexLayout Wrap="Wrap" JustifyContent="End" HorizontalOptions="End" Margin="0, 12, 0, 0" AlignItems="End">
+					<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{DynamicResource ThemePrimary}"
+					Text="{Static res:AppResources.Common_Cancel}" Clicked="CancelButton_Clicked" Padding="16, 0" Margin="0, 0, 0, 4"
+					MinimumHeightRequest="40" />
+					<Button MinimumHeightRequest="40" CornerRadius="48" Padding="24, 0" Margin="0,0,0,4"
+					Text="{Static res:AppResources.Common_Ok}" Clicked="OkButton_Clicked"/>
+				</FlexLayout>
+			</VerticalStackLayout>
+		</VerticalStackLayout>
+	</ScrollView>
+</ContentView>

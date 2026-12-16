@@ -61,6 +61,15 @@ namespace WkcCommunicator.Controls
 			// the box is painted once more after the layout, when nothing else touches the view any more.
 			Apply(view);
 			view.Post(() => Apply(view));
+
+			// MAUI creates the field with FocusableInTouchMode off: in touch mode a tap only clicked it and never
+			// moved the focus to it, so the keyboard did not open and the text could not be edited. A field is
+			// operated by touch, so it has to take the focus that way.
+			if (view is EditText edit)
+			{
+				edit.Focusable = true;
+				edit.FocusableInTouchMode = true;
+			}
 		}
 
 		private static void OnColorsChanged(object? sender, EventArgs e)

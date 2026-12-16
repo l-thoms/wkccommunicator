@@ -19,6 +19,9 @@ namespace WkcCommunicator
 		// The view of each destination, created once and kept for the life of the window.
 		private readonly ContentView[] _views;
 
+		/// <summary>The index of the page that shows the chat.</summary>
+		public const int ChatIndex = 1;
+
 		private int _selectedIndex;
 
 		// The shape the chrome was last laid out for, so the page is measured again only when it changes.
@@ -80,6 +83,8 @@ namespace WkcCommunicator
 			if (Application.Current is { } application)
 				application.RequestedThemeChanged += (_, _) => ApplyTheme();
 
+			DeviceThemeFollow.EnsureAttached();
+
 			Select(0);
 			if (DateTime.Now - AppPreference.Current.SkipCheckUpdateTime < TimeSpan.FromDays(7))
 				CheckUpdate();
@@ -122,6 +127,10 @@ namespace WkcCommunicator
 			// navigation event of a page used to do.
 			if (_views[index] is MainPage shown)
 				shown.OnShown();
+
+			// A chat follows the chat device's colour only while the chat page is on screen; every other page
+			// follows the connected device (or the theme of the preferences).
+			DeviceThemeFollow.Refresh();
 		}
 
 		/// <summary>Shows the custom tab bar in a tall window and the rail in a wide one.</summary>

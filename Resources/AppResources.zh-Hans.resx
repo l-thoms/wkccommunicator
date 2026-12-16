@@ -171,9 +171,6 @@
   <data name="DeviceLabel_Model" xml:space="preserve">
     <value>设备型号</value>
   </data>
-  <data name="DeviceLabel_Cancel" xml:space="preserve">
-    <value>取消</value>
-  </data>
   <data name="DeviceLabel_DeleteDevice" xml:space="preserve">
     <value>删除设备</value>
   </data>
@@ -185,9 +182,6 @@
   </data>
   <data name="PairingView_InputPassKey" xml:space="preserve">
     <value>请输入验证码</value>
-  </data>
-  <data name="PairingView_Cancel" xml:space="preserve">
-    <value>取消</value>
   </data>
   <data name="MyDevicePage_Keys" xml:space="preserve">
     <value>功能键</value>
@@ -221,9 +215,6 @@
   </data>
   <data name="DeleteView_Warning" xml:space="preserve">
     <value>删除后需要重新验证。是否删除？</value>
-  </data>
-  <data name="DeleteView_Cancel" xml:space="preserve">
-    <value>取消</value>
   </data>
   <data name="DeleteView_Delete" xml:space="preserve">
     <value>删除</value>
@@ -260,9 +251,6 @@
   </data>
   <data name="AppInfoView_ProjectRepository" xml:space="preserve">
     <value>项目地址</value>
-  </data>
-  <data name="AppInfoView_OK" xml:space="preserve">
-    <value>确认</value>
   </data>
   <data name="MainPage_ChatOnly" xml:space="preserve">
     <value>仅对话</value>
@@ -444,13 +432,31 @@
   <data name="PreferencePage_FollowDeviceCardColor" xml:space="preserve">
     <value>跟随设备卡片颜色</value>
   </data>
-  <data name="PreferencePage_BrightnessReadabilityWarning" xml:space="preserve">
-    <value>主题色过亮或过暗可能会带来可读性问题。</value>
-  </data>
-  <data name="PreferencePage_SaturationRetintWarning" xml:space="preserve">
-    <value>饱和度设置过低可能会导致主题色产生其他色调。</value>
-  </data>
   <data name="PreferencePage_CustomColor" xml:space="preserve">
     <value>自定义颜色</value>
+  </data>
+  <data name="ColorPickerView_Name" xml:space="preserve">
+    <value>取色器</value>
+  </data>
+  <data name="ColorPickerView_Hue" xml:space="preserve">
+    <value>色相</value>
+  </data>
+  <data name="ColorPickerView_Saturation" xml:space="preserve">
+    <value>饱和度</value>
+  </data>
+  <data name="ColorPickerView_Brightness" xml:space="preserve">
+    <value>明度</value>
+  </data>
+  <data name="Common_Ok" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="PreferencePage_ThemeColorWarning" xml:space="preserve">
+    <value>颜色过亮、过暗或过灰可能会导致应用实际主题色与选用颜色有较大差别。</value>
+  </data>
+  <data name="PreferencePage_FollowDeviceCardColorDescription" xml:space="preserve">
+    <value>连接设备或开启对话后，将应用主题色自动切换至设备卡片颜色</value>
   </data>
 </root>

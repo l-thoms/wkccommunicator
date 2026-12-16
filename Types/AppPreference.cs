@@ -120,8 +120,6 @@ namespace WkcCommunicator.Types
 		/// <summary>Raised when the colour scheme changed.</summary>
 		public event EventHandler? ThemeChanged;
 
-		private static AppPreference? _current = null;
-
 		/// <summary>Public so the serializer can rebuild the instance of <see cref="Current"/>; it is only created there.</summary>
 		public AppPreference()
 		{
@@ -132,21 +130,21 @@ namespace WkcCommunicator.Types
 		{
 			get
 			{
-				if (_current == null)
+				if (field == null)
 				{
 					AppPreference? deserialized = null;
 					try
 					{
-						JsonSerializer.Deserialize<AppPreference>(Preferences.Get("AppPreference", "{}"));
+						deserialized = JsonSerializer.Deserialize<AppPreference>(Preferences.Get("AppPreference", "{}"));
 					}
-					catch
+					catch (Exception ex)
 					{
-						Debug.WriteLine("Failed to deserialize preference");
+						Debug.WriteLine($"Failed to deserialize preference, reason: {ex.Message}");
 					}
-					_current = deserialized ?? new AppPreference();
+					field = deserialized ?? new AppPreference();
 				}
 
-				return _current;
+				return field;
 			}
 		}
 
@@ -230,7 +228,7 @@ namespace WkcCommunicator.Types
 			}
 		} = ThemeColorSource.Default;
 
-		/// <summary>The colour a seed scheme is generated from, as "#RRGGBB", or empty.</summary>
+		/// <summary>The colour a seed scheme is generated from, as opaque ARGB; kept when another source is chosen.</summary>
 		public uint ThemeSeed
 		{
 			get => field; set
@@ -242,6 +240,28 @@ namespace WkcCommunicator.Types
 				Commit(PreferenceArea.Theme);
 			}
 		} = ColorSpaces.ColorPresets[0].ToUint();
+
+		public uint CustomColorSeed
+		{
+			get => field; set
+			{
+				if (field == value)
+					return;
+
+				field = value;
+				Save();
+			}
+		} = ColorSpaces.ColorPresets[5].ToUint();
+
+		public bool ThemeFollowDevices
+		{
+			get => field; set
+			{
+				if (field == value) return;
+				field = value;
+				Commit(PreferenceArea.Theme);
+			}
+		} = false;
 
 		/// <summary>
 		/// No more than once every minute for every two queries.

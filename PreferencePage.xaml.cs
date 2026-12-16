@@ -27,7 +27,6 @@ public partial class PreferencePage : ContentPage
 				await CloseAsync();
 			}),
 		});
-		LoadPresets();
 	}
 	private static async Task CloseAsync()
 	{
@@ -116,10 +115,7 @@ public partial class PreferencePage : ContentPage
 		{
 			GetControlFromIndex<CheckBoxWithText>(CardElementsLayout, (int)element)?.IsChecked = true;
 		}
-	}
 
-	void LoadPresets()
-	{
 		ThemeSegmentedControl.AddRange([
 			AppResources.PreferencePage_FollowSystem,
 			AppResources.PreferencePage_Light,
@@ -141,13 +137,13 @@ public partial class PreferencePage : ContentPage
 		ColorCustomizationBorder.IsVisible = AppPreference.Current.ThemeSource == ThemeColorSource.Seed;
 		ThemeColorSegmentedControl.SelectedIndexChanged += (_, _) =>
 		{
-			AppPreference.Current.ThemeSource = (ThemeColorSource)ThemeColorSegmentedControl.SelectedIndex;
 			switch (ThemeColorSegmentedControl.SelectedIndex)
 			{
 				case 0: AppColors.UseDefault(); break;
 				case 1: AppColors.UseWallpaper(); break;
 				case 2: AppColors.UseSeed(Color.FromUint(AppPreference.Current.ThemeSeed)); break;
 			}
+			AppPreference.Current.ThemeSource = (ThemeColorSource)ThemeColorSegmentedControl.SelectedIndex;
 			ColorCustomizationBorder.IsVisible = AppPreference.Current.ThemeSource == ThemeColorSource.Seed;
 		};
 
@@ -180,13 +176,23 @@ public partial class PreferencePage : ContentPage
 		}
 
 		SetCustomColorSign();
+
+		FollowDeviceColorSwitch.IsToggled = AppPreference.Current.ThemeFollowDevices;
+		FollowDeviceColorSwitch.Toggled += FollowDeviceColorSwitch_Toggled;
+	}
+
+	private void FollowDeviceColorSwitch_Toggled(object? sender, ToggledEventArgs e)
+	{
+		AppPreference.Current.ThemeFollowDevices = FollowDeviceColorSwitch.IsToggled;
+		DeviceThemeFollow.Refresh();
 	}
 
 	private void SetCustomColorSign()
 	{
-		var color = Color.FromUint(AppPreference.Current.ThemeSeed);
+		var color = Color.FromUint(AppPreference.Current.CustomColorSeed);
 		CustomColorButton.BackgroundColor = color;
 		CustomColorAddSign.SetValue(TintedImage.TintColorProperty, color.GetLuma() > 0.5 ? Colors.Black : Colors.White);
+		ColorWarningBorder.IsVisible = color.GetLuma() is > 0.8f or < 0.2f || color.GetSaturation() < 0.2;
 	}
 
 	private void ColorPresetsSelectorButton_Clicked(object sender, EventArgs e)
@@ -209,11 +215,26 @@ public partial class PreferencePage : ContentPage
 			}
 		}
 		border.StrokeThickness = 2;
-		
+		ColorWarningBorder.IsVisible = false;
 	}
 
-	private void CustomColorButton_Clicked(object sender, EventArgs e)
+	private async void CustomColorButton_Clicked(object sender, EventArgs e)
 	{
-
+		var colorPicker = new ColorPickerView();
+		await colorPicker.ShowAsync(this, Color.FromUint(AppPreference.Current.CustomColorSeed));
+		if (colorPicker.Color != null)
+		{
+			CustomColorButton.BackgroundColor = colorPicker.Color;
+			AppPreference.Current.ThemeSeed = AppPreference.Current.CustomColorSeed = colorPicker.Color.ToUint();
+			AppColors.UseSeed(colorPicker.Color);
+			foreach(var control in ColorPresetsGrid)
+			{
+				if (control is Border border)
+					border.StrokeThickness = 0;
+			}
+			CustomColorBorder.StrokeThickness = 2;
+			SetCustomColorSign();
+		}
+		colorPicker.DisconnectHandlers();
 	}
 }

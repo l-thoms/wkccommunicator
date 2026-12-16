@@ -97,15 +97,6 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 OK 的本地化字符串。
-        /// </summary>
-        internal static string AppInfoView_OK {
-            get {
-                return ResourceManager.GetString("AppInfoView_OK", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   查找类似 Project Repository 的本地化字符串。
         /// </summary>
         internal static string AppInfoView_ProjectRepository {
@@ -241,11 +232,56 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Brightness 的本地化字符串。
+        /// </summary>
+        internal static string ColorPickerView_Brightness {
+            get {
+                return ResourceManager.GetString("ColorPickerView_Brightness", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Hue 的本地化字符串。
+        /// </summary>
+        internal static string ColorPickerView_Hue {
+            get {
+                return ResourceManager.GetString("ColorPickerView_Hue", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Color Picker 的本地化字符串。
+        /// </summary>
+        internal static string ColorPickerView_Name {
+            get {
+                return ResourceManager.GetString("ColorPickerView_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Saturation 的本地化字符串。
+        /// </summary>
+        internal static string ColorPickerView_Saturation {
+            get {
+                return ResourceManager.GetString("ColorPickerView_Saturation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Cancel 的本地化字符串。
         /// </summary>
-        internal static string DeleteView_Cancel {
+        internal static string Common_Cancel {
             get {
-                return ResourceManager.GetString("DeleteView_Cancel", resourceCulture);
+                return ResourceManager.GetString("Common_Cancel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 OK 的本地化字符串。
+        /// </summary>
+        internal static string Common_Ok {
+            get {
+                return ResourceManager.GetString("Common_Ok", resourceCulture);
             }
         }
         
@@ -264,15 +300,6 @@ namespace WkcCommunicator.Resources {
         internal static string DeleteView_Warning {
             get {
                 return ResourceManager.GetString("DeleteView_Warning", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Cancel 的本地化字符串。
-        /// </summary>
-        internal static string DeviceLabel_Cancel {
-            get {
-                return ResourceManager.GetString("DeviceLabel_Cancel", resourceCulture);
             }
         }
         
@@ -772,15 +799,6 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Cancel 的本地化字符串。
-        /// </summary>
-        internal static string PairingView_Cancel {
-            get {
-                return ResourceManager.GetString("PairingView_Cancel", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   查找类似 Input Pass Key 的本地化字符串。
         /// </summary>
         internal static string PairingView_InputPassKey {
@@ -795,15 +813,6 @@ namespace WkcCommunicator.Resources {
         internal static string PreferencePage_Appearance {
             get {
                 return ResourceManager.GetString("PreferencePage_Appearance", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   查找类似 Excessive or insufficient brightness of the theme color may impair readability. 的本地化字符串。
-        /// </summary>
-        internal static string PreferencePage_BrightnessReadabilityWarning {
-            get {
-                return ResourceManager.GetString("PreferencePage_BrightnessReadabilityWarning", resourceCulture);
             }
         }
         
@@ -916,6 +925,15 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Switch theme color to device card color after connecting to device or starting a chat session 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_FollowDeviceCardColorDescription {
+            get {
+                return ResourceManager.GetString("PreferencePage_FollowDeviceCardColorDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 System 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_FollowSystem {
@@ -988,20 +1006,20 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Insufficient saturation may make the theme color re-tinted. 的本地化字符串。
-        /// </summary>
-        internal static string PreferencePage_SaturationRetintWarning {
-            get {
-                return ResourceManager.GetString("PreferencePage_SaturationRetintWarning", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   查找类似 Theme Color 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_ThemeColor {
             get {
                 return ResourceManager.GetString("PreferencePage_ThemeColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Colors that are too bright, too dark, or unsaturated may result in a significant difference between the actual application theme color and the selected one. 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_ThemeColorWarning {
+            get {
+                return ResourceManager.GetString("PreferencePage_ThemeColorWarning", resourceCulture);
             }
         }
         
