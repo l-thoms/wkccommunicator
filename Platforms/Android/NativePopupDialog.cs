@@ -118,6 +118,9 @@ namespace WkcCommunicator.Platforms.Android
 			{
 				window.SetWindowAnimations(0);
 				window.SetLayout(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent);
+				// The widgets of the popup (fields, switches) belong to the activity in front even though their
+				// window is a dialog of its own; the themed handlers repaint this window together with it.
+				WkcCommunicator.Controls.ThemedHandlers.SetOverlayRoot(window.DecorView);
 			}
 
 			Current = this;
@@ -154,7 +157,10 @@ namespace WkcCommunicator.Platforms.Android
 			base.OnDismiss(dialog);
 
 			if (ReferenceEquals(Current, this))
+			{
 				Current = null;
+				WkcCommunicator.Controls.ThemedHandlers.SetOverlayRoot(null);
+			}
 
 			Dismissed?.Invoke(this, EventArgs.Empty);
 		}

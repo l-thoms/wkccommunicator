@@ -8,65 +8,64 @@
              xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 	<ScrollView>
 		<VerticalStackLayout MaximumWidthRequest="800">
-			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
-			BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-				<Border.StrokeShape>
-					<RoundRectangle CornerRadius="12"/>
-				</Border.StrokeShape>
-				<VerticalStackLayout Spacing="12" x:Name="AppearanceLayout">
-					<Label Text="{x:Static res:AppResources.PreferencePage_DeviceViewAppearance}"
-						TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-					<RadioButton CheckedChanged="AppearanceChanged" x:Name="CardRadioButton" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Card}"/>
-					<RadioButton CheckedChanged="AppearanceChanged" x:Name="ClassicRadioButton" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Classic}"/>
+			<Border x:Name="CardRelatedBorder"
+			Style="{DynamicResource BorderCollectionsOuter}" Margin="24, 0, 24, 24">
+				<VerticalStackLayout Spacing="12">
+					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
+						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="view_day" Style="{DynamicResource ImageIconInsetTitle}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.PreferencePage_DeviceViewAppearance}"/>
+					</HorizontalStackLayout>
+
+					<Border Style="{DynamicResource BorderCollectionsInner}">
+						<VerticalStackLayout Spacing="2">
+							<Border Style="{DynamicResource BorderItems}">
+								<Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8">
+									<controls:TintedImage Style="{DynamicResource ImageIconInset}" Grid.Column="0" utils:IconImage.Name="id_card"/>
+									<VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+										<Label Text="{Static res:AppResources.PreferencePage_EnableCardView}" Style="{DynamicResource LabelItems}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_EnableCardViewDescription}" Style="{DynamicResource LabelItemsDescription}"/>
+									</VerticalStackLayout>
+									<Switch x:Name="DeviceAppearanceSwitch" Grid.Column="2" VerticalOptions="Center"/>
+								</Grid>
+							</Border>
+
+							<Border Style="{DynamicResource BorderItems}" IsVisible="{Binding Source={x:Reference DeviceAppearanceSwitch}, Path=IsToggled}">
+								<VerticalStackLayout Spacing="8">
+									<HorizontalStackLayout Spacing="8">
+										<controls:TintedImage utils:IconImage.Name="title" Style="{DynamicResource ImageIconInset}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_CardTitle}" Style="{DynamicResource LabelItems}"/>
+									</HorizontalStackLayout>
+									<controls:SegmentedControl x:Name="CardTitleSegmentedControl"/>
+								</VerticalStackLayout>
+							</Border>
+
+							<Border Style="{DynamicResource BorderItems}" IsVisible="{Binding Source={x:Reference DeviceAppearanceSwitch}, Path=IsToggled}">
+								<VerticalStackLayout Spacing="0" x:Name="CardElementsLayout">
+									<HorizontalStackLayout Spacing="8">
+										<controls:TintedImage utils:IconImage.Name="format_image_left" Style="{DynamicResource ImageIconInset}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_CardInformation}" Style="{DynamicResource LabelItems}"/>
+									</HorizontalStackLayout>
+									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_DeviceName}"/>
+									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
+									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Character}"/>
+									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Manufacturer}"/>
+									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_PersonalSignature}"/>
+								</VerticalStackLayout>
+							</Border>
+
+							<Border Style="{DynamicResource BorderItems}" IsVisible="{Binding Source={x:Reference DeviceAppearanceSwitch}, Path=IsToggled}">
+								<VerticalStackLayout Spacing="8" x:Name="CardTitleLayout">
+									<HorizontalStackLayout Spacing="8">
+										<controls:TintedImage utils:IconImage.Name="image" Style="{DynamicResource ImageIconInset}"/>
+										<Label Text="{Static res:AppResources.PreferencePage_CardImageStyle}" Style="{DynamicResource LabelItems}"/>
+									</HorizontalStackLayout>
+									<controls:SegmentedControl x:Name="CardImageStyleSegmentedControl"/>
+								</VerticalStackLayout>
+							</Border>
+						</VerticalStackLayout>
+					</Border>
 				</VerticalStackLayout>
 			</Border>
-
-			<VerticalStackLayout x:Name="CardRelatedLayout" BindingContext="CardRadioButton" IsVisible="{Binding IsChecked, Source={x:Reference CardRadioButton}}">
-				<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
-				BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-					<Border.StrokeShape>
-						<RoundRectangle CornerRadius="12"/>
-					</Border.StrokeShape>
-					<VerticalStackLayout Spacing="12" x:Name="CardTitleLayout">
-						<Label Text="{x:Static res:AppResources.PreferencePage_CardTitle}"
-							TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-						<RadioButton CheckedChanged="CardTitleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.DeviceLabel_DeviceName}"/>
-						<RadioButton CheckedChanged="CardTitleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
-						<RadioButton CheckedChanged="CardTitleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.DeviceSettingsPage_Character}"/>
-					</VerticalStackLayout>
-				</Border>
-
-				<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
-				BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-					<Border.StrokeShape>
-						<RoundRectangle CornerRadius="12"/>
-					</Border.StrokeShape>
-					<VerticalStackLayout Spacing="0" x:Name="CardElementsLayout">
-						<Label Text="{x:Static res:AppResources.PreferencePage_CardInformation}"
-							TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_DeviceName}"/>
-						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
-						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Character}"/>
-						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Manufacturer}"/>
-						<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_PersonalSignature}"/>
-					</VerticalStackLayout>
-				</Border>
-
-				<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
-				BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-					<Border.StrokeShape>
-						<RoundRectangle CornerRadius="12"/>
-					</Border.StrokeShape>
-					<VerticalStackLayout Spacing="12" x:Name="CardStyleLayout">
-						<Label Text="{x:Static res:AppResources.PreferencePage_CardImageStyle}"
-							TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Half}"/>
-						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Full}"/>
-						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_ImageOnly}"/>
-						<RadioButton CheckedChanged="CardStyleChanged" BackgroundColor="Transparent" Content="{x:Static res:AppResources.PreferencePage_Head}"/>
-					</VerticalStackLayout>
-				</Border>
-			</VerticalStackLayout>
 
 			<Border Margin="24, 0, 24, 24" Style="{DynamicResource BorderCollectionsOuter}">
 				<VerticalStackLayout Spacing="12">
@@ -107,24 +106,24 @@
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
 										</Border>
 										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="0" Grid.Column="1">
-											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
 										</Border>
 										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="0" Grid.Column="2">
-											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
 										</Border>
 										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="0">
-											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
 										</Border>
 										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="1">
-											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+											<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
 											Clicked="ColorPresetsSelectorButton_Clicked"/>
 										</Border>
 										<Border Style="{DynamicResource BorderColorPresetsSelector}" Grid.Row="1" Grid.Column="2" x:Name="CustomColorBorder">
 											<Grid>
-												<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10" 
+												<controls:UnaccentedButton HorizontalOptions="Fill" VerticalOptions="Fill" CornerRadius="10"
 												Clicked="CustomColorButton_Clicked" x:Name="CustomColorButton"/>
 												<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="add" HeightRequest="30" WidthRequest="30"
 												utils:IconImage.Size="30" x:Name="CustomColorAddSign" InputTransparent="True" Opacity="0.8"/>
@@ -155,7 +154,7 @@
 				</VerticalStackLayout>
 			</Border>
 
-			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0" 
+			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0"
 			BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
 				<Border.StrokeShape>
 					<RoundRectangle CornerRadius="12"/>

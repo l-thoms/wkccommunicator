@@ -74,8 +74,13 @@ public partial class SegmentedControl : ContentView, IList<string>
 	private Grid CreateItem(string item)
 	{
 		Grid itemGrid = new Grid() { VerticalOptions = LayoutOptions.Fill };
-		Button itemButtonTonal = new UnaccentedButton() { Text = item, VerticalOptions = LayoutOptions.Fill, CornerRadius = 8 };
-		Button itemButtonSelected = new Button { Text = item , VerticalOptions = LayoutOptions.Fill };
+		Button itemButtonTonal = new UnaccentedButton() { Text = item, VerticalOptions = LayoutOptions.Fill, CornerRadius = 8, Padding = 0 };
+		Button itemButtonSelected = new Button { Text = item , VerticalOptions = LayoutOptions.Fill, Padding = 0 };
+		itemButtonTonal.MaximumHeightRequest = itemButtonTonal.MinimumHeightRequest;
+		itemButtonSelected.MaximumHeightRequest = itemButtonSelected.MinimumHeightRequest;
+		itemButtonTonal.LineBreakMode = itemButtonSelected.LineBreakMode = LineBreakMode.TailTruncation;
+		itemButtonTonal.SetDynamicResource(BackgroundColorProperty, "ThemeSurfaceContainer");
+
 		itemGrid.Add(itemButtonTonal);
 		itemGrid.Add(itemButtonSelected);
 

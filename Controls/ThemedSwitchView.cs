@@ -245,7 +245,13 @@ namespace WkcCommunicator.Controls
 			base.OnDetachedFromWindow();
 		}
 
-		private void OnColorsChanged(object? sender, EventArgs e) => Invalidate();
+		private void OnColorsChanged(object? sender, EventArgs e)
+		{
+			if (!ThemedHandlers.IsInActiveActivity(this))
+				return;
+
+			Invalidate();
+		}
 
 		private void AnimateTo(float target)
 		{

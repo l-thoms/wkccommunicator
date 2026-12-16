@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 
 namespace WkcCommunicator.Utils.Ui
 {
@@ -77,12 +77,8 @@ namespace WkcCommunicator.Utils.Ui
 		{
 			try
 			{
-				if (Application.Current?.Resources is { } resources)
-				{
-					string key = Application.Current.RequestedTheme == AppTheme.Dark ? darkKey : lightKey;
-					if (Find(resources, key) is { } color)
-						return color;
-				}
+				if (AppColors.CurrentPaletteColor(lightKey, darkKey) is { } color)
+					return color;
 			}
 			catch (Exception ex)
 			{
@@ -90,21 +86,6 @@ namespace WkcCommunicator.Utils.Ui
 			}
 
 			return fallback;
-		}
-
-		/// <summary>The colour with <paramref name="key"/>, in the dictionary or in one it merges.</summary>
-		private static Color? Find(ResourceDictionary dictionary, string key)
-		{
-			if (dictionary.TryGetValue(key, out object? value) && value is Color color)
-				return color;
-
-			foreach (ResourceDictionary merged in dictionary.MergedDictionaries)
-			{
-				if (Find(merged, key) is { } found)
-					return found;
-			}
-
-			return null;
 		}
 	}
 }

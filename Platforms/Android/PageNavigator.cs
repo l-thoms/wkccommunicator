@@ -109,6 +109,13 @@ namespace WkcCommunicator
 				return;
 			}
 
+			// The page window is now the activity in front: the page gets the colours of the scheme in its own
+			// resources (the main activity keeps its own resources until it comes back and switches without a
+			// fade), and only the keys its view tree follows take part in a later fade.
+			_page = page;
+			SyncPageThemeResource();
+			WkcCommunicator.Utils.Ui.AppColors.SetActivePage(page, page.Resources);
+
 			Android.Graphics.Color surface = WkcCommunicator.Utils.Ui.ThemePalette.Surface.ToPlatform();
 			Android.Graphics.Color title = WkcCommunicator.Utils.Ui.ThemePalette.TitleText.ToPlatform();
 			_statusBarHeight = StatusBarHeight;
@@ -137,14 +144,6 @@ namespace WkcCommunicator
 			bar.SetNavigationOnClickListener(new ToolbarBack(this));
 			root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
-			// The page is not a child of the window of the application, so it does not hear the changes of the
-			// resources of the application; it carries the colours of the mode that is on screen in its own
-			// resources instead, which are kept up to date here (see AppColors.ApplyThemeTo).
-			_page = page;
-			SyncPageThemeResource();
-			WkcCommunicator.Utils.Ui.AppColors.AttachRampTarget(page.Resources);
-			WkcCommunicator.Utils.Ui.AppColors.ApplyThemeTo(page.Resources);
-
 			AView content = page.ToPlatform(mauiContext);
 			if (content.Parent != null)
 				content.RemoveFromParent();
@@ -157,17 +156,43 @@ namespace WkcCommunicator
 				application.RequestedThemeChanged += OnRequestedThemeChanged;
 		}
 
+		protected override void OnResume()
+		{
+			base.OnResume();
+
+			// The window may come back from behind (a dialog or the background); it becomes the activity in front
+			// again and is brought to the scheme target at once, without a fade.
+			if (_page is { } page)
+				WkcCommunicator.Utils.Ui.AppColors.SetActivePage(page, page.Resources);
+		}
+
 		protected override void OnDestroy()
 		{
 			WkcCommunicator.Utils.Ui.AppColors.Changed -= OnColorsChanged;
 			if (Microsoft.Maui.Controls.Application.Current is { } application)
 				application.RequestedThemeChanged -= OnRequestedThemeChanged;
+			if (_page is { } page)
+				WkcCommunicator.Utils.Ui.AppColors.ClearActivePage(page);
 			base.OnDestroy();
 		}
 
-		private void OnColorsChanged(object? sender, EventArgs e) => RepaintChrome();
+		private bool IsInFront() =>
+			(_page is not null && WkcCommunicator.Utils.Ui.AppColors.IsActivePage(_page))
+			|| ReferenceEquals(Microsoft.Maui.ApplicationModel.Platform.CurrentActivity, this);
 
-		private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) => RepaintChrome();
+		private void OnColorsChanged(object? sender, EventArgs e)
+		{
+			if (!IsInFront())
+				return;
+
+			RepaintChrome();
+		}
+
+		private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e)
+		{
+			if (IsInFront())
+				RepaintChrome();
+		}
 
 		/// <summary>
 		/// Gives the page the theme of the application in its own resources: the page is not a child of the window of
@@ -197,11 +222,9 @@ namespace WkcCommunicator
 				Android.Graphics.Color title = WkcCommunicator.Utils.Ui.ThemePalette.TitleText.ToPlatform();
 
 				// The page follows the same change through its own dictionary (it is not in the tree of the
-				// application, so the application cannot tell it).
+				// application, so the application cannot tell it); its resources were written by the fade (or at
+				// once when the window came to the front), so only the bar of the window is painted here.
 				SyncPageThemeResource();
-
-				if (_page is { } page)
-					WkcCommunicator.Utils.Ui.AppColors.ApplyThemeTo(page.Resources);
 
 				Window?.SetStatusBarColor(surface);
 				Window?.DecorView?.SetBackgroundColor(surface);

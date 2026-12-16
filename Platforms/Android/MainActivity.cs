@@ -279,12 +279,31 @@ namespace WkcCommunicator
             });
         }
 
-        private void OnColorsChanged(object? sender, EventArgs e) =>
+        private void OnColorsChanged(object? sender, EventArgs e)
+        {
+            bool inFront = RootPage.Current is { } root && AppColors.IsActivePage(root);
+
+            if (!inFront)
+            {
+                try
+                {
+                    inFront = ReferenceEquals(Microsoft.Maui.ApplicationModel.Platform.CurrentActivity, this);
+                }
+                catch
+                {
+                    // No activity yet: nothing to repaint.
+                }
+            }
+
+            if (!inFront)
+                return;
+
             Window?.DecorView?.Post(() =>
             {
                 ApplyStatusBarBand();
                 RepaintWindowStatusBar();
             });
+        }
         /// <summary>Repaints the status bar of the MAUI window with the colours that are on screen.</summary>
         private static void RepaintWindowStatusBar()
         {
@@ -317,6 +336,10 @@ namespace WkcCommunicator
 
         internal void RefreshStatusBar()
         {
+            // The main page comes back to the front: its colours are brought to the target without a fade (they
+            // may have gone ahead while the preference page covered it), and its chrome repaints once.
+            RootPage.Current?.OnActivityResumed();
+
             // A popup of the previous window cannot be used after the activity comes back.
             _ = WkcCommunicator.Utils.Ui.PopupPresenter.DismissForBackgroundAsync();
 

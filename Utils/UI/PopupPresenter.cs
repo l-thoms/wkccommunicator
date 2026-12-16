@@ -56,6 +56,12 @@ namespace WkcCommunicator.Utils.Ui
 				}
 
 				View surface = CreateSurface(content);
+
+				// The popup is not a child of the page (it lives in a dialog window of the activity in front):
+				// its tree gets the colours that are on screen now in its own resources and follows the fade of
+				// the active page while it is open.
+				AppColors.AttachDetachedTree(surface);
+
 				var platformView = surface.ToPlatform(context);
 
 				var dialog = new NativePopupDialog { ContentView = platformView };
@@ -134,6 +140,7 @@ namespace WkcCommunicator.Utils.Ui
 			NativePopupDialog? dialog = s_dialog;
 			s_dialog = null;
 			s_hostPage = null;
+			AppColors.ClearDetachedTrees();
 
 			(dialog ?? NativePopupDialog.Current)?.DismissNow();
 			return Task.CompletedTask;
@@ -181,6 +188,7 @@ namespace WkcCommunicator.Utils.Ui
 		{
 			s_dialog = null;
 			s_hostPage = null;
+			AppColors.ClearDetachedTrees();
 		}
 	}
 }

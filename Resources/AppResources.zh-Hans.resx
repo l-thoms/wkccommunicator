@@ -285,9 +285,6 @@
   <data name="DeviceLabel_Open" xml:space="preserve">
     <value>开放</value>
   </data>
-  <data name="PreferencePage_DeviceViewAppearance" xml:space="preserve">
-    <value>设备列表视图</value>
-  </data>
   <data name="PreferencePage_Classic" xml:space="preserve">
     <value>经典</value>
   </data>
@@ -310,10 +307,10 @@
     <value>卡片背景图片样式</value>
   </data>
   <data name="PreferencePage_Half" xml:space="preserve">
-    <value>半张卡片</value>
+    <value>半张</value>
   </data>
   <data name="PreferencePage_Full" xml:space="preserve">
-    <value>整张卡片</value>
+    <value>整张</value>
   </data>
   <data name="PreferencePage_ImageOnly" xml:space="preserve">
     <value>仅图片</value>
@@ -454,9 +451,21 @@
     <value>取消</value>
   </data>
   <data name="PreferencePage_ThemeColorWarning" xml:space="preserve">
-    <value>颜色过亮、过暗或过灰可能会导致应用实际主题色与选用颜色有较大差别。</value>
+    <value>颜色过亮、过暗或过灰可能会导致应用实际主题色与选用颜色有较大偏差。</value>
   </data>
   <data name="PreferencePage_FollowDeviceCardColorDescription" xml:space="preserve">
     <value>连接设备或开启对话后，将应用主题色自动切换至设备卡片颜色</value>
+  </data>
+  <data name="PreferencePage_DeviceCardSettings" xml:space="preserve">
+    <value>设备卡片设置</value>
+  </data>
+  <data name="PreferencePage_DeviceViewAppearance" xml:space="preserve">
+    <value>设备列表视图</value>
+  </data>
+  <data name="PreferencePage_EnableCardView" xml:space="preserve">
+    <value>启用卡片视图</value>
+  </data>
+  <data name="PreferencePage_EnableCardViewDescription" xml:space="preserve">
+    <value>将设备显示为扩列卡片</value>
   </data>
 </root>

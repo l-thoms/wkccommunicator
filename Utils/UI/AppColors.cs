@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using Microsoft.Maui.Graphics;
 using WkcCommunicator.Types;
 
@@ -6,9 +9,9 @@ namespace WkcCommunicator.Utils.Ui
 	/// <summary>
 	/// The colour scheme of the application, chosen in code.
 	///
-	/// Calling one of the <c>Use闂?/c> methods rebuilds the complete Material 3 role set and writes it into two
+	/// Calling one of the <c>Use*</c> methods rebuilds the complete Material 3 role set and writes it into two
 	/// merged dictionaries of the application: the palette keys of Colors.xaml (both the light and the dark one,
-	/// which is what the code that paints the chrome reads) and the <c>Theme闂?/c> keys, which hold the colour of
+	/// which is what the code that paints the chrome reads) and the <c>Theme*</c> keys, which hold the colour of
 	/// the mode that is on screen and are what the views bind to with <c>DynamicResource</c>.
 	///
 	/// Nothing is recreated: the views follow the dictionary, and the new colours are faded in over a few hundred
@@ -20,7 +23,8 @@ namespace WkcCommunicator.Utils.Ui
 	{
 		/// <summary>Length of the fade between two schemes, in milliseconds.</summary>
 		public const uint TransitionMilliseconds = 260;
-		private const uint AnimationFrameMilliseconds = 1;
+		private const uint AnimationFrameMilliseconds = 16;
+		private const int PublicationChunk = 48;
 
 		// The chroma of each palette of a tonal spot scheme, in CAM16 chroma. These are the values of the tonal spot
 		// variant Material uses, so a scheme here matches the one another Material 3 application generates.
@@ -104,11 +108,66 @@ namespace WkcCommunicator.Utils.Ui
 			return keys.ToArray();
 		}
 
-		// The view trees that are not in the window of the application (the preference page hosted by an
-		// activity of its own) and therefore need the tone ramps copied to their own resources. Weak references:
-		// a closed page is released without telling this class.
-		private static readonly List<WeakReference<ResourceDictionary>> RampTargets = new();
-		private static int _rampPublishVersion;
+		/// <summary>The palette and the tone level of every ramp key, so a ramp that a page follows can be resolved even if it is not in <see cref="AnimatedRamps"/>.</summary>
+		private static readonly Dictionary<string, (string Palette, double Level)> RampSpecs = CreateRampSpecs();
+
+		private static Dictionary<string, (string Palette, double Level)> CreateRampSpecs()
+		{
+			Dictionary<string, (string Palette, double Level)> specs = new(808);
+
+			foreach (var (name, _) in Ramps)
+			{
+				foreach (int level in TonalPalette.RampLevels)
+					specs[$"{name}{level}"] = (name, level);
+			}
+
+			foreach (int level in TonalPalette.RampLevels)
+				specs[$"Gray{level}"] = ("Gray", level);
+
+			return specs;
+		}
+
+		// The colours that are on screen now for every scheme key: the palette keys of both modes, the Theme keys of
+		// the mode on screen and the ramps that take part in the fade. The chrome and the native widgets read this
+		// dictionary, so they follow the fade of the active page without a resource write of their own.
+		private static readonly Dictionary<string, Color> _currentColors = new(StringComparer.Ordinal);
+
+		// The page of the activity that is in front, the dictionary its views read the colours from, and the
+		// dynamic-resource keys its view tree really follows. Only those keys are written on every frame of a fade.
+		// The other activities keep their resources until they are in front (and then switch without a fade).
+		private static Page? _activePage;
+		private static ResourceDictionary? _activeResources;
+		private static HashSet<string> _activeKeys = new(StringComparer.Ordinal);
+
+		// The ramp computation cached for its scheme (the ramps do not depend on the mode), and the scheme whose ramps
+		// have already been published into the application resources.
+		private static MaterialScheme? _rampsScheme;
+		private static List<KeyValuePair<string, Color>>? _ramps;
+		private static MaterialScheme? _rampsAppScheme;
+
+		// A deferred publication (the keys that are not faded and the full ramps) is running, or was cancelled when
+		// another page came to the front or a new fade began.
+		private static int _publishVersion;
+
+		// View trees shown by the activity in front that are not children of its page (its dialogs and popups):
+		// their own resources follow the same fade as the page while they are open.
+		private sealed class DetachedTarget
+		{
+			public DetachedTarget(ResourceDictionary resources, HashSet<string> keys)
+			{
+				Resources = new WeakReference<ResourceDictionary>(resources);
+				Keys = keys;
+			}
+
+			public WeakReference<ResourceDictionary> Resources { get; }
+			public HashSet<string> Keys { get; }
+		}
+
+		private static readonly List<DetachedTarget> DetachedTargets = new();
+
+#if ANDROID
+		private static readonly List<FrameCallback> Frames = new();
+#endif
 
 		// The ramp keys the views of the application actually follow (see Styles.xaml and the other views): they
 		// are faded with the roles, over the same duration. The other levels of the ramps are kept published for
@@ -265,7 +324,41 @@ namespace WkcCommunicator.Utils.Ui
 				return;
 
 			EnsureDictionaries();
-			Animate(TargetValues());
+			RefreshActiveKeys();
+			Dictionary<string, Color> target = TargetValues();
+			EnsureNeededRamps(target);
+			BeginPublication();
+			Animate(target);
+		}
+
+		/// <summary>Re-reads the dynamic resource keys the page in front follows (its tree changes as pages and rows are built).</summary>
+		private static void RefreshActiveKeys()
+		{
+			if (_activePage is not null)
+				_activeKeys = CollectDynamicKeys(_activePage);
+		}
+
+		/// <summary>Adds the ramp keys the active page follows (that are not in <see cref="AnimatedRamps"/>) to the target of the fade.</summary>
+		private static void EnsureNeededRamps(Dictionary<string, Color> target)
+		{
+			if (_extraLight is not { } scheme)
+				return;
+
+			foreach (string key in _activeKeys)
+			{
+				if (target.ContainsKey(key) || !RampSpecs.TryGetValue(key, out var spec))
+					continue;
+
+				target[key] = PaletteTone(scheme, spec.Palette, spec.Level);
+			}
+		}
+
+		private static bool IsApplicationActive =>
+			_activeResources is null || (_palette is not null && ReferenceEquals(_activeResources, _palette));
+
+		private static void BeginPublication()
+		{
+			_publishVersion++;
 		}
 
 		// The colours the application chrome paints itself with, resolved for the theme that is on screen.
@@ -301,6 +394,341 @@ namespace WkcCommunicator.Utils.Ui
 				}
 			}
 		}
+
+		// ---- Which page fades, and which of its keys -------------------------------------------------
+
+		private static readonly FieldInfo? DynamicResourcesField =
+			typeof(Element).GetField("_dynamicResources", BindingFlags.Instance | BindingFlags.NonPublic);
+
+		private static Type? _dynamicListType;
+		private static PropertyInfo? _dynamicListCount;
+		private static MethodInfo? _dynamicListGetValueAt;
+
+		/// <summary>
+		/// The dynamic resource keys the view tree of <paramref name="page"/> follows: the properties of its elements
+		/// that were set with <c>DynamicResource</c> (directly, through a style or through an <c>AppThemeBinding</c>,
+		/// which stores the key of the branch that is active). Colours that the page in front does not reference are
+		/// not faded; they are written after the fade or when another page comes to the front.
+		/// </summary>
+		[DynamicDependency("_dynamicResources", typeof(Element))]
+		private static HashSet<string> CollectDynamicKeys(Element root)
+		{
+			HashSet<string> keys = new(StringComparer.Ordinal);
+			HashSet<Element> visited = new();
+			CollectElementKeys(root, keys, visited);
+			return keys;
+		}
+
+		/// <summary>
+		/// Prepares a view tree shown by the activity in front that is not a child of its page (a dialog or a
+		/// popup): the colours it follows are copied into its own resources from what is on screen now (the
+		/// application resources may still hold the scheme before the last fade while another activity was in
+		/// front), and they follow the fade of the page while the tree is open.
+		/// </summary>
+		public static void AttachDetachedTree(VisualElement root)
+		{
+			if (!_installed)
+				return;
+
+			HashSet<string> keys = CollectDynamicKeys(root);
+			HashSet<string> colorKeys = new(_currentColors.Keys, StringComparer.Ordinal);
+
+			foreach (string key in keys)
+			{
+				if (RampSpecs.ContainsKey(key))
+					colorKeys.Add(key);
+			}
+
+			if (colorKeys.Count == 0)
+				return;
+
+			ResourceDictionary resources = root.Resources;
+
+			foreach (string key in colorKeys)
+			{
+				if (!TryGetScreenColor(key, out Color color))
+					continue;
+
+				if (resources.TryGetValue(key, out object? existing) && existing is Color stored && stored.Equals(color))
+					continue;
+
+				resources[key] = color;
+			}
+
+			for (int i = DetachedTargets.Count - 1; i >= 0; i--)
+			{
+				if (!DetachedTargets[i].Resources.TryGetTarget(out ResourceDictionary? target))
+				{
+					DetachedTargets.RemoveAt(i);
+					continue;
+				}
+
+				if (ReferenceEquals(target, resources))
+					DetachedTargets.RemoveAt(i);
+			}
+
+			DetachedTargets.Add(new DetachedTarget(resources, colorKeys));
+		}
+
+		/// <summary>Stops following the dialogs and popups of the page that was in front (one is closing).</summary>
+		public static void ClearDetachedTrees() => DetachedTargets.Clear();
+
+		private static bool TryGetScreenColor(string key, out Color color)
+		{
+			if (_currentColors.TryGetValue(key, out color))
+				return true;
+
+			if (RampSpecs.TryGetValue(key, out var spec) && _extraLight is { } scheme)
+			{
+				color = PaletteTone(scheme, spec.Palette, spec.Level);
+				return true;
+			}
+
+			if (key.StartsWith("Theme", StringComparison.Ordinal)
+				&& _theme is not null
+				&& _theme.TryGetValue(key, out object? themeValue)
+				&& themeValue is Color themeColor)
+			{
+				color = themeColor;
+				return true;
+			}
+
+			if (_palette is not null
+				&& _palette.TryGetValue(key, out object? paletteValue)
+				&& paletteValue is Color paletteColor)
+			{
+				color = paletteColor;
+				return true;
+			}
+
+			color = Colors.Transparent;
+			return false;
+		}
+
+		private static void WriteCurrentToDetachedTrees()
+		{
+			for (int i = DetachedTargets.Count - 1; i >= 0; i--)
+			{
+				DetachedTarget target = DetachedTargets[i];
+
+				if (!target.Resources.TryGetTarget(out ResourceDictionary? resources))
+				{
+					DetachedTargets.RemoveAt(i);
+					continue;
+				}
+
+				foreach (string key in target.Keys)
+				{
+					if (!_currentColors.TryGetValue(key, out Color color))
+						continue;
+
+					if (resources.TryGetValue(key, out object? existing) && existing is Color stored && stored.Equals(color))
+						continue;
+
+					resources[key] = color;
+				}
+			}
+		}
+
+		private static void CollectElementKeys(Element element, HashSet<string> keys, HashSet<Element> visited)
+		{
+			if (!visited.Add(element))
+				return;
+
+			if (DynamicResourcesField?.GetValue(element) is IDictionary dynamicResources)
+			{
+				foreach (DictionaryEntry entry in dynamicResources)
+				{
+					object? list = entry.Value;
+
+					if (list is null)
+						continue;
+
+					if (!ReferenceEquals(list.GetType(), _dynamicListType))
+					{
+						_dynamicListType = list.GetType();
+						_dynamicListCount = _dynamicListType.GetProperty("Count");
+						_dynamicListGetValueAt = _dynamicListType.GetMethod("GetValueAt", [typeof(int)]);
+					}
+
+					if (_dynamicListCount?.GetValue(list) is not int count || _dynamicListGetValueAt is null)
+						continue;
+
+					for (int i = 0; i < count; i++)
+					{
+						if (_dynamicListGetValueAt.Invoke(list, [i]) is string key && key.Length > 0)
+							keys.Add(key);
+					}
+				}
+			}
+
+			if (element is Microsoft.Maui.IVisualTreeElement visual)
+			{
+				foreach (Microsoft.Maui.IVisualTreeElement child in visual.GetVisualChildren())
+				{
+					if (child is Element childElement)
+						CollectElementKeys(childElement, keys, visited);
+				}
+			}
+		}
+
+		/// <summary>The page of the activity that is in front, or <c>null</c> when no page is active yet.</summary>
+		public static Page? ActivePage => _activePage;
+
+		/// <summary>Whether <paramref name="page"/> is the page of the activity that is in front.</summary>
+		public static bool IsActivePage(Page? page) => page is not null && ReferenceEquals(_activePage, page);
+
+		/// <summary>
+		/// Makes <paramref name="page"/> the page drawn by the activity in front. <paramref name="resources"/> is the
+		/// dictionary its views read the colours from (the application resources for the page of the main activity,
+		/// the resources of the page for a page hosted by an activity of its own).
+		///
+		/// A page that comes to the front is brought to the current target at once, without a fade: while it was
+		/// covered its colours were not written, and it is shown with the scheme the rest of the app has reached.
+		/// Only the page in front fades afterwards. <paramref name="force"/> re-reads the keys of the tree (the
+		/// destination of the main page changed, or the page is shown again).
+		/// </summary>
+		public static void SetActivePage(Page? page, ResourceDictionary? resources, bool force = false)
+		{
+			if (!_installed)
+				return;
+
+			resources ??= Application.Current?.Resources;
+
+			if (!force && ReferenceEquals(_activePage, page) && ReferenceEquals(_activeResources, resources))
+				return;
+
+			_animationVersion++;
+			_animation = null;
+			_publishVersion++;
+
+			// A dialog or popup of the page that was in front belongs to that page; the new page starts without one.
+			DetachedTargets.Clear();
+
+			// Whatever was fading behind is shown at its target from now on; it must not keep an intermediate value.
+			if (_target is not null)
+			{
+				foreach (var entry in _target)
+					_currentColors[entry.Key] = entry.Value;
+			}
+
+			_activePage = page;
+			_activeResources = resources;
+			_activeKeys = page is null ? new HashSet<string>(StringComparer.Ordinal) : CollectDynamicKeys(page);
+
+			bool appResources = resources is not null && ReferenceEquals(resources, _palette);
+
+			if (page is not null && _target is not null && resources is not null)
+			{
+				if (_extraLight is { } scheme)
+				{
+					foreach (string key in _activeKeys)
+					{
+						if (_target.ContainsKey(key) || !RampSpecs.TryGetValue(key, out var spec))
+							continue;
+
+						Color value = PaletteTone(scheme, spec.Palette, spec.Level);
+						_target[key] = value;
+						_currentColors[key] = value;
+					}
+				}
+
+				foreach (var entry in _target)
+				{
+					bool needed = _activeKeys.Contains(entry.Key)
+						|| (!appResources
+							&& (entry.Key.StartsWith("Theme", StringComparison.Ordinal) || RampSpecs.ContainsKey(entry.Key)));
+
+					if (!needed)
+						continue;
+
+					Color value = _currentColors.TryGetValue(entry.Key, out Color current) ? current : entry.Value;
+
+					if (resources.TryGetValue(entry.Key, out object? existing) && existing is Color stored && stored.Equals(value))
+						continue;
+
+					resources[entry.Key] = value;
+				}
+			}
+
+			if (appResources)
+			{
+				// The main activity is in front again: its resources were brought to the target above for the keys
+				// its page follows; the rest (and the full ramps) follow in small batches and its chrome repaints.
+				RaiseChanged();
+				StartDeferredTargetPublication();
+				StartAppRampPublication();
+			}
+		}
+
+		/// <summary>Forgets the page of a host that is finishing; the main page activates itself when it resumes.</summary>
+		public static void ClearActivePage(Page page)
+		{
+			if (!ReferenceEquals(_activePage, page))
+				return;
+
+			_animationVersion++;
+			_animation = null;
+			_publishVersion++;
+			DetachedTargets.Clear();
+
+			if (_target is not null)
+			{
+				foreach (var entry in _target)
+					_currentColors[entry.Key] = entry.Value;
+			}
+
+			_activePage = null;
+			_activeResources = null;
+			_activeKeys = new HashSet<string>(StringComparer.Ordinal);
+		}
+
+		/// <summary>Runs <paramref name="action"/> once on the next frame of the display.</summary>
+		private static void PostFrame(Action action)
+		{
+#if ANDROID
+			try
+			{
+				if (Android.OS.Looper.MainLooper?.IsCurrentThread != true)
+				{
+					Application.Current?.Dispatcher?.Dispatch(() => PostFrame(action));
+					return;
+				}
+
+				if (Android.Views.Choreographer.Instance is { } choreographer)
+				{
+					FrameCallback callback = new(action);
+					Frames.Add(callback);
+					choreographer.PostFrameCallback(callback);
+					return;
+				}
+			}
+			catch
+			{
+				// Fall back to the dispatcher below.
+			}
+#endif
+			Application.Current?.Dispatcher?.DispatchDelayed(
+				TimeSpan.FromMilliseconds(AnimationFrameMilliseconds),
+				action);
+		}
+
+#if ANDROID
+		private sealed class FrameCallback : Java.Lang.Object, Android.Views.Choreographer.IFrameCallback
+		{
+			private Action? _action;
+
+			public FrameCallback(Action action) => _action = action;
+
+			public void DoFrame(long frameTimeNanos)
+			{
+				Frames.Remove(this);
+				Action? action = _action;
+				_action = null;
+				action?.Invoke();
+			}
+		}
+#endif
 
 		public static Color Surface(bool dark) => PaletteValue("Surface", dark);
 
@@ -377,6 +805,30 @@ namespace WkcCommunicator.Utils.Ui
 
 		private static bool Apply(ThemeColorSource source, Color? seed, bool persist)
 		{
+			// While the colour follows the card of the active device, a colour chosen in the preferences is stored
+			// but not shown: the device colour stays on screen, and the stored choice is what comes back when the
+			// chat ends, the device disconnects or following is turned off.
+			if (persist && DeviceThemeFollow.IsDeviceColorActive())
+			{
+				ThemeColorSource storedSource = source;
+				Color? storedSeed = seed;
+
+				if (source == ThemeColorSource.Wallpaper)
+				{
+					CreateSchemes(source, null, out _, out _, out bool wallpaperResolved, out _);
+
+					if (!wallpaperResolved)
+						storedSource = ThemeColorSource.Default;
+				}
+				else if (source == ThemeColorSource.Seed && seed is null)
+				{
+					storedSource = ThemeColorSource.Default;
+				}
+
+				PersistChoice(storedSource, storedSeed);
+				return storedSource == source;
+			}
+
 			// The same source and seed as the scheme on screen need no new scheme, fade or ramp update: nothing
 			// would change. The stored choice is still written when the caller asked for it (a custom colour is
 			// also stored by the preference page itself before it applies it).
@@ -400,8 +852,12 @@ namespace WkcCommunicator.Utils.Ui
 			SeedColor = resolved ? resolvedSeed : null;
 
 			EnsureDictionaries();
-			StartRampPublication();
-			Animate(TargetValues());
+			RefreshActiveKeys();
+			Dictionary<string, Color> target = TargetValues();
+			EnsureNeededRamps(target);
+			BeginPublication();
+			Animate(target);
+			StartAppRampPublication();
 
 			if (persist)
 				PersistChoice(source, resolved ? resolvedSeed : null);
@@ -643,42 +1099,55 @@ namespace WkcCommunicator.Utils.Ui
 			return values;
 		}
 
-		/// <summary>
-		/// Writes the tone ramps of every palette: Primary100 -> Error950 in steps of ten, so a level between two round
-		/// steps (150, 70, 820) is a resource as well. The ramps are the same in both modes and do not take part in the
-		/// fade of a scheme change - a fade would rewrite hundreds of resources on every frame.
-		/// </summary>
 		/// <summary>Writes the ramps synchronously; used while installing, before any view exists.</summary>
 		private static void WriteRampValues()
 		{
 			if (_palette is null || _extraLight is not { } scheme)
 				return;
 
-			foreach (var entry in ComputeRamps(scheme))
+			foreach (var entry in GetRamps(scheme))
 				_palette[entry.Key] = entry.Value;
 
 			RampVersion++;
 		}
 
-		/// <summary>
-		/// Computes the ramps of the scheme on a background thread and writes them into the resources in small
-		/// batches over the next frames. Writing all 808 keys at once (the colour maths and one resource change
-		/// notification per key) took long enough to freeze the interface at the start of a theme change, while
-		/// the fade itself stayed smooth; the fade now runs from the first frame and the ramps arrive in step
-		/// with it.
-		/// </summary>
-		private static void StartRampPublication()
+		private static List<KeyValuePair<string, Color>> GetRamps(MaterialScheme scheme)
 		{
-			int version = ++_rampPublishVersion;
+			if (_ramps is not null && ReferenceEquals(_rampsScheme, scheme))
+				return _ramps;
 
+			List<KeyValuePair<string, Color>> ramps = ComputeRamps(scheme);
+			_rampsScheme = scheme;
+			_ramps = ramps;
+			return ramps;
+		}
+
+		/// <summary>
+		/// Computes the ramps of the scheme on a background thread (unless the ramps of this scheme are already
+		/// computed) and publishes them into the application resources after the fade of the active page is over.
+		/// The levels that the active page follows took part in the fade; the other levels are only kept up to
+		/// date for the pages that may be shown later. While another activity is in front nothing is written: the
+		/// ramps are published when the main page comes back.
+		/// </summary>
+		private static void StartAppRampPublication()
+		{
 			if (_extraLight is not { } scheme)
 				return;
 
+			if (_ramps is not null && ReferenceEquals(_rampsScheme, scheme))
+			{
+				if (!ReferenceEquals(_rampsAppScheme, scheme) && IsApplicationActive)
+					PublishRampsWhenIdle(_ramps, _publishVersion);
+
+				return;
+			}
+
+			int version = _publishVersion;
 			var dispatcher = Application.Current?.Dispatcher;
 
 			if (dispatcher is null)
 			{
-				WriteRampValues();
+				WriteRampsToApplication(GetRamps(scheme), version);
 				return;
 			}
 
@@ -695,66 +1164,95 @@ namespace WkcCommunicator.Utils.Ui
 					return;
 				}
 
-				dispatcher.Dispatch(() => PublishRampsWhenIdle(ramps, version));
+				dispatcher.Dispatch(() =>
+				{
+					if (version != _publishVersion)
+						return;
+
+					_rampsScheme = scheme;
+					_ramps = ramps;
+
+					if (IsApplicationActive)
+						PublishRampsWhenIdle(ramps, version);
+				});
 			});
 		}
 
-		/// <summary>
-		/// Writes the ramps that are not part of the fade once the fade on screen is over: the views that follow
-		/// the animated ramp keys have reached their target by then, so these writes cannot pull any view out of
-		/// step with the animation and they no longer slow its frames down.
-		/// </summary>
-		private static void PublishRampsWhenIdle(List<KeyValuePair<string, Color>> ramps, int version)
+		private static void WriteRampsToApplication(List<KeyValuePair<string, Color>> ramps, int version)
 		{
-			if (version != _rampPublishVersion)
+			if (_palette is null)
 				return;
 
-			if (_animation is not null)
+			List<KeyValuePair<string, Color>> pending = new();
+
+			foreach (var entry in ramps)
 			{
-				Application.Current?.Dispatcher?.DispatchDelayed(
-					TimeSpan.FromMilliseconds(AnimationFrameMilliseconds),
-					() => PublishRampsWhenIdle(ramps, version));
+				if (AnimatedRampKeys.Contains(entry.Key) || _activeKeys.Contains(entry.Key))
+					continue;
+
+				if (_palette.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
+					continue;
+
+				pending.Add(entry);
+			}
+
+			if (pending.Count == 0)
+			{
+				if (_extraLight is { } currentScheme && ReferenceEquals(_rampsScheme, currentScheme))
+					_rampsAppScheme = currentScheme;
+
 				return;
 			}
 
-			PublishRamps(ramps, version);
-		}
-
-		private static void PublishRamps(List<KeyValuePair<string, Color>> ramps, int version)
-		{
-			const int Chunk = 48;
 			int index = 0;
 
 			void PublishChunk()
 			{
-				if (version != _rampPublishVersion)
+				if (version != _publishVersion || !IsApplicationActive)
 					return;
 
-				int end = Math.Min(index + Chunk, ramps.Count);
+				int end = Math.Min(index + PublicationChunk, pending.Count);
 
 				for (; index < end; index++)
 				{
-					KeyValuePair<string, Color> entry = ramps[index];
+					var entry = pending[index];
 
-					if (AnimatedRampKeys.Contains(entry.Key))
+					if (_palette.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
 						continue;
 
-					if (_palette is not null)
-						_palette[entry.Key] = entry.Value;
-
-					PublishRampToTargets(entry.Key, entry.Value);
+					_palette[entry.Key] = entry.Value;
 				}
 
-				if (index < ramps.Count)
+				if (index < pending.Count)
 				{
-					Application.Current?.Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(AnimationFrameMilliseconds), PublishChunk);
+					PostFrame(PublishChunk);
 					return;
 				}
+
+				if (_extraLight is { } scheme && ReferenceEquals(_rampsScheme, scheme))
+					_rampsAppScheme = scheme;
 
 				RampVersion++;
 			}
 
 			PublishChunk();
+		}
+
+		private static void PublishRampsWhenIdle(List<KeyValuePair<string, Color>> ramps, int version)
+		{
+			if (version != _publishVersion)
+				return;
+
+			if (!IsApplicationActive)
+				return;
+
+			if (_animation is not null)
+			{
+				PostFrame(() => PublishRampsWhenIdle(ramps, version));
+				return;
+			}
+
+			WriteRampsToApplication(ramps, version);
 		}
 
 		private static List<KeyValuePair<string, Color>> ComputeRamps(MaterialScheme scheme)
@@ -779,75 +1277,130 @@ namespace WkcCommunicator.Utils.Ui
 			return ramps;
 		}
 
-		private static void PublishRampToTargets(string key, Color color)
-		{
-			for (int i = RampTargets.Count - 1; i >= 0; i--)
-			{
-				if (!RampTargets[i].TryGetTarget(out ResourceDictionary? resources))
-				{
-					RampTargets.RemoveAt(i);
-					continue;
-				}
-
-				resources[key] = color;
-			}
-		}
-
 		/// <summary>Changes whenever the tone ramps were rewritten, so a caller can tell whether it has to sync them.</summary>
 		public static int RampVersion { get; private set; }
-
-		/// <summary>
-		/// Lets a view tree that is not in the window of the application (a page hosted by an activity of its
-		/// own) follow the tone ramps. It receives the ramps that are in use now, and every later change is copied
-		/// into its resources together with the application's own (see <see cref="StartRampPublication"/>).
-		/// </summary>
-		public static void AttachRampTarget(ResourceDictionary resources)
+		/// <summary>The values that are on screen right now, used as the starting point of a fade.</summary>
+		private static Dictionary<string, Color> CurrentValues(Dictionary<string, Color> target)
 		{
-			if (_palette is not null)
-			{
-				foreach (string key in RampKeyNames)
-				{
-					if (_palette.TryGetValue(key, out object? value) && value is Color color)
-						resources[key] = color;
-				}
-			}
+			Dictionary<string, Color> values = new(target.Count);
 
-			for (int i = RampTargets.Count - 1; i >= 0; i--)
+			foreach (var entry in target)
 			{
-				if (!RampTargets[i].TryGetTarget(out ResourceDictionary? target))
+				if (_currentColors.TryGetValue(entry.Key, out Color current))
 				{
-					RampTargets.RemoveAt(i);
+					values[entry.Key] = current;
 					continue;
 				}
 
-				if (ReferenceEquals(target, resources))
-					return;
-			}
+				if (entry.Key.StartsWith("Theme", StringComparison.Ordinal))
+				{
+					if (_theme is not null && _theme.TryGetValue(entry.Key, out object? themeValue) && themeValue is Color themeColor)
+					{
+						values[entry.Key] = themeColor;
+						continue;
+					}
+				}
+				else if (_palette is not null && _palette.TryGetValue(entry.Key, out object? paletteValue) && paletteValue is Color paletteColor)
+				{
+					values[entry.Key] = paletteColor;
+					continue;
+				}
 
-			RampTargets.Add(new WeakReference<ResourceDictionary>(resources));
-		}
-		/// <summary>The values that are on screen right now, used as the starting point of a fade.</summary>
-		private static Dictionary<string, Color> CurrentValues()
-		{
-			Dictionary<string, Color> values = new(PaletteRoles.Length * 3 + AnimatedRamps.Length);
-
-			foreach (var role in PaletteRoles)
-			{
-				values[role.LightKey] = PaletteValue(role.Role, dark: false);
-				values[role.DarkKey] = PaletteValue(role.Role, dark: true);
-				values["Theme" + role.Role] = ThemeValue(role.Role);
-			}
-
-			foreach (var ramp in AnimatedRamps)
-			{
-				values[ramp.Key] = _palette is not null
-					&& _palette.TryGetValue(ramp.Key, out object? current)
-					&& current is Color color
-						? color
-						: AnimatedRampValue(ramp);
+				values[entry.Key] = entry.Value;
 			}
 
 			return values;
+		}
+
+		/// <summary>
+		/// Publishes the values of the target that are not part of the fade (the palette keys of the other mode, the
+		/// Theme keys no view of the page follows, ...) once the fade is over, in small batches. It also runs when a
+		/// page comes to the front, so a page built while another one was in front gets its colours before it is shown.
+		/// </summary>
+		private static void StartDeferredTargetPublication()
+		{
+			if (_target is null || _activeResources is null)
+				return;
+
+			int version = _publishVersion;
+			var dispatcher = Application.Current?.Dispatcher;
+
+			if (dispatcher is null)
+				return;
+
+			void Wait()
+			{
+				if (version != _publishVersion)
+					return;
+
+				if (_animation is not null)
+				{
+					PostFrame(Wait);
+					return;
+				}
+
+				PublishTargetLeftovers(version);
+			}
+
+			dispatcher.Dispatch(Wait);
+		}
+
+		private static void PublishTargetLeftovers(int version)
+		{
+			if (version != _publishVersion || _target is not { } target || _activeResources is not { } resources)
+				return;
+
+			bool appResources = _palette is not null && ReferenceEquals(resources, _palette);
+			List<KeyValuePair<string, Color>> pending = new();
+
+			foreach (var entry in target)
+			{
+				if (_activeKeys.Contains(entry.Key))
+					continue;
+
+				// The resources of a page hosted by its own activity only need the colours its XAML follows (the
+				// Theme keys and the ramps); the palette keys of the modes are read by code from _currentColors.
+				if (!appResources
+					&& !entry.Key.StartsWith("Theme", StringComparison.Ordinal)
+					&& !RampSpecs.ContainsKey(entry.Key))
+					continue;
+
+				if (resources.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
+					continue;
+
+				pending.Add(entry);
+			}
+
+			if (pending.Count == 0)
+				return;
+
+			int index = 0;
+
+			void PublishChunk()
+			{
+				if (version != _publishVersion || !ReferenceEquals(_activeResources, resources))
+					return;
+
+				int end = Math.Min(index + PublicationChunk, pending.Count);
+
+				for (; index < end; index++)
+				{
+					var entry = pending[index];
+
+					if (resources.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
+						continue;
+
+					resources[entry.Key] = entry.Value;
+				}
+
+				if (index < pending.Count)
+				{
+					PostFrame(PublishChunk);
+					return;
+				}
+			}
+
+			PublishChunk();
 		}
 
 		/// <summary>Fades the dictionary from what is on screen to <paramref name="target"/>.</summary>
@@ -868,7 +1421,7 @@ namespace WkcCommunicator.Utils.Ui
 				return;
 			}
 
-			Dictionary<string, Color> from = CurrentValues();
+			Dictionary<string, Color> from = CurrentValues(target);
 			var dispatcher = Application.Current?.Dispatcher;
 
 			if (dispatcher is null)
@@ -896,13 +1449,13 @@ namespace WkcCommunicator.Utils.Ui
 				}
 
 				WriteBlend(from, target, progress);
-				dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(AnimationFrameMilliseconds), Step);
+				PostFrame(Step);
 			}
 
 			// The first step is scheduled for the next frame instead of writing a blend of progress 0 right away:
 			// that write changed nothing (every entry was its current value) and only cost a frame at the start
 			// of the fade, which showed as a small freeze while the animation itself was smooth.
-			dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(AnimationFrameMilliseconds), Step);
+			PostFrame(Step);
 		}
 
 		/// <summary>The target of the running (or the last) fade is the same scheme as <paramref name="target"/>.</summary>
@@ -925,6 +1478,8 @@ namespace WkcCommunicator.Utils.Ui
 			if (_palette is null || _theme is null)
 				return;
 
+			bool fallback = _activeResources is null;
+
 			foreach (var entry in target)
 			{
 				Color start = from.TryGetValue(entry.Key, out Color value) ? value : entry.Value;
@@ -933,16 +1488,30 @@ namespace WkcCommunicator.Utils.Ui
 				// when only the mode changes, for example) is left alone: writing it every frame would only cost
 				// a resource change notification and a repaint.
 				if (start.Equals(entry.Value))
+				{
+					_currentColors[entry.Key] = entry.Value;
 					continue;
+				}
 
 				Color mixed = Mix(start, entry.Value, progress);
+				_currentColors[entry.Key] = mixed;
 
-				if (entry.Key.StartsWith("Theme", StringComparison.Ordinal))
-					_theme[entry.Key] = mixed;
-				else
-					_palette[entry.Key] = mixed;
+				if (fallback)
+				{
+					if (entry.Key.StartsWith("Theme", StringComparison.Ordinal))
+						_theme[entry.Key] = mixed;
+					else
+						_palette[entry.Key] = mixed;
+				}
+				else if (_activeKeys.Contains(entry.Key) && _activeResources is { } active)
+				{
+					// Only the colours the view tree of the page in front follows are written to its resources;
+					// the rest of the target is published after the fade (or when another page comes to the front).
+					active[entry.Key] = mixed;
+				}
 			}
 
+			WriteCurrentToDetachedTrees();
 			RaiseChanged();
 		}
 
@@ -955,19 +1524,38 @@ namespace WkcCommunicator.Utils.Ui
 			// A value written directly ends any fade that was still running.
 			_animationVersion++;
 			_animation = null;
+			target ??= TargetValues();
 			_target = target;
 
-			foreach (var entry in target ?? TargetValues())
+			bool fallback = _activeResources is null;
+
+			foreach (var entry in target)
 			{
-				ResourceDictionary dictionary = entry.Key.StartsWith("Theme", StringComparison.Ordinal) ? _theme : _palette;
+				_currentColors[entry.Key] = entry.Value;
 
-				if (dictionary.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
-					continue;
+				if (fallback)
+				{
+					ResourceDictionary dictionary = entry.Key.StartsWith("Theme", StringComparison.Ordinal) ? _theme : _palette;
 
-				dictionary[entry.Key] = entry.Value;
+					if (dictionary.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
+						continue;
+
+					dictionary[entry.Key] = entry.Value;
+				}
+				else if (_activeKeys.Contains(entry.Key) && _activeResources is { } active)
+				{
+					if (active.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
+						continue;
+
+					active[entry.Key] = entry.Value;
+				}
 			}
 
+			WriteCurrentToDetachedTrees();
 			RaiseChanged();
+
+			if (_activeResources is not null)
+				StartDeferredTargetPublication();
 		}
 
 		private static void RaiseChanged() => Changed?.Invoke(null, EventArgs.Empty);
@@ -1062,7 +1650,10 @@ namespace WkcCommunicator.Utils.Ui
 		{
 			string key = KeyOf(role, dark);
 
-			if (_palette is not null && _palette.TryGetValue(key, out object? current) && current is Color color)
+			if (_currentColors.TryGetValue(key, out Color current))
+				return current;
+
+			if (_palette is not null && _palette.TryGetValue(key, out object? stored) && stored is Color color)
 				return color;
 
 			return Defaults.TryGetValue(key, out Color fallback) ? fallback : Colors.Transparent;
@@ -1073,10 +1664,31 @@ namespace WkcCommunicator.Utils.Ui
 		{
 			string key = "Theme" + role;
 
-			if (_theme is not null && _theme.TryGetValue(key, out object? current) && current is Color color)
+			if (_currentColors.TryGetValue(key, out Color current))
+				return current;
+
+			if (_theme is not null && _theme.TryGetValue(key, out object? stored) && stored is Color color)
 				return color;
 
 			return PaletteValue(role, IsDarkMode);
+		}
+
+		/// <summary>
+		/// One of the colours on screen, by the key pair of the palette of Colors.xaml and the mode on screen. The
+		/// chrome reads its colours through this method, so it fades with the active page even when the colour lives
+		/// only in <see cref="_currentColors"/> while another activity is in front.
+		/// </summary>
+		public static Color? CurrentPaletteColor(string lightKey, string darkKey)
+		{
+			string key = IsDarkMode ? darkKey : lightKey;
+
+			if (_currentColors.TryGetValue(key, out Color current))
+				return current;
+
+			if (_palette is not null && _palette.TryGetValue(key, out object? stored) && stored is Color color)
+				return color;
+
+			return null;
 		}
 
 		private static Color Mix(Color from, Color to, double progress)

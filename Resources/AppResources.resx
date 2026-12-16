@@ -285,9 +285,6 @@
   <data name="DeviceLabel_Open" xml:space="preserve">
     <value>Open Access</value>
   </data>
-  <data name="PreferencePage_DeviceViewAppearance" xml:space="preserve">
-    <value>Device View Apperance</value>
-  </data>
   <data name="PreferencePage_Classic" xml:space="preserve">
     <value>Classic</value>
   </data>
@@ -458,5 +455,17 @@
   </data>
   <data name="PreferencePage_FollowDeviceCardColorDescription" xml:space="preserve">
     <value>Switch theme color to device card color after connecting to device or starting a chat session</value>
+  </data>
+  <data name="PreferencePage_DeviceCardSettings" xml:space="preserve">
+    <value>Device Card Settings</value>
+  </data>
+  <data name="PreferencePage_DeviceViewAppearance" xml:space="preserve">
+    <value>Device View Apperance</value>
+  </data>
+  <data name="PreferencePage_EnableCardView" xml:space="preserve">
+    <value>Enable Card View</value>
+  </data>
+  <data name="PreferencePage_EnableCardViewDescription" xml:space="preserve">
+    <value>Show the device as a social card</value>
   </data>
 </root>

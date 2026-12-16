@@ -23,6 +23,14 @@ namespace WkcCommunicator.Controls
 		private static readonly List<WeakReference<Android.Views.View>> Views = new();
 		private static readonly object Gate = new();
 		private static bool _subscribed;
+		private static WeakReference<Android.Views.View>? _overlayRoot;
+
+		/// <summary>
+		/// The root view of the dialog or popup window that is on screen in the activity in front (the app's own
+		/// popups are windows of their own, so their widgets have to be repainted with the activity as well).
+		/// </summary>
+		internal static void SetOverlayRoot(Android.Views.View? root) =>
+			_overlayRoot = root is null ? null : new WeakReference<Android.Views.View>(root);
 
 		/// <summary>
 		/// Radio buttons and check boxes keep a mapper: MAUI writes their platform tint from the Color property of
@@ -86,7 +94,51 @@ namespace WkcCommunicator.Controls
 			}
 
 			foreach (var view in views)
+			{
+				// The widgets of a covered activity keep their colours until the activity comes to the front
+				// again (it then gets one repaint with the target colours); repainting them on every frame of a
+				// fade of another activity would only cost time on the UI thread.
+				if (!IsInActiveActivity(view))
+					continue;
+
 				Apply(view);
+			}
+		}
+
+		/// <summary>Whether <paramref name="view"/> belongs to the window that is in front.</summary>
+		internal static bool IsInActiveActivity(Android.Views.View view)
+		{
+			Android.App.Activity? active = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+
+			if (active is null)
+				return true;
+
+			// The page of a page host is created with the context of the application (which is the context of the
+			// main activity), so the activity of the context does not say which window the widget is in. The
+			// window it is attached to does: the main activity keeps its views in its own window while a page
+			// host has a window of its own, even when the views were built with the context of the main one.
+			Android.Views.View? root = view.RootView;
+			Android.Views.View? decor = active.Window?.DecorView;
+
+			if (root is not null)
+			{
+				if (decor is not null && ReferenceEquals(root, decor))
+					return true;
+
+				if (_overlayRoot is not null
+					&& _overlayRoot.TryGetTarget(out Android.Views.View? overlay)
+					&& ReferenceEquals(root, overlay))
+					return true;
+
+				return false;
+			}
+
+			Android.Content.Context? context = view.Context;
+
+			while (context is Android.Content.ContextWrapper wrapper && context is not Android.App.Activity)
+				context = wrapper.BaseContext;
+
+			return context is null || ReferenceEquals(context, active);
 		}
 
 		private static void Apply(Android.Views.View view)

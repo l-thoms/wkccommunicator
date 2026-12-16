@@ -68,6 +68,20 @@ namespace WkcCommunicator.Utils.Ui
 			AppColors.UseDevice(color);
 		}
 
+		/// <summary>
+		/// Whether the card colour of a device is what should be on screen now: following is enabled and there is
+		/// a device it applies to (the chat device while the chat page is selected, otherwise a connected device).
+		/// While that is the case a theme colour chosen in the preferences is stored but not applied; it takes
+		/// effect when the follow ends (chat closed or device disconnected) or following is turned off.
+		/// </summary>
+		public static bool IsDeviceColorActive()
+		{
+			if (!AppPreference.Current.ThemeFollowDevices)
+				return false;
+
+			return ColorOf(FollowedDevice()) is not null;
+		}
+
 		private static void Restore()
 		{
 			if (_appliedColor is null)
@@ -78,15 +92,16 @@ namespace WkcCommunicator.Utils.Ui
 		}
 
 		/// <summary>
-		/// The device whose colour is shown: the chat device while the chat page is on screen, otherwise the
+		/// The device whose colour is shown: on the chat page only the device of the open chat (a device that is
+		/// merely connected is not a chat partner and does not colour the chat page), on any other page the
 		/// connected device.
 		/// </summary>
 		private static WkcDeviceInfo? FollowedDevice()
 		{
 			AdapterManager manager = AdapterManager.Current;
 
-			if (RootPage.Current?.SelectedIndex == RootPage.ChatIndex && manager.ChatDevice is { } chat)
-				return chat;
+			if (RootPage.Current?.SelectedIndex == RootPage.ChatIndex)
+				return manager.ChatDevice;
 
 			return manager.ConnectedDevice;
 		}

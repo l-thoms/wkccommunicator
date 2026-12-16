@@ -102,6 +102,7 @@ public partial class PreferencePage : ContentPage
 
 	private void LoadPreference()
 	{
+		/*
 		List<RadioButton?> radioButtons = [GetControlFromIndex<RadioButton>(AppearanceLayout, (int)AppPreference.Current.Appearance),
 		GetControlFromIndex<RadioButton>(CardTitleLayout, (int)AppPreference.Current.CardTitle),
 		GetControlFromIndex<RadioButton>(CardStyleLayout, (int)AppPreference.Current.CardStyle)];
@@ -110,6 +111,37 @@ public partial class PreferencePage : ContentPage
 			if (radioButton == null) continue;
 			radioButton.IsChecked = true;
 		}
+		*/
+
+		DeviceAppearanceSwitch.IsToggled = AppPreference.Current.Appearance == DeviceLabelAppearance.Card;
+		DeviceAppearanceSwitch.Toggled += (_, e) => 
+			AppPreference.Current.Appearance = e.Value ? DeviceLabelAppearance.Card : DeviceLabelAppearance.Classic;
+
+		CardTitleSegmentedControl.AddRange([
+			AppResources.DeviceLabel_DeviceName,
+			AppResources.DeviceLabel_OwnerCn,
+			AppResources.DeviceLabel_Character
+		]);
+
+		CardImageStyleSegmentedControl.AddRange([
+			AppResources.PreferencePage_Half,
+			AppResources.PreferencePage_Full,
+			AppResources.PreferencePage_ImageOnly,
+			AppResources.PreferencePage_Head
+		]);
+
+		CardTitleSegmentedControl.SelectedIndex = (int)AppPreference.Current.CardTitle;
+		CardImageStyleSegmentedControl.SelectedIndex = (int)AppPreference.Current.CardStyle;
+
+		CardTitleSegmentedControl.SelectedIndexChanged += (_, _) =>
+		{
+			AppPreference.Current.CardTitle = (CardTitle)CardTitleSegmentedControl.SelectedIndex;
+		};
+
+		CardImageStyleSegmentedControl.SelectedIndexChanged += (_, _) =>
+		{
+			AppPreference.Current.CardStyle = (CardStyle)CardImageStyleSegmentedControl.SelectedIndex;
+		};
 
 		foreach (var element in AppPreference.Current.CardElements)
 		{
@@ -183,7 +215,7 @@ public partial class PreferencePage : ContentPage
 
 	private void FollowDeviceColorSwitch_Toggled(object? sender, ToggledEventArgs e)
 	{
-		AppPreference.Current.ThemeFollowDevices = FollowDeviceColorSwitch.IsToggled;
+		AppPreference.Current.ThemeFollowDevices = e.Value;
 		DeviceThemeFollow.Refresh();
 	}
 

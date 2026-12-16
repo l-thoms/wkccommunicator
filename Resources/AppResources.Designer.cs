@@ -907,11 +907,38 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Device Card Settings 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_DeviceCardSettings {
+            get {
+                return ResourceManager.GetString("PreferencePage_DeviceCardSettings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Device View Apperance 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_DeviceViewAppearance {
             get {
                 return ResourceManager.GetString("PreferencePage_DeviceViewAppearance", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Enable Card View 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_EnableCardView {
+            get {
+                return ResourceManager.GetString("PreferencePage_EnableCardView", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Show the device as a social card 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_EnableCardViewDescription {
+            get {
+                return ResourceManager.GetString("PreferencePage_EnableCardViewDescription", resourceCulture);
             }
         }
         

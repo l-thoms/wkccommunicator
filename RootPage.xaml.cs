@@ -51,8 +51,13 @@ namespace WkcCommunicator
 
 			// The chrome draws its own colours instead of binding them, so it repaints itself on every frame of a
 			// scheme change; the icons are tinted at run time, which makes that repaint cheap enough for a fade.
+			// Only the page of the activity that is in front repaints: a covered main activity is brought to the
+			// current scheme without a fade when it comes back.
 			AppColors.Changed += (_, _) =>
 			{
+				if (!IsInFront())
+					return;
+
 				Rail.Refresh();
 				TabBar.Refresh();
 			};
@@ -122,6 +127,15 @@ namespace WkcCommunicator
 			// host it is placed in and takes the width that is really left beside the rail. A view that still
 			// belonged to a page would be laid out with the width of the whole window and end up under the edge.
 			PageHost.Content = _views[index];
+
+			// The activity in front follows the keys of the page that is on screen now; a destination switched to
+			// during a fade is shown at the target at once (a navigation does not fade), and the other activity
+			// keeps its colours until it comes to the front. A selection made while the preference activity is
+			// in front (a chat started in the background, for example) does not take the fade over to this page:
+			// the main activity activates itself again when it resumes.
+			if (Application.Current is { } application
+				&& (AppColors.ActivePage is null || AppColors.IsActivePage(this)))
+				AppColors.SetActivePage(this, application.Resources, force: true);
 
 			// The page reads the devices and the preferences again every time it is shown, which is what the
 			// navigation event of a page used to do.
@@ -194,6 +208,37 @@ namespace WkcCommunicator
 					mainPage.StartListenPreference();
 			}
 			PageNavigator.Open(preferencePage);
+		}
+
+		/// <summary>
+		/// Whether this page belongs to the window the user is looking at. The active page is the normal answer;
+		/// the activity in front is checked as well so the chrome still follows a colour change that arrives in a
+		/// moment where the active page is not registered again yet (for example while the main activity comes
+		/// back from the preference window).
+		/// </summary>
+		private bool IsInFront()
+		{
+			if (AppColors.IsActivePage(this))
+				return true;
+#if ANDROID
+			try
+			{
+				return Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is MainActivity;
+			}
+			catch
+			{
+				return false;
+			}
+#else
+			return false;
+#endif
+		}
+
+		/// <summary>Called when the main activity comes to the front again (see <see cref="MainActivity.RefreshStatusBar"/>).</summary>
+		public void OnActivityResumed()
+		{
+			if (Application.Current is { } application)
+				AppColors.SetActivePage(this, application.Resources);
 		}
 
 		/// <summary>The page window was closed; the destination of this page is shown again.</summary>
