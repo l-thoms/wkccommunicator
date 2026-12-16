@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -318,9 +318,6 @@
   <data name="PreferencePage_Head" xml:space="preserve">
     <value>Head</value>
   </data>
-  <data name="PreferencePage_CardInformationExceed" xml:space="preserve">
-    <value>You can select a maximum of two card information.</value>
-  </data>
   <data name="DevicePopupView_Connect" xml:space="preserve">
     <value>Connect to device</value>
   </data>
@@ -467,5 +464,8 @@
   </data>
   <data name="PreferencePage_EnableCardViewDescription" xml:space="preserve">
     <value>Show the device as a social card</value>
+  </data>
+  <data name="SequentialSelector_MaxSelectionsExceed" xml:space="preserve">
+    <value>You can select at most {0} items.</value>
   </data>
 </root>

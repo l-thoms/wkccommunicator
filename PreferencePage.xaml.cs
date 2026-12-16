@@ -11,6 +11,15 @@ public partial class PreferencePage : ContentPage
 {
 	private bool Init { get; set; } = true;
 
+	private static readonly CardElement[] CardElementOrder =
+	[
+		CardElement.DeviceName,
+		CardElement.Owner,
+		CardElement.Character,
+		CardElement.Manufacturer,
+		CardElement.PersonalSignature,
+	];
+
 
 	public PreferencePage()
 	{
@@ -76,29 +85,23 @@ public partial class PreferencePage : ContentPage
 	private void CardStyleChanged(object sender, CheckedChangedEventArgs e) =>
 		CheckSave(() => AppPreference.Current.CardStyle = (CardStyle)GetCheckIndex(sender as RadioButton, e.Value, (int)AppPreference.Current.CardStyle));
 
-	private async void CardElementsChanged(object sender, CheckedChangedEventArgs e) =>
-		CheckSave(async () =>
+	private void CardElementsChanged(object? sender, EventArgs e)
+	{
+		CheckSave(() =>
 		{
-			if (Init) return;
-			var checkbox = sender as CheckBoxWithText;
-			if (checkbox == null) return;
+			List<CardElement> selected = [.. CardElementsSelector.Selections
+				.Where(index => index >= 0 && index < CardElementOrder.Length)
+				.Select(index => CardElementOrder[index])];
 			var elements = AppPreference.Current.CardElements;
-			CardElement checkIndex = (CardElement)GetCheckIndex(checkbox);
-			if (e.Value)
-			{
-				if (elements.Count < 2)
-				{
-					if (!elements.Contains(checkIndex)) elements.Add(checkIndex);
-				}
-				else
-				{
-					checkbox.IsChecked = false;
-					using var source = new CancellationTokenSource();
-					await Toast.Make(AppResources.PreferencePage_CardInformationExceed).Show(source.Token);
-				}
-			}
-			else if (elements.Contains(checkIndex)) elements.Remove(checkIndex);
+
+			if (elements.SequenceEqual(selected))
+				return;
+
+			elements.Clear();
+			foreach (CardElement element in selected)
+				elements.Add(element);
 		});
+	}
 
 	private void LoadPreference()
 	{
@@ -143,10 +146,18 @@ public partial class PreferencePage : ContentPage
 			AppPreference.Current.CardStyle = (CardStyle)CardImageStyleSegmentedControl.SelectedIndex;
 		};
 
-		foreach (var element in AppPreference.Current.CardElements)
-		{
-			GetControlFromIndex<CheckBoxWithText>(CardElementsLayout, (int)element)?.IsChecked = true;
-		}
+		CardElementsSelector.Items =
+		[
+			AppResources.DeviceLabel_DeviceName,
+			AppResources.DeviceLabel_OwnerCn,
+			AppResources.DeviceLabel_Character,
+			AppResources.DeviceLabel_Manufacturer,
+			AppResources.DeviceLabel_PersonalSignature,
+		];
+		CardElementsSelector.MaxSelections = CardElementsList.MaxCardElements;
+		CardElementsSelector.Selections = [.. AppPreference.Current.CardElements
+			.Select(element => Array.IndexOf(CardElementOrder, element))
+			.Where(index => index >= 0)];
 
 		ThemeSegmentedControl.AddRange([
 			AppResources.PreferencePage_FollowSystem,

@@ -67,8 +67,8 @@
 				    <controls:UnaccentedButton
                     CornerRadius="24"
                     x:Name="PreferenceButton"
-                    WidthRequest="48"
-                    HeightRequest="48"
+                    WidthRequest="36"
+                    HeightRequest="36"
                     BackgroundColor="Transparent"
                     Clicked="PreferenceButton_Clicked" />
 

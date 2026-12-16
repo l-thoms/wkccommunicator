@@ -40,16 +40,12 @@
 							</Border>
 
 							<Border Style="{DynamicResource BorderItems}" IsVisible="{Binding Source={x:Reference DeviceAppearanceSwitch}, Path=IsToggled}">
-								<VerticalStackLayout Spacing="0" x:Name="CardElementsLayout">
+								<VerticalStackLayout Spacing="4" x:Name="CardElementsLayout">
 									<HorizontalStackLayout Spacing="8">
 										<controls:TintedImage utils:IconImage.Name="format_image_left" Style="{DynamicResource ImageIconInset}"/>
 										<Label Text="{Static res:AppResources.PreferencePage_CardInformation}" Style="{DynamicResource LabelItems}"/>
 									</HorizontalStackLayout>
-									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_DeviceName}"/>
-									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_OwnerCn}"/>
-									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Character}"/>
-									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_Manufacturer}"/>
-									<controls:CheckBoxWithText CheckedChanged="CardElementsChanged" Text="{x:Static res:AppResources.DeviceLabel_PersonalSignature}"/>
+									<controls:SequentialSelector x:Name="CardElementsSelector" SelectionChanged="CardElementsChanged"/>
 								</VerticalStackLayout>
 							</Border>
 

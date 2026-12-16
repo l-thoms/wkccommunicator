@@ -844,15 +844,6 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 You can select a maximum of two card information. 的本地化字符串。
-        /// </summary>
-        internal static string PreferencePage_CardInformationExceed {
-            get {
-                return ResourceManager.GetString("PreferencePage_CardInformationExceed", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   查找类似 Card Title 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_CardTitle {
@@ -1047,6 +1038,15 @@ namespace WkcCommunicator.Resources {
         internal static string PreferencePage_ThemeColorWarning {
             get {
                 return ResourceManager.GetString("PreferencePage_ThemeColorWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 You can select at most {0} items. 的本地化字符串。
+        /// </summary>
+        internal static string SequentialSelector_MaxSelectionsExceed {
+            get {
+                return ResourceManager.GetString("SequentialSelector_MaxSelectionsExceed", resourceCulture);
             }
         }
         
