@@ -72,6 +72,8 @@ namespace WkcCommunicator.Controls
 
 				if (IsAttachedToWindow)
 					AnimateTo(value ? 1 : 0);
+				else
+					_progress = value ? 1 : 0;
 
 				CheckedChange?.Invoke(this, new SwitchCheckedEventArgs(value));
 				Invalidate();
@@ -202,6 +204,19 @@ namespace WkcCommunicator.Controls
 		{
 			base.OnAttachedToWindow();
 
+			// The state can be set before the view is attached (a preference read at construction): the thumb
+			// belongs at the end position of that state, not at the unchecked one until the first press.
+			if (_animation is null)
+			{
+				float target = _checked ? 1 : 0;
+
+				if (Math.Abs(_progress - target) > 0.001f)
+				{
+					_progress = target;
+					Invalidate();
+				}
+			}
+
 			// The colours are read from the scheme on every frame, so a change repaints the switch. The subscription
 			// belongs to the window: a view of a table is detached and attached again when the table reloads, and a
 			// handler of the scheme that outlives the window would paint a view that is no longer alive.
@@ -224,6 +239,7 @@ namespace WkcCommunicator.Controls
 			_animation?.Dispose();
 			_animation = null;
 			_pressed = false;
+			_progress = _checked ? 1 : 0;
 
 			// The paint is kept: a view can be attached again, and drawing with a disposed paint is a native crash.
 			base.OnDetachedFromWindow();

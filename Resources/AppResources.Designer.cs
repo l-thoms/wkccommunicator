@@ -916,7 +916,7 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Follow device card color 的本地化字符串。
+        ///   查找类似 Follow Device Card Color 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_FollowDeviceCardColor {
             get {

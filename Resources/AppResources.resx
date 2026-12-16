@@ -430,7 +430,7 @@
     <value>Wallpaper</value>
   </data>
   <data name="PreferencePage_FollowDeviceCardColor" xml:space="preserve">
-    <value>Follow device card color</value>
+    <value>Follow Device Card Color</value>
   </data>
   <data name="PreferencePage_CustomColor" xml:space="preserve">
     <value>Custom Color</value>

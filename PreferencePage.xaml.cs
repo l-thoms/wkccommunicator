@@ -192,7 +192,7 @@ public partial class PreferencePage : ContentPage
 		var color = Color.FromUint(AppPreference.Current.CustomColorSeed);
 		CustomColorButton.BackgroundColor = color;
 		CustomColorAddSign.SetValue(TintedImage.TintColorProperty, color.GetLuma() > 0.5 ? Colors.Black : Colors.White);
-		ColorWarningBorder.IsVisible = color.GetLuma() is > 0.8f or < 0.2f || color.GetSaturation() < 0.2;
+		ColorWarningBorder.IsVisible = Color.FromUint(AppPreference.Current.ThemeSeed).GetLuma() is > 0.8f or < 0.2f || color.GetSaturation() < 0.2;
 	}
 
 	private void ColorPresetsSelectorButton_Clicked(object sender, EventArgs e)

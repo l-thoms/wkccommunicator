@@ -20,6 +20,7 @@ namespace WkcCommunicator.Utils.Ui
 	{
 		/// <summary>Length of the fade between two schemes, in milliseconds.</summary>
 		public const uint TransitionMilliseconds = 260;
+		private const uint AnimationFrameMilliseconds = 1;
 
 		// The chroma of each palette of a tonal spot scheme, in CAM16 chroma. These are the values of the tonal spot
 		// variant Material uses, so a scheme here matches the one another Material 3 application generates.
@@ -108,6 +109,32 @@ namespace WkcCommunicator.Utils.Ui
 		// a closed page is released without telling this class.
 		private static readonly List<WeakReference<ResourceDictionary>> RampTargets = new();
 		private static int _rampPublishVersion;
+
+		// The ramp keys the views of the application actually follow (see Styles.xaml and the other views): they
+		// are faded with the roles, over the same duration. The other levels of the ramps are kept published for
+		// the rest of the palette (a view added later can name any level), but are written after the fade.
+		private static readonly (string Key, string Palette, double Level)[] AnimatedRamps =
+		[
+			("Gray70", "Gray", 70),
+			("Gray100", "Gray", 100),
+			("Gray200", "Gray", 200),
+			("Gray300", "Gray", 300),
+			("Gray400", "Gray", 400),
+			("Gray500", "Gray", 500),
+			("Gray600", "Gray", 600),
+			("Gray900", "Gray", 900),
+			("Neutral150", "Neutral", 150),
+			("Neutral800", "Neutral", 800),
+		];
+
+		private static readonly HashSet<string> AnimatedRampKeys =
+			new(AnimatedRamps.Select(ramp => ramp.Key), StringComparer.Ordinal);
+
+		private static Color AnimatedRampValue((string Key, string Palette, double Level) ramp)
+		{
+			MaterialScheme? scheme = _extraLight;
+			return scheme is null ? Colors.Transparent : PaletteTone(scheme, ramp.Palette, ramp.Level);
+		}
 
 
 		private static readonly Dictionary<string, Color> Defaults = new();
@@ -261,6 +288,17 @@ namespace WkcCommunicator.Utils.Ui
 
 				if (_theme.TryGetValue(key, out object? value) && value is Color color)
 					resources[key] = color;
+			}
+
+			// The ramp steps the views follow (the styles of the page) fade with the roles: they are copied on
+			// every frame as well, not only when the fade is over.
+			if (_palette is not null)
+			{
+				foreach (var ramp in AnimatedRamps)
+				{
+					if (_palette.TryGetValue(ramp.Key, out object? value) && value is Color color)
+						resources[ramp.Key] = color;
+				}
 			}
 		}
 
@@ -590,7 +628,7 @@ namespace WkcCommunicator.Utils.Ui
 		private static Dictionary<string, Color> TargetValues()
 		{
 			bool dark = IsDarkMode;
-			Dictionary<string, Color> values = new(PaletteRoles.Length * 2);
+			Dictionary<string, Color> values = new(PaletteRoles.Length * 3 + AnimatedRamps.Length);
 
 			foreach (var role in PaletteRoles)
 			{
@@ -598,6 +636,9 @@ namespace WkcCommunicator.Utils.Ui
 				values[role.DarkKey] = Resolve(role.Role, dark: true);
 				values["Theme" + role.Role] = dark ? values[role.DarkKey] : values[role.LightKey];
 			}
+
+			foreach (var ramp in AnimatedRamps)
+				values[ramp.Key] = AnimatedRampValue(ramp);
 
 			return values;
 		}
@@ -654,8 +695,29 @@ namespace WkcCommunicator.Utils.Ui
 					return;
 				}
 
-				dispatcher.Dispatch(() => PublishRamps(ramps, version));
+				dispatcher.Dispatch(() => PublishRampsWhenIdle(ramps, version));
 			});
+		}
+
+		/// <summary>
+		/// Writes the ramps that are not part of the fade once the fade on screen is over: the views that follow
+		/// the animated ramp keys have reached their target by then, so these writes cannot pull any view out of
+		/// step with the animation and they no longer slow its frames down.
+		/// </summary>
+		private static void PublishRampsWhenIdle(List<KeyValuePair<string, Color>> ramps, int version)
+		{
+			if (version != _rampPublishVersion)
+				return;
+
+			if (_animation is not null)
+			{
+				Application.Current?.Dispatcher?.DispatchDelayed(
+					TimeSpan.FromMilliseconds(AnimationFrameMilliseconds),
+					() => PublishRampsWhenIdle(ramps, version));
+				return;
+			}
+
+			PublishRamps(ramps, version);
 		}
 
 		private static void PublishRamps(List<KeyValuePair<string, Color>> ramps, int version)
@@ -674,6 +736,9 @@ namespace WkcCommunicator.Utils.Ui
 				{
 					KeyValuePair<string, Color> entry = ramps[index];
 
+					if (AnimatedRampKeys.Contains(entry.Key))
+						continue;
+
 					if (_palette is not null)
 						_palette[entry.Key] = entry.Value;
 
@@ -682,7 +747,7 @@ namespace WkcCommunicator.Utils.Ui
 
 				if (index < ramps.Count)
 				{
-					Application.Current?.Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(16), PublishChunk);
+					Application.Current?.Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(AnimationFrameMilliseconds), PublishChunk);
 					return;
 				}
 
@@ -764,13 +829,22 @@ namespace WkcCommunicator.Utils.Ui
 		/// <summary>The values that are on screen right now, used as the starting point of a fade.</summary>
 		private static Dictionary<string, Color> CurrentValues()
 		{
-			Dictionary<string, Color> values = new(PaletteRoles.Length * 2);
+			Dictionary<string, Color> values = new(PaletteRoles.Length * 3 + AnimatedRamps.Length);
 
 			foreach (var role in PaletteRoles)
 			{
 				values[role.LightKey] = PaletteValue(role.Role, dark: false);
 				values[role.DarkKey] = PaletteValue(role.Role, dark: true);
 				values["Theme" + role.Role] = ThemeValue(role.Role);
+			}
+
+			foreach (var ramp in AnimatedRamps)
+			{
+				values[ramp.Key] = _palette is not null
+					&& _palette.TryGetValue(ramp.Key, out object? current)
+					&& current is Color color
+						? color
+						: AnimatedRampValue(ramp);
 			}
 
 			return values;
@@ -822,13 +896,13 @@ namespace WkcCommunicator.Utils.Ui
 				}
 
 				WriteBlend(from, target, progress);
-				dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(16), Step);
+				dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(AnimationFrameMilliseconds), Step);
 			}
 
 			// The first step is scheduled for the next frame instead of writing a blend of progress 0 right away:
 			// that write changed nothing (every entry was its current value) and only cost a frame at the start
 			// of the fade, which showed as a small freeze while the animation itself was smooth.
-			dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(16), Step);
+			dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(AnimationFrameMilliseconds), Step);
 		}
 
 		/// <summary>The target of the running (or the last) fade is the same scheme as <paramref name="target"/>.</summary>
@@ -854,6 +928,13 @@ namespace WkcCommunicator.Utils.Ui
 			foreach (var entry in target)
 			{
 				Color start = from.TryGetValue(entry.Key, out Color value) ? value : entry.Value;
+
+				// An entry that does not change in this fade (the palette keys of both modes keep their colours
+				// when only the mode changes, for example) is left alone: writing it every frame would only cost
+				// a resource change notification and a repaint.
+				if (start.Equals(entry.Value))
+					continue;
+
 				Color mixed = Mix(start, entry.Value, progress);
 
 				if (entry.Key.StartsWith("Theme", StringComparison.Ordinal))
@@ -878,10 +959,12 @@ namespace WkcCommunicator.Utils.Ui
 
 			foreach (var entry in target ?? TargetValues())
 			{
-				if (entry.Key.StartsWith("Theme", StringComparison.Ordinal))
-					_theme[entry.Key] = entry.Value;
-				else
-					_palette[entry.Key] = entry.Value;
+				ResourceDictionary dictionary = entry.Key.StartsWith("Theme", StringComparison.Ordinal) ? _theme : _palette;
+
+				if (dictionary.TryGetValue(entry.Key, out object? current) && current is Color color && color.Equals(entry.Value))
+					continue;
+
+				dictionary[entry.Key] = entry.Value;
 			}
 
 			RaiseChanged();
