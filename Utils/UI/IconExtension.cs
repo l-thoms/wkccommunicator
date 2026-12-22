@@ -48,6 +48,7 @@ namespace WkcCommunicator.Utils.Ui
 
 		// Images that have an icon attached, so a theme change can re-apply it.
 		private static readonly ConditionalWeakTable<Image, object> Tracked = new();
+		private static bool _themeSubscribed;
 
 		public static string? GetName(BindableObject target) => (string?)target.GetValue(NameProperty);
 
@@ -73,8 +74,15 @@ namespace WkcCommunicator.Utils.Ui
 			if (!Tracked.TryGetValue(image, out _))
 			{
 				Tracked.Add(image, image);
-				if (Application.Current is { } application)
+
+				// Every image of every page (the preference page is built again on every opening) passes here:
+				// the handler of the application must be added once, not once per image, or a theme change
+				// re-applies every icon once for every icon ever created.
+				if (!_themeSubscribed && Application.Current is { } application)
+				{
+					_themeSubscribed = true;
 					application.RequestedThemeChanged += OnRequestedThemeChanged;
+				}
 			}
 
 			Apply(image);

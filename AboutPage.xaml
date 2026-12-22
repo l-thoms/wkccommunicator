@@ -1,0 +1,158 @@
+<ContentPage x:Class="WkcCommunicator.AboutPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:res="clr-namespace:WkcCommunicator.Resources"
+             xmlns:controls="clr-namespace:WkcCommunicator.Controls"
+			 xmlns:app="clr-namespace:WkcCommunicator"
+             xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui"
+             Title="{x:Static res:AppResources.Application_AboutPage}"
+			 xmlns:applicationModel="clr-namespace:Microsoft.Maui.ApplicationModel;assembly=Microsoft.Maui.Essentials">
+	<ScrollView>
+		<VerticalStackLayout MaximumWidthRequest="800">
+			<VerticalStackLayout x:Name="BannerLayout" Padding="0, 60, 0, 60">
+				<Image HorizontalOptions="Center" Source="banner.png" WidthRequest="300" Margin="0,0,0,24"/>
+				<HorizontalStackLayout HorizontalOptions="Center">
+					<Label Text="{Static res:AppResources.AboutPage_Version}" FontFamily="sans-serif-medium" VerticalOptions="Center" TextColor="{DynamicResource ThemePrimary}"/>
+					<Label Text="{Static applicationModel:AppInfo.VersionString}" FontFamily="sans-serif-medium" VerticalOptions="Center" TextColor="{DynamicResource ThemePrimary}"/>
+				</HorizontalStackLayout>
+			</VerticalStackLayout>
+
+			<Border Margin="24, 0, 24, 24" Style="{DynamicResource BorderCollectionsOuter}">
+				<VerticalStackLayout Spacing="12">
+					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
+						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="update" Style="{DynamicResource ImageIconInsetTitle}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.AboutPage_CheckForUpdates}"/>
+					</HorizontalStackLayout>
+
+					<Border Style="{DynamicResource BorderCollectionsInner}">
+						<VerticalStackLayout Spacing="2">
+							<Border Style="{DynamicResource BorderItems}">
+								<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *, Auto">
+									<controls:TintedImage utils:IconImage.Name="rotate_auto" Style="{DynamicResource ImageIconInset}" Grid.Column="0" VerticalOptions="Center"/>
+									<VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+										<Label Text="{Static res:AppResources.AboutPage_AutoCheckForUpdate}" Style="{DynamicResource LabelItems}"/>
+										<Label Style="{DynamicResource LabelItemsDescription}" IsVisible="False" x:Name="AutoCheckForUpdateDescriptionLabel"/>
+									</VerticalStackLayout>
+									<Switch Grid.Column="2" x:Name="AutoCheckForUpdateSwitch" VerticalOptions="Center"/>
+								</Grid>
+							</Border>
+
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="download" Grid.Column="0"/>
+										<VerticalStackLayout VerticalOptions="Center" Spacing="2" Grid.Column="1">
+											<Label Text="{Static res:AppResources.AboutPage_CheckForUpdatesImmediately}" Style="{DynamicResource LabelItems}"/>
+											<Label IsVisible="False" x:Name="CheckForUpdatesImmediatelyLabel" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0" Grid.ColumnSpan="2"/>
+							</Grid>
+						</VerticalStackLayout>
+					</Border>
+				</VerticalStackLayout>
+			</Border>
+
+			<Border Margin="24, 0, 24, 24" Style="{DynamicResource BorderCollectionsOuter}">
+				<VerticalStackLayout Spacing="12">
+					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
+						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="license" Style="{DynamicResource ImageIconInsetTitle}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.AboutPage_License}"/>
+					</HorizontalStackLayout>
+
+					<Border Style="{DynamicResource BorderCollectionsInner}">
+						<VerticalStackLayout Spacing="2">
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *, Auto">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="subject" Grid.Column="0"/>
+										<VerticalStackLayout Spacing="2" Grid.Column="1">
+											<Label Text="{Static res:AppResources.AboutPage_ThisApplication}" Style="{DynamicResource LabelItems}"/>
+											<Label Text="GNU General Public License v3.0" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+							</Grid>
+
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *, Auto">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="apps" Grid.Column="0"/>
+										<VerticalStackLayout Spacing="2" Grid.Column="1">
+											<Label Text="{Static res:AppResources.AboutPage_ThirdParty}" Style="{DynamicResource LabelItems}"/>
+											<Label Text="{Static res:AppResources.AboutPage_ThirdPartyDescriptions}" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="keyboard_arrow_right" Grid.Column="2"/>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+							</Grid>
+						</VerticalStackLayout>
+					</Border>
+				</VerticalStackLayout>
+			</Border>
+
+			<Border Margin="24, 0, 24, 24" Style="{DynamicResource BorderCollectionsOuter}">
+				<VerticalStackLayout Spacing="12">
+					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
+						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="campaign" Style="{DynamicResource ImageIconInsetTitle}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.AboutPage_HelpAndFeedback}"/>
+					</HorizontalStackLayout>
+
+					<Border Style="{DynamicResource BorderCollectionsInner}">
+						<VerticalStackLayout Spacing="2">
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *, Auto">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="code_xml" Grid.Column="0"/>
+										<VerticalStackLayout Spacing="2" Grid.Column="1">
+											<Label Text="{Static res:AppResources.AboutPage_ProjectRepository}" Style="{DynamicResource LabelItems}"/>
+											<Label Text="{Static res:AppResources.AboutPage_ProjectRepositoryDescription}" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+							</Grid>
+
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *, Auto">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="terminal_2" Grid.Column="0"/>
+										<VerticalStackLayout Grid.Column="1">
+											<Label Text="{Static res:AppResources.AboutPage_DevelopmentDocumentation}" Style="{DynamicResource LabelItems}" Margin="0,0,0,2"/>
+											<HorizontalStackLayout>
+												<Label Text="{Static res:AppResources.AboutPage_ProtocolVersion}" Style="{DynamicResource LabelItemsDescription}"/>
+												<Label Text="{x:Static app:App.ProtocolVersionString}" Style="{DynamicResource LabelItemsDescription}"/>
+											</HorizontalStackLayout>
+											<Label Text="{Static res:AppResources.AboutPage_DevelopmentDocumentationDescription}" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+							</Grid>
+
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnSpacing="8" ColumnDefinitions="Auto, *, Auto">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="sms_failed" Grid.Column="0"/>
+										<VerticalStackLayout Spacing="2" Grid.Column="1">
+											<Label Text="{Static res:AppResources.AboutPage_ReportBugs}" Style="{DynamicResource LabelItems}"/>
+											<Label Text="{Static res:AppResources.AboutPage_ReportBugsDescription}" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+							</Grid>
+						</VerticalStackLayout>
+					</Border>
+				</VerticalStackLayout>
+			</Border>
+		</VerticalStackLayout>
+	</ScrollView>
+</ContentPage>

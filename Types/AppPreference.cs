@@ -123,8 +123,13 @@ namespace WkcCommunicator.Types
 		/// <summary>Public so the serializer can rebuild the instance of <see cref="Current"/>; it is only created there.</summary>
 		public AppPreference()
 		{
-			CardElements.ElementChanged += (_, _) => Commit(PreferenceArea.CardElements);
+			_cardElements.ElementChanged += OnCardElementsChanged;
 		}
+
+		private CardElementsList _cardElements = [CardElement.Owner, CardElement.PersonalSignature];
+
+		private void OnCardElementsChanged(object? sender, EventArgs e) =>
+			Commit(PreferenceArea.CardElements);
 
 		public static AppPreference Current
 		{
@@ -201,7 +206,20 @@ namespace WkcCommunicator.Types
 			}
 		} = CardTitle.DeviceName;
 
-		public CardElementsList CardElements { get; private set; } = [CardElement.Owner, CardElement.PersonalSignature];
+		[JsonInclude]
+		public CardElementsList CardElements
+		{
+			get => _cardElements;
+			private set
+			{
+				if (ReferenceEquals(_cardElements, value))
+					return;
+
+				_cardElements.ElementChanged -= OnCardElementsChanged;
+				_cardElements = value ?? [];
+				_cardElements.ElementChanged += OnCardElementsChanged;
+			}
+		}
 
 		public CardStyle CardStyle
 		{

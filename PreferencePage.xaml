@@ -67,7 +67,7 @@
 				<VerticalStackLayout Spacing="12">
 					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
 						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="auto_fix" Style="{DynamicResource ImageIconInsetTitle}"/>
-						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.PreferencePage_Appearance}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.PreferencePage_Customization}"/>
 					</HorizontalStackLayout>
 
 					<Border Style="{DynamicResource BorderCollectionsInner}">
@@ -150,15 +150,30 @@
 				</VerticalStackLayout>
 			</Border>
 
-			<Border Margin="24, 0, 24, 24" Padding="12,12" StrokeThickness="0"
-			BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-				<Border.StrokeShape>
-					<RoundRectangle CornerRadius="12"/>
-				</Border.StrokeShape>
+			<Border Margin="24, 0, 24, 24" Style="{DynamicResource BorderCollectionsOuter}">
 				<VerticalStackLayout Spacing="12">
-					<Label Text="{x:Static res:AppResources.AppInfoView_Title}"
-						TextColor="{DynamicResource ThemePrimary}" FontSize="Medium" FontAttributes="Bold"/>
-					<controls:AppInfoView/>
+					<HorizontalStackLayout Style="{DynamicResource CollectionsTitleContainer}">
+						<controls:TintedImage VerticalOptions="Center" utils:IconImage.Name="star_shine" Style="{DynamicResource ImageIconInsetTitle}"/>
+						<Label Style="{DynamicResource LabelCollectionsTitle}" Text="{x:Static res:AppResources.PreferencePage_AboutAndFeedback}"/>
+					</HorizontalStackLayout>
+
+					<Border Style="{DynamicResource BorderCollectionsInner}">
+						<VerticalStackLayout Spacing="2">
+							<Grid>
+								<Border Style="{DynamicResource BorderItems}">
+									<Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="8">
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" Grid.Column="0" utils:IconImage.Name="info"/>
+										<VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+											<Label Text="{Static res:AppResources.PreferencePage_About}" Style="{DynamicResource LabelItems}"/>
+											<Label Text="{Static res:AppResources.PreferencePage_AboutDescription}" Style="{DynamicResource LabelItemsDescription}"/>
+										</VerticalStackLayout>
+										<controls:TintedImage Style="{DynamicResource ImageIconInset}" Grid.Column="2" utils:IconImage.Name="keyboard_arrow_right"/>
+									</Grid>
+								</Border>
+								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0" Clicked="AboutItem_Clicked" Grid.ColumnSpan="3"/>
+							</Grid>
+						</VerticalStackLayout>
+					</Border>
 				</VerticalStackLayout>
 			</Border>
 		</VerticalStackLayout>

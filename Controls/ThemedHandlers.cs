@@ -61,7 +61,21 @@ namespace WkcCommunicator.Controls
 					Utils.Ui.AppColors.Changed += OnColorsChanged;
 				}
 
-				if (!Views.Exists(reference => reference.TryGetTarget(out var target) && ReferenceEquals(target, view)))
+				bool found = false;
+
+				for (int i = Views.Count - 1; i >= 0; i--)
+				{
+					if (!Views[i].TryGetTarget(out var target))
+					{
+						Views.RemoveAt(i);
+						continue;
+					}
+
+					if (ReferenceEquals(target, view))
+						found = true;
+				}
+
+				if (!found)
 					Views.Add(new WeakReference<Android.Views.View>(view));
 			}
 
@@ -86,10 +100,12 @@ namespace WkcCommunicator.Controls
 
 			lock (Gate)
 			{
-				foreach (var reference in Views)
+				for (int i = Views.Count - 1; i >= 0; i--)
 				{
-					if (reference.TryGetTarget(out var target))
+					if (Views[i].TryGetTarget(out var target) && target.IsAttachedToWindow)
 						views.Add(target);
+					else
+						Views.RemoveAt(i);
 				}
 			}
 

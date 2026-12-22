@@ -172,7 +172,14 @@ namespace WkcCommunicator
 			if (Microsoft.Maui.Controls.Application.Current is { } application)
 				application.RequestedThemeChanged -= OnRequestedThemeChanged;
 			if (_page is { } page)
+			{
 				WkcCommunicator.Utils.Ui.AppColors.ClearActivePage(page);
+				// The page is still hosted by the activity root here. Remove the native view first so its
+				// handler tree can be disconnected without leaving platform children attached.
+				_root?.RemoveAllViews();
+				page.DisconnectHandlers();
+				_page = null;
+			}
 			base.OnDestroy();
 		}
 

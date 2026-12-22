@@ -1,6 +1,10 @@
 # WKC Communicator
 [简体中文](./README_CN.md)
 
+<p align="center">
+    <img src="./Resources/Images/banner.png" width="600">
+</p>
+
 WKC Communicator is an Android application written in .NET MAUI that acts as the controller side of the [WKC protocol](https://github.com/l-thoms/wkc-develop-guide) over BLE. This application is a reference implementation of the WKC protocol controller and isn't designed for any specific hardware. As long as the device supports the WKC protocol, it can communicate normally.
 
 ## Features

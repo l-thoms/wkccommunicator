@@ -233,9 +233,10 @@ public partial class PreferencePage : ContentPage
 	private void SetCustomColorSign()
 	{
 		var color = Color.FromUint(AppPreference.Current.CustomColorSeed);
+		var seedColor = Color.FromUint(AppPreference.Current.ThemeSeed);
 		CustomColorButton.BackgroundColor = color;
 		CustomColorAddSign.SetValue(TintedImage.TintColorProperty, color.GetLuma() > 0.5 ? Colors.Black : Colors.White);
-		ColorWarningBorder.IsVisible = Color.FromUint(AppPreference.Current.ThemeSeed).GetLuma() is > 0.8f or < 0.2f || color.GetSaturation() < 0.2;
+		ColorWarningBorder.IsVisible = seedColor.GetLuma() is > 0.8f or < 0.2f || seedColor.GetSaturation() < 0.2;
 	}
 
 	private void ColorPresetsSelectorButton_Clicked(object sender, EventArgs e)
@@ -280,4 +281,10 @@ public partial class PreferencePage : ContentPage
 		}
 		colorPicker.DisconnectHandlers();
 	}
+
+	private void AboutItem_Clicked(object sender, EventArgs e)
+	{
+		AboutPage aboutPage = new AboutPage();
+		PageNavigator.Open(aboutPage);
+    }
 }

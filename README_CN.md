@@ -1,6 +1,10 @@
 # WKC Communicator
 [English](./README.md)
 
+<p align="center">
+    <img src="./Resources/Images/banner.png" width="600">
+</p>
+
 WKC Communicator 是 [WKC 协议](https://github.com/l-thoms/wkc-develop-guide) BLE 控制端的参考实现，并未针对某一特定硬件。只要头壳能支持 WKC 协议，均可正常通信。本项目是使用 .NET MAUI 开发的 Android 应用。
 
 ## 功能

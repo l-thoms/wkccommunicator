@@ -51,7 +51,7 @@ public partial class ColorPickerView : ContentView
 			slider.Value = Convert.ToInt32(slider.Value);
 		if (_freezeSlider) return;
 		_freezeEntry = true;
-		Color = new YuvCorrectedHsl((float)HueSlider.Value / 360, (float)SaturationSlider.Value / 100, (float)BrightnessSlider.Value / 100).GetColor();
+		Color = new YuvCorrectedHsl((float)(NormalizeHue(HueSlider.Value) / 360), (float)SaturationSlider.Value / 100, (float)BrightnessSlider.Value / 100).GetColor();
 		ColorHexEntry.Text = _color?.ToArgbHex().Trim('#');
 		_freezeEntry = false;
 	}
@@ -67,7 +67,7 @@ public partial class ColorPickerView : ContentView
 			_parentPage = parent;
 			_closed = false;
 			_freezeSlider = _freezeEntry = true;
-			HueSlider.Value = hsl.Hue * 360;
+			HueSlider.Value = NormalizeHue(hsl.Hue * 360);
 			SaturationSlider.Value = hsl.Saturation * 100;
 			BrightnessSlider.Value = hsl.Brightness * 100;
 			ColorHexEntry.Text = color.ToArgbHex().Trim('#');
@@ -116,7 +116,7 @@ public partial class ColorPickerView : ContentView
 			Color = newColor;
 
 			var hsl = newColor.GetYuvCorrectedHsl();
-			HueSlider.Value = Convert.ToInt32(hsl.Hue * 360) % 360;
+			HueSlider.Value = NormalizeHue(hsl.Hue * 360);
 			SaturationSlider.Value = Convert.ToInt32(hsl.Saturation * 100);
 			BrightnessSlider.Value = Convert.ToInt32(hsl.Brightness * 100);
 		}
@@ -138,6 +138,12 @@ public partial class ColorPickerView : ContentView
 		}
 
 		return true;
+	}
+
+	private static double NormalizeHue(double hue)
+	{
+		double normalized = hue % 360;
+		return normalized < 0 ? normalized + 360 : normalized;
 	}
 
 	private static int CountHexDigits(string text)

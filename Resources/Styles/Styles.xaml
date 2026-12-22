@@ -333,7 +333,7 @@
 			of MAUI is a single colour per layer, which cannot express the three layers of a Material 3 switch, so
 			OnColor and ThumbColor are left alone here and the handler paints the track, the ring and the thumb.
 		-->
-		<Setter Property="MinimumHeightRequest" Value="40" />
+		<Setter Property="MinimumHeightRequest" Value="48" />
 		<Setter Property="MinimumWidthRequest" Value="52" />
 	</Style>
 

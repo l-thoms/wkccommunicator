@@ -55,12 +55,12 @@ public partial class AppInfoView : ContentView
 			}
 			else
 			{
-				await Toast.Make(AppResources.AppInfoView_Latest).Show(source.Token);
+				//await Toast.Make(AppResources.AppInfoView_Latest).Show(source.Token);
 			}
 		}
 		else
 		{
-			await Toast.Make(AppResources.AppInfoView_FailedToGetUpdates).Show(source.Token);
+			//await Toast.Make(AppResources.AppInfoView_FailedToGetUpdates).Show(source.Token);
 		}
 		_isUpdateVisible = false;
 	}

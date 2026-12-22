@@ -61,74 +61,191 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Check for updates 的本地化字符串。
+        ///   查找类似 Check Automatically 的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_CheckForUpdates {
+        internal static string AboutPage_AutoCheckForUpdate {
             get {
-                return ResourceManager.GetString("AppInfoView_CheckForUpdates", resourceCulture);
+                return ResourceManager.GetString("AboutPage_AutoCheckForUpdate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Check For Updates 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_CheckForUpdates {
+            get {
+                return ResourceManager.GetString("AboutPage_CheckForUpdates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Check Immediately 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_CheckForUpdatesImmediately {
+            get {
+                return ResourceManager.GetString("AboutPage_CheckForUpdatesImmediately", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Development Documentation 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_DevelopmentDocumentation {
+            get {
+                return ResourceManager.GetString("AboutPage_DevelopmentDocumentation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Come and start developing your own solutions! 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_DevelopmentDocumentationDescription {
+            get {
+                return ResourceManager.GetString("AboutPage_DevelopmentDocumentationDescription", resourceCulture);
             }
         }
         
         /// <summary>
         ///   查找类似 Failed to get updates 的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_FailedToGetUpdates {
+        internal static string AboutPage_FailedToGetUpdates {
             get {
-                return ResourceManager.GetString("AppInfoView_FailedToGetUpdates", resourceCulture);
+                return ResourceManager.GetString("AboutPage_FailedToGetUpdates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Help &amp; Feedback 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_HelpAndFeedback {
+            get {
+                return ResourceManager.GetString("AboutPage_HelpAndFeedback", resourceCulture);
             }
         }
         
         /// <summary>
         ///   查找类似 The current version is already the latest 的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_Latest {
+        internal static string AboutPage_Latest {
             get {
-                return ResourceManager.GetString("AppInfoView_Latest", resourceCulture);
+                return ResourceManager.GetString("AboutPage_Latest", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   查找类似 License:  的本地化字符串。
+        ///   查找类似 Open Source License 的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_License {
+        internal static string AboutPage_License {
             get {
-                return ResourceManager.GetString("AppInfoView_License", resourceCulture);
+                return ResourceManager.GetString("AboutPage_License", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 The next update will check in {0} days 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_NextCheckDate {
+            get {
+                return ResourceManager.GetString("AboutPage_NextCheckDate", resourceCulture);
             }
         }
         
         /// <summary>
         ///   查找类似 Project Repository 的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_ProjectRepository {
+        internal static string AboutPage_ProjectRepository {
             get {
-                return ResourceManager.GetString("AppInfoView_ProjectRepository", resourceCulture);
+                return ResourceManager.GetString("AboutPage_ProjectRepository", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 View the project&apos;s source code 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_ProjectRepositoryDescription {
+            get {
+                return ResourceManager.GetString("AboutPage_ProjectRepositoryDescription", resourceCulture);
             }
         }
         
         /// <summary>
         ///   查找类似 Protocol Version:  的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_ProtocolVersion {
+        internal static string AboutPage_ProtocolVersion {
             get {
-                return ResourceManager.GetString("AppInfoView_ProtocolVersion", resourceCulture);
+                return ResourceManager.GetString("AboutPage_ProtocolVersion", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   查找类似 About 的本地化字符串。
+        ///   查找类似 Report Bugs 的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_Title {
+        internal static string AboutPage_ReportBugs {
             get {
-                return ResourceManager.GetString("AppInfoView_Title", resourceCulture);
+                return ResourceManager.GetString("AboutPage_ReportBugs", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Tell us how we can improve 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_ReportBugsDescription {
+            get {
+                return ResourceManager.GetString("AboutPage_ReportBugsDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Third-party Components 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_ThirdParty {
+            get {
+                return ResourceManager.GetString("AboutPage_ThirdParty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 View third-party components and their open-source licenses 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_ThirdPartyDescriptions {
+            get {
+                return ResourceManager.GetString("AboutPage_ThirdPartyDescriptions", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 This Application 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_ThisApplication {
+            get {
+                return ResourceManager.GetString("AboutPage_ThisApplication", resourceCulture);
             }
         }
         
         /// <summary>
         ///   查找类似 Version:  的本地化字符串。
         /// </summary>
-        internal static string AppInfoView_Version {
+        internal static string AboutPage_Version {
             get {
-                return ResourceManager.GetString("AppInfoView_Version", resourceCulture);
+                return ResourceManager.GetString("AboutPage_Version", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 This version has been skipped: {0} 的本地化字符串。
+        /// </summary>
+        internal static string AboutPage_VersionSkipped {
+            get {
+                return ResourceManager.GetString("AboutPage_VersionSkipped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 About 的本地化字符串。
+        /// </summary>
+        internal static string Application_AboutPage {
+            get {
+                return ResourceManager.GetString("Application_AboutPage", resourceCulture);
             }
         }
         
@@ -304,7 +421,7 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Character:  的本地化字符串。
+        ///   查找类似 Character 的本地化字符串。
         /// </summary>
         internal static string DeviceLabel_Character {
             get {
@@ -808,11 +925,29 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Appearance 的本地化字符串。
+        ///   查找类似 About 的本地化字符串。
         /// </summary>
-        internal static string PreferencePage_Appearance {
+        internal static string PreferencePage_About {
             get {
-                return ResourceManager.GetString("PreferencePage_Appearance", resourceCulture);
+                return ResourceManager.GetString("PreferencePage_About", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 About &amp; Feedback 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_AboutAndFeedback {
+            get {
+                return ResourceManager.GetString("PreferencePage_AboutAndFeedback", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Version, open source license and documentation 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_AboutDescription {
+            get {
+                return ResourceManager.GetString("PreferencePage_AboutDescription", resourceCulture);
             }
         }
         
@@ -876,6 +1011,15 @@ namespace WkcCommunicator.Resources {
         internal static string PreferencePage_CustomColor {
             get {
                 return ResourceManager.GetString("PreferencePage_CustomColor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Customization 的本地化字符串。
+        /// </summary>
+        internal static string PreferencePage_Customization {
+            get {
+                return ResourceManager.GetString("PreferencePage_Customization", resourceCulture);
             }
         }
         
@@ -997,7 +1141,7 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
-        ///   查找类似 Image Only 的本地化字符串。
+        ///   查找类似 Only 的本地化字符串。
         /// </summary>
         internal static string PreferencePage_ImageOnly {
             get {

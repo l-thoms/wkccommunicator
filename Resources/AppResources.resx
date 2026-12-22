@@ -163,7 +163,7 @@
     <value>Permission not enabled</value>
   </data>
   <data name="DeviceLabel_Character" xml:space="preserve">
-    <value>Character: </value>
+    <value>Character</value>
   </data>
   <data name="DeviceLabel_Manufacturer" xml:space="preserve">
     <value>Manufacturer</value>
@@ -237,19 +237,16 @@
   <data name="MainPage_SavedDeviceIsNull" xml:space="preserve">
     <value>Saved Device is null</value>
   </data>
-  <data name="AppInfoView_Title" xml:space="preserve">
-    <value>About</value>
-  </data>
-  <data name="AppInfoView_Version" xml:space="preserve">
+  <data name="AboutPage_Version" xml:space="preserve">
     <value>Version: </value>
   </data>
-  <data name="AppInfoView_ProtocolVersion" xml:space="preserve">
+  <data name="AboutPage_ProtocolVersion" xml:space="preserve">
     <value>Protocol Version: </value>
   </data>
-  <data name="AppInfoView_License" xml:space="preserve">
-    <value>License: </value>
+  <data name="AboutPage_License" xml:space="preserve">
+    <value>Open Source License</value>
   </data>
-  <data name="AppInfoView_ProjectRepository" xml:space="preserve">
+  <data name="AboutPage_ProjectRepository" xml:space="preserve">
     <value>Project Repository</value>
   </data>
   <data name="MainPage_ChatOnly" xml:space="preserve">
@@ -313,7 +310,7 @@
     <value>Full</value>
   </data>
   <data name="PreferencePage_ImageOnly" xml:space="preserve">
-    <value>Image Only</value>
+    <value>Only</value>
   </data>
   <data name="PreferencePage_Head" xml:space="preserve">
     <value>Head</value>
@@ -387,17 +384,17 @@
   <data name="UpdateView_Update" xml:space="preserve">
     <value>Update</value>
   </data>
-  <data name="AppInfoView_CheckForUpdates" xml:space="preserve">
-    <value>Check for updates</value>
+  <data name="AboutPage_CheckForUpdates" xml:space="preserve">
+    <value>Check For Updates</value>
   </data>
-  <data name="AppInfoView_Latest" xml:space="preserve">
+  <data name="AboutPage_Latest" xml:space="preserve">
     <value>The current version is already the latest</value>
   </data>
-  <data name="AppInfoView_FailedToGetUpdates" xml:space="preserve">
+  <data name="AboutPage_FailedToGetUpdates" xml:space="preserve">
     <value>Failed to get updates</value>
   </data>
-  <data name="PreferencePage_Appearance" xml:space="preserve">
-    <value>Appearance</value>
+  <data name="PreferencePage_Customization" xml:space="preserve">
+    <value>Customization</value>
   </data>
   <data name="PreferencePage_FollowSystem" xml:space="preserve">
     <value>System</value>
@@ -467,5 +464,56 @@
   </data>
   <data name="SequentialSelector_MaxSelectionsExceed" xml:space="preserve">
     <value>You can select at most {0} items.</value>
+  </data>
+  <data name="PreferencePage_AboutAndFeedback" xml:space="preserve">
+    <value>About &amp; Feedback</value>
+  </data>
+  <data name="PreferencePage_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="PreferencePage_AboutDescription" xml:space="preserve">
+    <value>Version, open source license and documentation</value>
+  </data>
+  <data name="Application_AboutPage" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="AboutPage_AutoCheckForUpdate" xml:space="preserve">
+    <value>Check Automatically</value>
+  </data>
+  <data name="AboutPage_VersionSkipped" xml:space="preserve">
+    <value>This version has been skipped: {0}</value>
+  </data>
+  <data name="AboutPage_NextCheckDate" xml:space="preserve">
+    <value>The next update will check in {0} days</value>
+  </data>
+  <data name="AboutPage_CheckForUpdatesImmediately" xml:space="preserve">
+    <value>Check Immediately</value>
+  </data>
+  <data name="AboutPage_HelpAndFeedback" xml:space="preserve">
+    <value>Help &amp; Feedback</value>
+  </data>
+  <data name="AboutPage_DevelopmentDocumentation" xml:space="preserve">
+    <value>Development Documentation</value>
+  </data>
+  <data name="AboutPage_ReportBugs" xml:space="preserve">
+    <value>Report Bugs</value>
+  </data>
+  <data name="AboutPage_ReportBugsDescription" xml:space="preserve">
+    <value>Tell us how we can improve</value>
+  </data>
+  <data name="AboutPage_ProjectRepositoryDescription" xml:space="preserve">
+    <value>View the project's source code</value>
+  </data>
+  <data name="AboutPage_ThisApplication" xml:space="preserve">
+    <value>This Application</value>
+  </data>
+  <data name="AboutPage_ThirdParty" xml:space="preserve">
+    <value>Third-party Components</value>
+  </data>
+  <data name="AboutPage_ThirdPartyDescriptions" xml:space="preserve">
+    <value>View third-party components and their open-source licenses</value>
+  </data>
+  <data name="AboutPage_DevelopmentDocumentationDescription" xml:space="preserve">
+    <value>Come and start developing your own solutions!</value>
   </data>
 </root>

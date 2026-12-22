@@ -237,19 +237,16 @@
   <data name="MainPage_SavedDeviceIsNull" xml:space="preserve">
     <value>已保存设备为null</value>
   </data>
-  <data name="AppInfoView_Title" xml:space="preserve">
-    <value>关于应用</value>
-  </data>
-  <data name="AppInfoView_Version" xml:space="preserve">
+  <data name="AboutPage_Version" xml:space="preserve">
     <value>版本: </value>
   </data>
-  <data name="AppInfoView_ProtocolVersion" xml:space="preserve">
+  <data name="AboutPage_ProtocolVersion" xml:space="preserve">
     <value>协议版本: </value>
   </data>
-  <data name="AppInfoView_License" xml:space="preserve">
-    <value>开源许可证: </value>
+  <data name="AboutPage_License" xml:space="preserve">
+    <value>开源许可证</value>
   </data>
-  <data name="AppInfoView_ProjectRepository" xml:space="preserve">
+  <data name="AboutPage_ProjectRepository" xml:space="preserve">
     <value>项目地址</value>
   </data>
   <data name="MainPage_ChatOnly" xml:space="preserve">
@@ -387,16 +384,16 @@
   <data name="UpdateView_Update" xml:space="preserve">
     <value>前往更新</value>
   </data>
-  <data name="AppInfoView_CheckForUpdates" xml:space="preserve">
+  <data name="AboutPage_CheckForUpdates" xml:space="preserve">
     <value>检查更新</value>
   </data>
-  <data name="AppInfoView_Latest" xml:space="preserve">
+  <data name="AboutPage_Latest" xml:space="preserve">
     <value>当前版本已是最新</value>
   </data>
-  <data name="AppInfoView_FailedToGetUpdates" xml:space="preserve">
+  <data name="AboutPage_FailedToGetUpdates" xml:space="preserve">
     <value>获取更新失败</value>
   </data>
-  <data name="PreferencePage_Appearance" xml:space="preserve">
+  <data name="PreferencePage_Customization" xml:space="preserve">
     <value>外观与个性化</value>
   </data>
   <data name="PreferencePage_FollowSystem" xml:space="preserve">
@@ -467,5 +464,56 @@
   </data>
   <data name="SequentialSelector_MaxSelectionsExceed" xml:space="preserve">
     <value>最多只能选择 {0} 项元素</value>
+  </data>
+  <data name="PreferencePage_AboutAndFeedback" xml:space="preserve">
+    <value>关于和反馈</value>
+  </data>
+  <data name="PreferencePage_About" xml:space="preserve">
+    <value>关于应用</value>
+  </data>
+  <data name="PreferencePage_AboutDescription" xml:space="preserve">
+    <value>版本、开源许可及开发文档</value>
+  </data>
+  <data name="Application_AboutPage" xml:space="preserve">
+    <value>关于应用</value>
+  </data>
+  <data name="AboutPage_AutoCheckForUpdate" xml:space="preserve">
+    <value>自动检查</value>
+  </data>
+  <data name="AboutPage_VersionSkipped" xml:space="preserve">
+    <value>已跳过版本: {0}</value>
+  </data>
+  <data name="AboutPage_NextCheckDate" xml:space="preserve">
+    <value>下次更新将会在 {0} 天后检查</value>
+  </data>
+  <data name="AboutPage_CheckForUpdatesImmediately" xml:space="preserve">
+    <value>立即检查</value>
+  </data>
+  <data name="AboutPage_HelpAndFeedback" xml:space="preserve">
+    <value>帮助和反馈</value>
+  </data>
+  <data name="AboutPage_DevelopmentDocumentation" xml:space="preserve">
+    <value>开发文档</value>
+  </data>
+  <data name="AboutPage_ReportBugs" xml:space="preserve">
+    <value>反馈问题</value>
+  </data>
+  <data name="AboutPage_ReportBugsDescription" xml:space="preserve">
+    <value>告诉我们如何改进</value>
+  </data>
+  <data name="AboutPage_ProjectRepositoryDescription" xml:space="preserve">
+    <value>查看项目源码</value>
+  </data>
+  <data name="AboutPage_ThisApplication" xml:space="preserve">
+    <value>本程序</value>
+  </data>
+  <data name="AboutPage_ThirdParty" xml:space="preserve">
+    <value>第三方组件</value>
+  </data>
+  <data name="AboutPage_ThirdPartyDescriptions" xml:space="preserve">
+    <value>查看第三方组件及其开源许可</value>
+  </data>
+  <data name="AboutPage_DevelopmentDocumentationDescription" xml:space="preserve">
+    <value>快来动手尝试开发自己的方案吧！</value>
   </data>
 </root>
