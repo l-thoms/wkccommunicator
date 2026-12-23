@@ -1,5 +1,3 @@
-using Android.Preferences;
-using AndroidX.Core.Util;
 using System.Diagnostics;
 using WkcCommunicator.Types;
 

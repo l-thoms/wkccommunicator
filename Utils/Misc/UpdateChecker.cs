@@ -5,7 +5,6 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json;
 using WkcCommunicator;
-using Android.Opengl;
 using System.Diagnostics;
 using WkcCommunicator.Types;
 
@@ -73,9 +72,9 @@ public static class UpdateChecker
 	public static bool CompareAppVersion(string? version)
 	{
 		if (version == null) return false;
-		bool isPreview = AppInfo.VersionString.IndexOf('-') >= 0;
+		bool isPreview = AppInfo.VersionString.Contains('-');
 		var currentVersion = VersionStringToArray(AppInfo.VersionString);
-		var newVersion = VersionStringToArray(AppInfo.VersionString);
+		var newVersion = VersionStringToArray(version);
 		for (int i = 0; i < Math.Min(currentVersion.Length, newVersion.Length); i++)
 			if (newVersion[i] > currentVersion[i] || isPreview && newVersion[i] >= currentVersion[i]) return true;
 		return false;

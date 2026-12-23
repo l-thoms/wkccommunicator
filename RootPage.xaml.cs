@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using WkcCommunicator.Controls;
-using WkcCommunicator.Resources;
 using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Ui;
 
@@ -98,7 +97,7 @@ namespace WkcCommunicator
 		private async void CheckUpdate()
 		{
 			bool updateResult = await UpdateChecker.CheckAsync();
-			if (updateResult)
+			if (updateResult && UpdateChecker.UpdateAvailable)
 			{
 				var updateView = new UpdateView();
 				await updateView.ShowAsync(this);
