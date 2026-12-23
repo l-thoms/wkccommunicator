@@ -5,6 +5,7 @@ using AndroidX.Core.View;
 using Microsoft.Maui;
 using Microsoft.Maui.Platform;
 using WkcCommunicator.Utils.Ui;
+using WkcCommunicator.Platforms.Android;
 using AndroidX.Fragment.App;
 using AColor = Android.Graphics.Color;
 using DialogFragment = AndroidX.Fragment.App.DialogFragment;
@@ -72,10 +73,14 @@ namespace WkcCommunicator
         // Whether the window currently lets the system draw its own decoration (a small window does).
         private bool? _fitsSystemWindows;
 
-        internal void ApplyStatusBarBand(float dim = 1f)
+        internal void ApplyStatusBarBand(float? dim = null)
         {
             if (Window?.DecorView is not Android.Views.ViewGroup decor)
                 return;
+
+            // Layout, theme and rotation callbacks repeat the band. They must keep the dim of a popup that is
+            // still on screen: resetting it to 1 here made the status bar flash back to its undimmed tone.
+            float factor = dim ?? 1f - NativePopupDialog.CurrentStatusBarDim;
 
             bool small = IsInMultiWindowMode;
 
@@ -167,7 +172,10 @@ namespace WkcCommunicator
             }
 
             _bandRailWidth = railWidth;
-            _statusBand.SetBand(railWidth, rail, rest, dim);
+            _statusBand.SetBand(railWidth, rail, rest, factor);
+            // A dialog window can make the platform add or reorder children of this decor. Keep the band above
+            // them whenever it is repainted, not only when it is first created.
+            _statusBand.BringToFront();
         }
 
         /// <summary>
@@ -263,7 +271,13 @@ namespace WkcCommunicator
             if (night == _nightMode)
             {
                 // A plain rotation: the band follows the new shape of the window.
-                Window?.DecorView?.Post(() => ApplyStatusBarBand());
+                Window?.DecorView?.Post(() =>
+                {
+                    ApplyStatusBarBand();
+                    // The window decorations are re-resolved on rotation: restore the icon set too, with the
+                    // light icons of a popup that is still dimming the bar.
+                    RepaintWindowStatusBar();
+                });
                 return;
             }
 

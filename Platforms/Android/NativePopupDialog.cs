@@ -56,6 +56,19 @@ namespace WkcCommunicator.Platforms.Android
 		// opens while another one is closing keeps the bar where it is instead of starting over.
 		private static readonly HashSet<NativePopupDialog> s_open = new();
 
+		/// <summary>The combined dim of the popups that are on screen (0 clear, 1 fully dimmed).</summary>
+		internal static float CurrentStatusBarDim
+		{
+			get
+			{
+				float clear = 1f;
+				foreach (NativePopupDialog popup in s_open)
+					clear *= 1f - Math.Clamp(popup._scrimAlpha, 0f, 1f);
+
+				return 1f - clear;
+			}
+		}
+
 		public override ADialog OnCreateDialog(Bundle? savedInstanceState)
 		{
 			var dialog = base.OnCreateDialog(savedInstanceState) ?? throw new InvalidOperationException("No dialog");
@@ -128,7 +141,7 @@ namespace WkcCommunicator.Platforms.Android
 			// The first frame of the window is the first frame of the transition.
 			_scrimAlpha = 0f;
 			s_open.Add(this);
-			PaintSharedStatusBar();
+			PaintSharedStatusBar(Activity);
 			AnimateIn();
 		}
 
@@ -151,7 +164,7 @@ namespace WkcCommunicator.Platforms.Android
 			// as well, so a dismissal that did not come through DismissNow cannot leave the bar dimmed.
 			if (s_open.Remove(this))
 			{
-				PaintSharedStatusBar();
+				PaintSharedStatusBar(Activity);
 			}
 
 			base.OnDismiss(dialog);
@@ -270,20 +283,22 @@ namespace WkcCommunicator.Platforms.Android
 			}
 
 			_scrimAlpha = DimOpacity * value;
-			PaintSharedStatusBar();
+			PaintSharedStatusBar(Activity);
 		}
 		/// <summary>
 		/// Paints the status bar with the combined dim of the popups that are on screen: two popups that
 		/// overlap dim the bar as much as they dim the page, and the tone never jumps back when one closes
 		/// while the next opens. With no popup left the bar returns to the theme.
 		/// </summary>
-		private static void PaintSharedStatusBar()
+		private static void PaintSharedStatusBar(global::Android.App.Activity? hostActivity = null)
 		{
-			float clear = 1f;
-			foreach (NativePopupDialog popup in s_open)
-				clear *= 1f - Math.Clamp(popup._scrimAlpha, 0f, 1f);
+			ApplyBarDim(CurrentStatusBarDim, hostActivity);
+		}
 
-			ApplyBarDim(1f - clear);
+		/// <summary>Re-applies the current popup dim to the bar of the window that is in front.</summary>
+		internal static void RefreshStatusBar(global::Android.App.Activity? hostActivity = null)
+		{
+			ApplyBarDim(CurrentStatusBarDim, hostActivity);
 		}
 
 		// The scrim that covers the band of the bar on the versions that draw behind it. It belongs to the window
@@ -296,12 +311,13 @@ namespace WkcCommunicator.Platforms.Android
 		/// Paints the bar of the activity that is in front with <paramref name="dim"/> of the popup scrim: 0 is the
 		/// theme bar of the app, 1 the fully dimmed one.
 		/// </summary>
-		private static void ApplyBarDim(float dim)
+		private static void ApplyBarDim(float dim, global::Android.App.Activity? targetActivity = null)
 		{
 			try
 			{
-				if (Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is not { } activity ||
-					activity.Window is not { } window)
+				global::Android.App.Activity? activity = targetActivity
+					?? Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+				if (activity is null || activity.Window is not { } window)
 					return;
 
 				float alpha = Math.Clamp(dim, 0f, 1f);
@@ -328,13 +344,14 @@ namespace WkcCommunicator.Platforms.Android
 					ApplyBarScrim(activity, window, alpha);
 				}
 
-				// Icons are white while the bar is dimmed; without a dim they follow the theme.
-				AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
-					.AppearanceLightStatusBars = alpha <= 0.02f && !night;
-
 				// The window of the shell paints its whole band itself (the rail keeps its colour).
 				if (activity is MainActivity main)
 					main.ApplyStatusBarBand(1f - alpha);
+
+				// Icons are white while the bar is dimmed; without a dim they follow the theme.
+				// Keep this after the band/scrim: an unavailable controller must not skip the mask.
+				AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)?
+					.AppearanceLightStatusBars = alpha <= 0.02f && !night;
 			}
 			catch (Exception ex)
 			{
@@ -389,13 +406,13 @@ namespace WkcCommunicator.Platforms.Android
 		/// Puts the bar of the app back the way it is without a popup: the theme colour, the theme icons and no
 		/// band of its own (the last popup of a stack leaves it behind otherwise).
 		/// </summary>
-		private static void RestoreAppStatusBar()
+		private static void RestoreAppStatusBar(global::Android.App.Activity? hostActivity = null)
 		{
 			try
 			{
 				// The window that is in front owns the bar that is on screen: it is a page window when a page was
 				// opened in its own window, and the window of the shell otherwise.
-				ApplyBarDim(0f);
+				ApplyBarDim(0f, hostActivity);
 
 				// The window of the shell keeps its own band as well; the call above already repainted it when the
 				// activity in front is that window, this one covers the case where it is not.
@@ -410,12 +427,13 @@ namespace WkcCommunicator.Platforms.Android
 
 		public void DismissNow()
 		{
+			global::Android.App.Activity? hostActivity = Activity;
 			bool removed = s_open.Remove(this);
 
 			if (s_open.Count > 0)
-				PaintSharedStatusBar();
+				PaintSharedStatusBar(hostActivity);
 			else
-				RestoreAppStatusBar();
+				RestoreAppStatusBar(hostActivity);
 
 
 			try

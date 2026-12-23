@@ -2,6 +2,7 @@ using AndroidX.Core.Graphics;
 using AndroidX.Core.View;
 using Microsoft.Maui.Platform;
 using WkcCommunicator.Utils.Ui;
+using WkcCommunicator.Platforms.Android;
 using AColor = Android.Graphics.Color;
 using MauiContext = Microsoft.Maui.IMauiContext;
 
@@ -37,15 +38,23 @@ public partial class MainWindow
 
 		var night = AppColors.IsDarkMode;
 
-		var color = AppColors.Surface(night).ToPlatform();
+		var surface = AppColors.Surface(night).ToPlatform();
+		float dim = Math.Clamp(NativePopupDialog.CurrentStatusBarDim, 0f, 1f);
+		float factor = 1f - dim;
+		var color = AColor.Argb(
+			255,
+			(int)Math.Round(surface.R * factor),
+			(int)Math.Round(surface.G * factor),
+			(int)Math.Round(surface.B * factor));
 
 		window.SetStatusBarColor(color);
-		window.DecorView?.SetBackgroundColor(color);
+		window.DecorView?.SetBackgroundColor(surface);
 
 		// Dark icons on a light bar, light icons on a dark one: the theme decides, so a dark status bar in the
-		// dark theme does not keep the dark icons.
+		// dark theme does not keep the dark icons. A popup still dimming the bar keeps the light icon set even
+		// when a layout/rotation/theme callback repaints the window behind it.
 		AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
-			.AppearanceLightStatusBars = !night;
+			.AppearanceLightStatusBars = dim <= 0.02f && !night;
 	}
 #endif
 
@@ -73,6 +82,8 @@ public partial class MainWindow
 
 		window.SetStatusBarColor(dimmed);
 		window.DecorView?.SetBackgroundColor(dimmed);
+		AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView)!
+			.AppearanceLightStatusBars = clamped >= 0.98f && !night;
 #endif
 	}
 }

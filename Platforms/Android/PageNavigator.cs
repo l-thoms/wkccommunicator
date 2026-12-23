@@ -11,6 +11,7 @@ using Android.Widget;
 using Microsoft.Maui;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Platform;
+using WkcCommunicator.Platforms.Android;
 
 namespace WkcCommunicator
 {
@@ -166,6 +167,17 @@ namespace WkcCommunicator
 				WkcCommunicator.Utils.Ui.AppColors.SetActivePage(page, page.Resources);
 		}
 
+		public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
+		{
+			base.OnConfigurationChanged(newConfig);
+
+			// Rotation changes the shape of the window while the page is in front. Repaint the chrome and, if a
+			// popup is still dimming the bar, restore its scrim and light icon set after the layout change.
+			RepaintChrome();
+			if (NativePopupDialog.CurrentStatusBarDim > 0f)
+				NativePopupDialog.RefreshStatusBar(this);
+		}
+
 		protected override void OnDestroy()
 		{
 			WkcCommunicator.Utils.Ui.AppColors.Changed -= OnColorsChanged;
@@ -227,13 +239,20 @@ namespace WkcCommunicator
 			{
 				Android.Graphics.Color surface = WkcCommunicator.Utils.Ui.ThemePalette.Surface.ToPlatform();
 				Android.Graphics.Color title = WkcCommunicator.Utils.Ui.ThemePalette.TitleText.ToPlatform();
+				float dim = Math.Clamp(NativePopupDialog.CurrentStatusBarDim, 0f, 1f);
+				float factor = 1f - dim;
+				Android.Graphics.Color barColor = AColor.Argb(
+					255,
+					(int)Math.Round(surface.R * factor),
+					(int)Math.Round(surface.G * factor),
+					(int)Math.Round(surface.B * factor));
 
 				// The page follows the same change through its own dictionary (it is not in the tree of the
 				// application, so the application cannot tell it); its resources were written by the fade (or at
 				// once when the window came to the front), so only the bar of the window is painted here.
 				SyncPageThemeResource();
 
-				Window?.SetStatusBarColor(surface);
+				Window?.SetStatusBarColor(barColor);
 				Window?.DecorView?.SetBackgroundColor(surface);
 				_root?.SetBackgroundColor(surface);
 
@@ -246,7 +265,7 @@ namespace WkcCommunicator
 
 				if (Window is not null)
 					AndroidX.Core.View.WindowCompat.GetInsetsController(Window, Window.DecorView)!
-						.AppearanceLightStatusBars = !WkcCommunicator.Utils.Ui.AppColors.IsDarkMode;
+						.AppearanceLightStatusBars = dim <= 0.02f && !WkcCommunicator.Utils.Ui.AppColors.IsDarkMode;
 			});
 		}
 
