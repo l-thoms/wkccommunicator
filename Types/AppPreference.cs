@@ -307,6 +307,17 @@ namespace WkcCommunicator.Types
 			}
 		} = DateTime.MinValue;
 
+		public bool AutoCheckUpdate
+		{
+			get => field; set
+			{
+				if (field == value) return;
+
+				field = value;
+				Commit(PreferenceArea.Update);
+			}
+		}
+
 		public string? SkipUpdateVersion { get => field; set
 			{
 				if (field == value)

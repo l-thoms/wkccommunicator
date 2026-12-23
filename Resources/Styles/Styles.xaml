@@ -433,6 +433,11 @@
 		<Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource Gray70}, Dark={DynamicResource Gray900}}"/>
 	</Style>
 
+	<Style TargetType="controls:UnaccentedButton" x:Key="ButtonItemsClicker">
+		<Setter Property="BackgroundColor" Value="Transparent"/>
+		<Setter Property="CornerRadius" Value="4"/>
+	</Style>
+
 	<Style TargetType="HorizontalStackLayout" x:Key="CollectionsTitleContainer">
 		<Setter Property="Margin" Value="8, 8, 8, 4"/>
 		<Setter Property="Spacing" Value="8"/>
@@ -491,7 +496,7 @@
 	<Style TargetType="Label" x:Key="LabelPopupTitle">
 		<Setter Property="Padding" Value="24, 24, 24, 18"/>
 		<Setter Property="VerticalOptions" Value="Center"/>
-		<Setter Property="FontSize" Value="24"/>
+		<Setter Property="FontSize" Value="20"/>
 		<Setter Property="FontFamily" Value="sans-serif-medium"/>
 	</Style>
 
@@ -523,6 +528,20 @@
 		<Setter Property="LineBreakMode" Value="WordWrap"/>
 		<Setter Property="HorizontalTextAlignment" Value="Start"/>
 		<Setter Property="HorizontalOptions" Value="Fill"/>
+	</Style>
+
+	<Style TargetType="controls:UnaccentedButton" x:Key="ButtonPopup">
+		<Setter Property="MinimumHeightRequest" Value="40"/>
+		<Setter Property="CornerRadius" Value="48"/>
+		<Setter Property="TextColor" Value="{DynamicResource ThemePrimary}"/>
+		<Setter Property="Padding" Value="16, 0"/>
+		<Setter Property="BackgroundColor" Value="Transparent"/>
+	</Style>
+
+	<Style TargetType="controls:UnaccentedButton" x:Key="ButtonPopupAccented">
+		<Setter Property="MinimumHeightRequest" Value="40"/>
+		<Setter Property="CornerRadius" Value="48"/>
+		<Setter Property="Padding" Value="24, 0"/>
 	</Style>
 
 </ResourceDictionary>

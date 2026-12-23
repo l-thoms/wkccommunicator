@@ -56,7 +56,7 @@
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net11.0-android|AnyCPU'">
 	  <EmbedAssembliesIntoApk>False</EmbedAssembliesIntoApk>
 	  <ApplicationVersion>15</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.3.0.6-rc</ApplicationDisplayVersion>
+	  <ApplicationDisplayVersion>0.3.0.6</ApplicationDisplayVersion>
 	  <AndroidKeyStore>False</AndroidKeyStore>
 	  <ApplicationId>com.lthoms.wkccomm</ApplicationId>
 	  <ApplicationTitle>WKC Communicator</ApplicationTitle>
@@ -66,7 +66,7 @@
 	  <AndroidPackageFormat>apk</AndroidPackageFormat>
 	  <EnableLLVM>False</EnableLLVM>
 	  <ApplicationVersion>15</ApplicationVersion>
-	  <ApplicationDisplayVersion>0.3.0.6-rc</ApplicationDisplayVersion>
+	  <ApplicationDisplayVersion>0.3.0.6</ApplicationDisplayVersion>
 	  <PublishTrimmed>True</PublishTrimmed>
 	  <AndroidLinkTool>r8</AndroidLinkTool>
     <AndroidLinkMode>SdkOnly</AndroidLinkMode>
@@ -98,6 +98,11 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<!-- R8 rules for Java bindings that are only reached through JNI (Material Slider listeners). -->
+		<ProguardConfiguration Include="Platforms\Android\proguard.cfg" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<!-- The icon generator is a build tool, not part of the app. -->
 		<Compile Remove="tools\**\*.cs" />
 		<None Remove="tools\**" />
@@ -125,7 +130,6 @@
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
-		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
 		<PackageReference Include="PeachImage" Version="0.8.1" />

@@ -47,7 +47,7 @@
 										</VerticalStackLayout>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0" Grid.ColumnSpan="2"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="CheckForUpdatesImmediatelyButton_Clicked"/>
 							</Grid>
 						</VerticalStackLayout>
 					</Border>
@@ -74,7 +74,7 @@
 										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="ThisApplicationLicenseButton_Clicked"/>
 							</Grid>
 
 							<Grid>
@@ -88,7 +88,7 @@
 										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="keyboard_arrow_right" Grid.Column="2"/>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="ThirdPartyButton_Clicked"/>
 							</Grid>
 						</VerticalStackLayout>
 					</Border>
@@ -115,7 +115,7 @@
 										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="ProjectRepositoryButton_Clicked"/>
 							</Grid>
 
 							<Grid>
@@ -133,7 +133,7 @@
 										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="DocumentationButton_Clicked"/>
 							</Grid>
 
 							<Grid>
@@ -147,7 +147,7 @@
 										<controls:TintedImage Style="{DynamicResource ImageIconInset}" utils:IconImage.Name="open_in_new" Grid.Column="2"/>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="ReportButton_Clicked"/>
 							</Grid>
 						</VerticalStackLayout>
 					</Border>

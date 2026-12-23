@@ -38,17 +38,7 @@ public partial class UpdateView : ContentView
 
 	private async void UpdateButton_Clicked(object sender, EventArgs e)
 	{
-		try
-		{
-			Uri uri = new Uri("https://github.com/l-thoms/wkccommunicator/releases/latest");
-
-			var options = new BrowserLaunchOptions()
-			{
-				LaunchMode = BrowserLaunchMode.External,
-			};
-			await Browser.Default.OpenAsync(uri, options);
-		}
-		catch {; }
+		App.OpenLink("https://github.com/l-thoms/wkccommunicator/releases/latest"); 
 		await CloseAsync();
 	}
 

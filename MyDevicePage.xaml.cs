@@ -1,4 +1,3 @@
-using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Utils.Ui;
 using Plugin.BLE.Android;
 using System.Diagnostics;

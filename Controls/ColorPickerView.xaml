@@ -32,10 +32,9 @@
 					VerticalOptions="Center" HorizontalOptions="End" HorizontalTextAlignment="End" Margin="4, 0"/>
 				</Grid>
 				<FlexLayout Wrap="Wrap" JustifyContent="End" HorizontalOptions="End" Margin="0, 12, 0, 0" AlignItems="End">
-					<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{DynamicResource ThemePrimary}"
-					Text="{Static res:AppResources.Common_Cancel}" Clicked="CancelButton_Clicked" Padding="16, 0" Margin="0, 0, 0, 4"
-					MinimumHeightRequest="40" />
-					<Button MinimumHeightRequest="40" CornerRadius="48" Padding="24, 0" Margin="0,0,0,4"
+					<controls:UnaccentedButton Style="{DynamicResource ButtonPopup}"
+					Text="{Static res:AppResources.Common_Cancel}" Clicked="CancelButton_Clicked" Margin="0, 0, 0, 4"/>
+					<Button Style="{DynamicResource ButtonPopupAccented}" Margin="0,0,0,4"
 					Text="{Static res:AppResources.Common_Ok}" Clicked="OkButton_Clicked"/>
 				</FlexLayout>
 			</VerticalStackLayout>

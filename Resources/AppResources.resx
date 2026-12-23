@@ -516,4 +516,10 @@
   <data name="AboutPage_DevelopmentDocumentationDescription" xml:space="preserve">
     <value>Come and start developing your own solutions!</value>
   </data>
+  <data name="Common_FailedToOpenLink" xml:space="preserve">
+    <value>Failed to open link: {0}</value>
+  </data>
+  <data name="Common_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
 </root>

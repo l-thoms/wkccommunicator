@@ -165,6 +165,8 @@ public partial class DevicePopupView : ContentView
 	{
 		await CloseAsync();
 		if (_parentPage != null && DeviceInfo != null)
-		await DevicePopupActions.ShowDeletePopupAsync(_parentPage, DeviceInfo);
+		{
+			await new DeleteView(_parentPage).ShowAsync(DeviceInfo);
+		}
 	}
 }

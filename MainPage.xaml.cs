@@ -1,6 +1,5 @@
 using CommunityToolkit.Maui.Alerts;
 using WkcCommunicator.Utils.Ui;
-using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Protocol;
@@ -46,8 +45,6 @@ namespace WkcCommunicator
 			// report a dismissal, so the popup lease it held is dropped here.
 			App.ResetPopupLease();
 
-			WeakReferenceMessenger.Default.Register<object, string>(this, "DeviceInfoUpdateRequest", (_, _) => ListSavedDevices());
-
 			manager.Connected += Manager_Connected;
 			manager.Disconnected += Manager_Disconnected;
 			manager.DeviceDiscovered += Manager_DeviceDiscovered;
@@ -76,7 +73,6 @@ namespace WkcCommunicator
 			manager.PairingRequested -= Manager_PairingRequested;
 			manager.ConnectingChanged -= Manager_ConnectingChanged;
 			manager.ChatStarted -= Manager_ChatStarted;
-			WeakReferenceMessenger.Default.UnregisterAll(this);
 		}
 
 		#region saved devices

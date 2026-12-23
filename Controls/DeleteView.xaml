@@ -3,13 +3,15 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.Controls.DeleteView"
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
-	<Grid Padding="24" Background="{DynamicResource ThemeSurface}">
-		<VerticalStackLayout VerticalOptions="Center" Spacing="24">
-			<Label HorizontalOptions="Center" Text="{x:Static res:AppResources.DeleteView_Warning}" Style="{StaticResource LabelLighter}" FontSize="Medium"/>
-			<HorizontalStackLayout HorizontalOptions="Center" Spacing="12">
-				<controls:UnaccentedButton Text="{x:Static res:AppResources.Common_Cancel}" Padding="0, 0" HorizontalOptions="Center" WidthRequest="120" Clicked="CancelButton_Clicked"/>
-				<Button Text="{x:Static res:AppResources.DeleteView_Delete}" TextColor="{DynamicResource ThemeOnError}" BackgroundColor="{DynamicResource ThemeError}"  Padding="0, 0" HorizontalOptions="Center" WidthRequest="120" Clicked="DeleteButton_Clicked"/>
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
+			 BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
+	<Grid MaximumWidthRequest="480" MinimumWidthRequest="300" RowDefinitions="Auto, Auto">
+		<Label Style="{DynamicResource LabelPopupTitle}" x:Name="TitleLabel" Text="{Static res:AppResources.DeviceLabel_DeleteDevice}" Grid.Row="0"/>
+		<VerticalStackLayout Spacing="24" Grid.Row="1" Margin="24, 0, 24, 22">
+			<Label Text="{x:Static res:AppResources.DeleteView_Warning}"/>
+			<HorizontalStackLayout HorizontalOptions="End">
+				<controls:UnaccentedButton Text="{x:Static res:AppResources.Common_Cancel}" Style="{DynamicResource ButtonPopup}" Clicked="CancelButton_Clicked"/>
+				<Button Text="{x:Static res:AppResources.DeleteView_Delete}" BackgroundColor="{DynamicResource ThemeError}" Style="{DynamicResource ButtonPopupAccented}" Clicked="DeleteButton_Clicked"/>
 			</HorizontalStackLayout>
 		</VerticalStackLayout>
     </Grid>

@@ -170,7 +170,7 @@
 										<controls:TintedImage Style="{DynamicResource ImageIconInset}" Grid.Column="2" utils:IconImage.Name="keyboard_arrow_right"/>
 									</Grid>
 								</Border>
-								<controls:UnaccentedButton BackgroundColor="Transparent" CornerRadius="0" Clicked="AboutItem_Clicked" Grid.ColumnSpan="3"/>
+								<controls:UnaccentedButton Style="{DynamicResource ButtonItemsClicker}" Clicked="AboutItem_Clicked"/>
 							</Grid>
 						</VerticalStackLayout>
 					</Border>

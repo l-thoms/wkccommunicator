@@ -385,11 +385,29 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   查找类似 Back 的本地化字符串。
+        /// </summary>
+        internal static string Common_Back {
+            get {
+                return ResourceManager.GetString("Common_Back", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   查找类似 Cancel 的本地化字符串。
         /// </summary>
         internal static string Common_Cancel {
             get {
                 return ResourceManager.GetString("Common_Cancel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   查找类似 Failed to open link: {0} 的本地化字符串。
+        /// </summary>
+        internal static string Common_FailedToOpenLink {
+            get {
+                return ResourceManager.GetString("Common_FailedToOpenLink", resourceCulture);
             }
         }
         

@@ -3,15 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="WkcCommunicator.Controls.PairingView"
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls" Loaded="ContentView_Loaded"
-			 xmlns:res="clr-namespace:WkcCommunicator.Resources">
-	<Grid Padding="24,24,24,0" Background="{DynamicResource ThemeSurface}">
-		<VerticalStackLayout VerticalOptions="Center" Spacing="6">
-			<Label HorizontalOptions="Center" Text="{x:Static res:AppResources.PairingView_InputPassKey}" Style="{StaticResource LabelLighter}" FontSize="Medium"/>
-			<HorizontalStackLayout HorizontalOptions="Center">
-				<Entry x:Name="KeyEntry" MaxLength="6" IsPassword="True"  HorizontalTextAlignment="Center" Keyboard="Numeric" FontSize="Title" CharacterSpacing="6"
-				TextChanged="Entry_TextChanged" WidthRequest="240"/>
-			</HorizontalStackLayout>
-			<controls:UnaccentedButton Text="{x:Static res:AppResources.Common_Cancel}" Padding="0, 0" Margin="0,20" HorizontalOptions="Center" WidthRequest="96" Clicked="UnaccentedButton_Clicked"/>
+			 xmlns:res="clr-namespace:WkcCommunicator.Resources"
+			 BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
+	<Grid MaximumWidthRequest="480" MinimumWidthRequest="300" RowDefinitions="Auto, Auto">
+		<Label Style="{DynamicResource LabelPopupTitle}" Text="{x:Static res:AppResources.PairingView_InputPassKey}" Grid.Row="0"/>
+		<VerticalStackLayout Spacing="16" Grid.Row="1" Margin="24, 0, 24, 22">
+			<Entry x:Name="KeyEntry" MaxLength="6" IsPassword="True"  HorizontalTextAlignment="Center" Keyboard="Numeric" FontSize="Title" CharacterSpacing="6"
+			TextChanged="Entry_TextChanged" WidthRequest="240"/>
+			<controls:UnaccentedButton HorizontalOptions="End" Text="{x:Static res:AppResources.Common_Cancel}" Style="{DynamicResource ButtonPopup}" Clicked="UnaccentedButton_Clicked"/>
 		</VerticalStackLayout>
     </Grid>
 </ContentView>

@@ -82,7 +82,7 @@ dotnet publish WkcCommunicator.csproj -f <target-framework> -c Release
 | --- | --- |
 | [Plugin.BLE](https://github.com/dotnet-bluetooth-le/dotnet-bluetooth-le) | Apache License 2.0 |
 | [Material Symbols](https://github.com/google/material-design-icons) | Apache License 2.0 |
-| [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui)、[CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT |
+| [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui) | MIT |
 | [SkiaSharp](https://github.com/mono/SkiaSharp)（仅构建期图标工具使用） | MIT |
 | [PeachImage](https://github.com/jhaygood86/PeachImage) | MIT |
 

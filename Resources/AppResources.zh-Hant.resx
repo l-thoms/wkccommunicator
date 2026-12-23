@@ -516,4 +516,10 @@
   <data name="AboutPage_DevelopmentDocumentationDescription" xml:space="preserve">
     <value>快來動手嘗試開發自己的方案吧！</value>
   </data>
+  <data name="Common_FailedToOpenLink" xml:space="preserve">
+    <value>打開鏈接失敗: {0}</value>
+  </data>
+  <data name="Common_Back" xml:space="preserve">
+    <value>返回</value>
+  </data>
 </root>

@@ -70,12 +70,14 @@ public static class UpdateChecker
 		return versionNumbers;
 	}
 
-	private static bool CompareAppVersion(string version)
+	public static bool CompareAppVersion(string? version)
 	{
+		if (version == null) return false;
+		bool isPreview = AppInfo.VersionString.IndexOf('-') >= 0;
 		var currentVersion = VersionStringToArray(AppInfo.VersionString);
 		var newVersion = VersionStringToArray(AppInfo.VersionString);
 		for (int i = 0; i < Math.Min(currentVersion.Length, newVersion.Length); i++)
-			if (newVersion[i] > currentVersion[i]) return true;
+			if (newVersion[i] > currentVersion[i] || isPreview && newVersion[i] >= currentVersion[i]) return true;
 		return false;
 	}
 

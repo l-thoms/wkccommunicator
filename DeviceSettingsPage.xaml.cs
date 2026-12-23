@@ -1,4 +1,3 @@
-using CommunityToolkit.Mvvm.Messaging;
 using WkcCommunicator.Utils.Ui;
 using System.Diagnostics;
 using System.Text;
@@ -243,6 +242,6 @@ public partial class DeviceSettingsPage : ContentView
 	{
 		if (Manager.ConnectedDevice == null) return;
 		if (RootPage.Current is not { } parent) return;
-		await DevicePopupActions.ShowDeletePopupAsync(parent, Manager.ConnectedDevice!);
+		await new DeleteView(parent).ShowAsync(Manager.ConnectedDevice!);
 	}
 }

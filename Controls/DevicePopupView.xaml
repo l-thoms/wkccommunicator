@@ -6,7 +6,7 @@
 			 xmlns:controls="clr-namespace:WkcCommunicator.Controls"
              xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui"
 			 BackgroundColor="{DynamicResource ThemeSurfaceContainer}">
-	<ScrollView MaximumWidthRequest="420" VerticalOptions="Center">
+	<ScrollView MaximumWidthRequest="480" VerticalOptions="Center">
 		<VerticalStackLayout Padding="0, 0, 0, 12">
 			<Grid x:Name="TitleGrid" Padding="24">
 				<Label FontSize="Title" FontAttributes="Bold" x:Name="DeviceNameLabel"/>

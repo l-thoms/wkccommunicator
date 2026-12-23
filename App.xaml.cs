@@ -1,3 +1,4 @@
+using CommunityToolkit.Maui.Alerts;
 using System.Diagnostics;
 using WkcCommunicator.Types;
 using WkcCommunicator.Utils.Ui;
@@ -52,5 +53,26 @@ namespace WkcCommunicator
 
 		/// <summary>Closes the popup that is on screen, for the back key and for a tap outside it.</summary>
 		public static bool ClosePopupFromGesture() => PopupPresenter.CloseFromGesture();
+
+
+
+		public static async void OpenLink(string url)
+		{
+			try
+			{
+				Uri uri = new Uri(url);
+
+				var options = new BrowserLaunchOptions()
+				{
+					LaunchMode = BrowserLaunchMode.External,
+				};
+				await Browser.Default.OpenAsync(uri, options);
+			}
+			catch (Exception ex)
+			{
+				using var source = new CancellationTokenSource();
+				await Toast.Make(string.Format(AppResources.Common_FailedToOpenLink, ex.Message)).Show();
+			}
+		}
 	}
 }

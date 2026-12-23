@@ -18,13 +18,5 @@ namespace WkcCommunicator.Utils.Ui
 			await App.ShowCommonPopupAsync(parent, pairingView);
 			return (pairingView.Confirmed, pairingView.Key);
 		}
-
-		/// <summary>Asks the user to confirm deleting a device, and deletes it when they do.</summary>
-		public static async Task ShowDeletePopupAsync(Page parent, WkcDeviceInfo deviceInfo)
-		{
-			var deleteView = new DeleteView(parent);
-			await App.ShowCommonPopupAsync(parent, deleteView);
-			if (deleteView.Confirmed) await AdapterManager.Current.DeleteDevice(deviceInfo);
-		}
 	}
 }

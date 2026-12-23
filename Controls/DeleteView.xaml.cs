@@ -1,6 +1,8 @@
 ﻿using CommunityToolkit.Maui.Core.Platform;
 using CommunityToolkit.Maui.Extensions;
 using System.Diagnostics;
+using WkcCommunicator.Types;
+using WkcCommunicator.Utils.Protocol;
 
 namespace WkcCommunicator.Controls;
 
@@ -14,11 +16,11 @@ public partial class DeleteView : ContentView
 	public DeleteView(Page parent)
 	{
 		InitializeComponent();
-		ParentPage = parent;
+		_parentPage = parent;
 	}
 
 	public bool Confirmed { get; private set; } = false;
-	private Page? ParentPage{ get; set; }
+	private Page? _parentPage = null;
 
 	private string? FormatNumber(string? number)
 	{
@@ -32,8 +34,8 @@ public partial class DeleteView : ContentView
 
 	private async Task Close()
 	{
-		if(ParentPage != null)
-			await App.ClosePopupSafeAsync(ParentPage);
+		if(_parentPage != null)
+			await App.ClosePopupSafeAsync(_parentPage);
 	}
 
 	private async void CancelButton_Clicked(object sender, EventArgs e)
@@ -45,5 +47,12 @@ public partial class DeleteView : ContentView
 	{
 		Confirmed = true;
 		await Close();
+	}
+
+	public async Task ShowAsync(WkcDeviceInfo deviceInfo)
+	{
+		if (_parentPage == null) return;
+		await App.ShowCommonPopupAsync(_parentPage, this);
+		if (this.Confirmed) await AdapterManager.Current.DeleteDevice(deviceInfo);
 	}
 }
