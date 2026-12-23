@@ -21,31 +21,30 @@ public partial class AboutPage : ContentPage
 		AutoCheckForUpdateSwitch.IsToggled = preference.AutoCheckUpdate;
 		AutoCheckForUpdateSwitch.Toggled += (_, _) =>
 		{
-			bool toggled = AutoCheckForUpdateSwitch.IsToggled;
-			if (!toggled)
-			{
-				preference.SkipCheckUpdateTime = DateTime.MinValue;
-				preference.SkipUpdateVersion = string.Empty;
-				AutoCheckForUpdateDescriptionLabel.IsVisible = false;
-			}
-			preference.AutoCheckUpdate = toggled;
+			preference.SkipCheckUpdateTime = DateTime.MinValue;
+			preference.SkipUpdateVersion = null;
+			AutoCheckForUpdateDescriptionLabel.IsVisible = false;
+			preference.AutoCheckUpdate = AutoCheckForUpdateSwitch.IsToggled;
 		};
 
-		string skipUpdateDescription = string.Empty;
-		if (UpdateChecker.CompareAppVersion(preference.SkipUpdateVersion))
-			skipUpdateDescription += string.Format(AppResources.AboutPage_VersionSkipped, preference.SkipUpdateVersion);
-
-		var checkSpan = DateTime.Now - preference.SkipCheckUpdateTime;
-		if (checkSpan < TimeSpan.FromDays(7))
+		if (preference.AutoCheckUpdate)
 		{
-			skipUpdateDescription += skipUpdateDescription.Length > 0 ? Environment.NewLine : string.Empty;
-			skipUpdateDescription += string.Format(AppResources.AboutPage_NextCheckDate, checkSpan.Days + 1);
-		}
+			string skipUpdateDescription = string.Empty;
+			if (UpdateChecker.CompareAppVersion(preference.SkipUpdateVersion))
+				skipUpdateDescription += string.Format(AppResources.AboutPage_VersionSkipped, preference.SkipUpdateVersion);
 
-		if (skipUpdateDescription.Length > 0)
-		{
-			AutoCheckForUpdateDescriptionLabel.IsVisible = true;
-			AutoCheckForUpdateDescriptionLabel.Text = skipUpdateDescription;
+			var checkSpan = DateTime.Now - preference.SkipCheckUpdateTime;
+			if (checkSpan < TimeSpan.FromDays(7))
+			{
+				skipUpdateDescription += skipUpdateDescription.Length > 0 ? Environment.NewLine : string.Empty;
+				skipUpdateDescription += string.Format(AppResources.AboutPage_NextCheckDate, 7 - checkSpan.Days);
+			}
+
+			if (skipUpdateDescription.Length > 0)
+			{
+				AutoCheckForUpdateDescriptionLabel.IsVisible = true;
+				AutoCheckForUpdateDescriptionLabel.Text = skipUpdateDescription;
+			}
 		}
 
 		if (UpdateChecker.CompareAppVersion(UpdateChecker.UpdatedVersion))

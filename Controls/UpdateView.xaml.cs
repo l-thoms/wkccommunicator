@@ -1,4 +1,5 @@
 using Android.Preferences;
+using AndroidX.Core.Util;
 using System.Diagnostics;
 using WkcCommunicator.Types;
 
@@ -52,6 +53,8 @@ public partial class UpdateView : ContentView
 			_closed = false;
 			VersionLabel.Text = string.Format(AppResources.UpdateView_NewVersionAvailable, UpdateChecker.UpdatedVersion);
 			ContentLabel.Text = UpdateChecker.ChangeLog;
+			if (!AppPreference.Current.AutoCheckUpdate)
+				RemindButton.IsVisible = SkipButton.IsVisible = false;
 			await App.ShowCommonPopupAsync(parent, this);
 		}
 		finally
