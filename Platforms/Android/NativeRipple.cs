@@ -1,9 +1,10 @@
 using Android.Content.Res;
 using Android.Graphics;
 using Android.Graphics.Drawables;
-using AndroidX.Core.Content;
 using WkcCommunicator.Utils.Ui;
+using WkcCommunicator.Controls;
 using Microsoft.Maui.Platform;
+using System.Runtime.CompilerServices;
 
 namespace WkcCommunicator;
 
@@ -19,6 +20,16 @@ internal static class NativeRipple
 {
 	// How long the pressed state is held, which is the part of the ripple that grows.
 	private const int PressMilliseconds = 80;
+	private static readonly object Gate = new();
+	private static readonly List<WeakReference<Android.Views.View>> Views = new();
+	private static readonly ConditionalWeakTable<Android.Views.View, RippleColorState> PaintStates = new();
+	private static bool _colorsSubscribed;
+
+	private sealed class RippleColorState
+	{
+		public RippleDrawable? Ripple;
+		public int Color = -1;
+	}
 
 	/// <summary>Gives the view a ripple that is clipped to a rounded rectangle.</summary>
 	/// <param name="view">The platform view of the pill.</param>
@@ -30,7 +41,12 @@ internal static class NativeRipple
 		mask.SetColor(Android.Graphics.Color.White);
 		mask.SetCornerRadius(Pixels(view, cornerRadius));
 
-		view.Foreground = new RippleDrawable(Colors(view.Context), null, mask);
+		// The colour is written from the scheme, not resolved once from the theme: the rail and the tab
+		// bar stay in the main window while the theme is changed in the preference window, and they have
+		// to follow that change without a new activity.
+		view.Foreground = new RippleDrawable(NeutralColors(), null, mask);
+		Register(view);
+		WriteColor(view, AppColors.IsDarkMode);
 	}
 
 	/// <summary>Runs the ripple at a point of the view.</summary>
@@ -44,33 +60,81 @@ internal static class NativeRipple
 		view.PostDelayed(new Java.Lang.Runnable(() => view.Pressed = false), PressMilliseconds);
 	}
 
-	/// <summary>The colour the native tab bar ripples with: the theme's control highlight.</summary>
-	private static ColorStateList Colors(Android.Content.Context? context)
+	private static ColorStateList NeutralColors() =>
+		ColorStateList.ValueOf(new Android.Graphics.Color(ThemedHandlers.NeutralStateLayerColor(AppColors.IsDarkMode)));
+
+	private static void Register(Android.Views.View view)
 	{
-		if (context?.Theme is { } theme)
+		lock (Gate)
 		{
-			var value = new Android.Util.TypedValue();
-			if (theme.ResolveAttribute(Android.Resource.Attribute.ColorControlHighlight, value, true)
-				&& value.Type >= Android.Util.DataType.FirstColorInt
-				&& value.Type <= Android.Util.DataType.LastColorInt)
+			bool found = false;
+
+			for (int i = Views.Count - 1; i >= 0; i--)
 			{
-				return ColorStateList.ValueOf(new Android.Graphics.Color(value.Data));
+				if (!Views[i].TryGetTarget(out var target))
+				{
+					Views.RemoveAt(i);
+					continue;
+				}
+
+				if (ReferenceEquals(target, view))
+					found = true;
+			}
+
+			if (!found)
+				Views.Add(new WeakReference<Android.Views.View>(view));
+
+			if (!_colorsSubscribed)
+			{
+				_colorsSubscribed = true;
+				AppColors.Changed += OnColorsChanged;
+			}
+		}
+	}
+
+	private static void OnColorsChanged(object? sender, EventArgs e)
+	{
+		List<Android.Views.View> views = new();
+
+		lock (Gate)
+		{
+			for (int i = Views.Count - 1; i >= 0; i--)
+			{
+				if (!Views[i].TryGetTarget(out var target))
+				{
+					Views.RemoveAt(i);
+					continue;
+				}
+
+				if (target.IsAttachedToWindow)
+					views.Add(target);
 			}
 		}
 
-		// The Material 3 default: the on-surface role at twelve percent.
-		int fallback = Android.Graphics.Color.Argb(0x1F, 0x00, 0x00, 0x00);
-		try
+		foreach (Android.Views.View view in views)
 		{
-			var onSurface = AppColors.OnSurface(AppColors.IsDarkMode).ToPlatform();
-			fallback = Android.Graphics.Color.Argb(0x1F, onSurface.R, onSurface.G, onSurface.B);
-		}
-		catch
-		{
-			// The theme colour is unavailable; the neutral fallback stays.
-		}
+			if (!ThemedHandlers.IsInActiveActivity(view))
+				continue;
 
-		return ColorStateList.ValueOf(new Android.Graphics.Color(fallback));
+			WriteColor(view, AppColors.IsDarkMode);
+		}
+	}
+
+	private static void WriteColor(Android.Views.View view, bool dark)
+	{
+		if (view.Foreground is not RippleDrawable ripple)
+			return;
+
+		RippleColorState state = PaintStates.GetValue(view, static _ => new RippleColorState());
+		int color = ThemedHandlers.NeutralStateLayerColor(dark);
+
+		if (ReferenceEquals(state.Ripple, ripple) && state.Color == color)
+			return;
+
+		ripple.SetColor(ColorStateList.ValueOf(new Android.Graphics.Color(color)));
+		ripple.InvalidateSelf();
+		state.Ripple = ripple;
+		state.Color = color;
 	}
 
 	private static float Pixels(Android.Views.View view, double value)

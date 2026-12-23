@@ -1,5 +1,6 @@
 #if ANDROID
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Android.Content.Res;
 using Android.Graphics.Drawables;
 using Android.Views;
@@ -24,6 +25,17 @@ namespace WkcCommunicator.Controls
 		private static readonly object Gate = new();
 		private static bool _subscribed;
 		private static WeakReference<Android.Views.View>? _overlayRoot;
+		private static readonly ConditionalWeakTable<Android.Views.View, object> AttachHooks = new();
+		private static readonly ConditionalWeakTable<Android.Views.View, object> UnaccentedButtons = new();
+		private static readonly ConditionalWeakTable<Android.Views.View, ButtonPaintState> ButtonPaints = new();
+
+		private sealed class ButtonPaintState
+		{
+			public RippleDrawable? Ripple;
+			public int RippleColor = -1;
+			public GradientDrawable? StateLayer;
+			public int StateLayerColor = -1;
+		}
 
 		/// <summary>
 		/// The root view of the dialog or popup window that is on screen in the activity in front (the app's own
@@ -45,6 +57,14 @@ namespace WkcCommunicator.Controls
 			});
 
 			CheckBoxHandler.Mapper.AppendToMapping("WkcSelection", (handler, view) =>
+			{
+				if (handler.PlatformView is Android.Views.View platformView)
+					Track(platformView);
+			});
+
+			// The ripple of a button is a drawable that keeps the colours resolved when it was built: a
+			// scheme change has to write the ripple colour again, like the other themed platform views.
+			ButtonHandler.Mapper.AppendToMapping("WkcButton", (handler, view) =>
 			{
 				if (handler.PlatformView is Android.Views.View platformView)
 					Track(platformView);
@@ -79,6 +99,15 @@ namespace WkcCommunicator.Controls
 					Views.Add(new WeakReference<Android.Views.View>(view));
 			}
 
+			// A destination of the main page (and its entries, editor and buttons) leaves and enters the
+			// window whenever another destination is selected. While it is detached its colours cannot be
+			// written, so the current scheme has to be applied again when it is attached once more.
+			if (!AttachHooks.TryGetValue(view, out _))
+			{
+				AttachHooks.Add(view, new object());
+				view.AddOnAttachStateChangeListener(AttachListener.Instance);
+			}
+
 			// A mapping of the framework may assign the background of a text field after the handler is connected, so
 			// the box is painted once more after the layout, when nothing else touches the view any more.
 			Apply(view);
@@ -102,10 +131,16 @@ namespace WkcCommunicator.Controls
 			{
 				for (int i = Views.Count - 1; i >= 0; i--)
 				{
-					if (Views[i].TryGetTarget(out var target) && target.IsAttachedToWindow)
-						views.Add(target);
-					else
+					if (!Views[i].TryGetTarget(out var target))
+					{
 						Views.RemoveAt(i);
+						continue;
+					}
+
+					// Keep living views that are only detached for the moment: a destination of the main
+					// page is shown again when its tab is selected, and it then uses the same handlers.
+					if (target.IsAttachedToWindow)
+						views.Add(target);
 				}
 			}
 
@@ -121,6 +156,27 @@ namespace WkcCommunicator.Controls
 			}
 		}
 
+		private sealed class AttachListener : Java.Lang.Object, Android.Views.View.IOnAttachStateChangeListener
+		{
+			public static readonly AttachListener Instance = new();
+
+			private AttachListener()
+			{
+			}
+
+			public void OnViewAttachedToWindow(Android.Views.View? view)
+			{
+				if (view is null || !IsInActiveActivity(view))
+					return;
+
+				Apply(view);
+			}
+
+			public void OnViewDetachedFromWindow(Android.Views.View? view)
+			{
+			}
+		}
+
 		/// <summary>Whether <paramref name="view"/> belongs to the window that is in front.</summary>
 		internal static bool IsInActiveActivity(Android.Views.View view)
 		{
@@ -131,23 +187,26 @@ namespace WkcCommunicator.Controls
 
 			// The page of a page host is created with the context of the application (which is the context of the
 			// main activity), so the activity of the context does not say which window the widget is in. The
-			// window it is attached to does: the main activity keeps its views in its own window while a page
-			// host has a window of its own, even when the views were built with the context of the main one.
-			Android.Views.View? root = view.RootView;
+			// window it is attached to does. Its WindowToken identifies that window; the view tree is also
+			// checked because a MAUI view is wrapped in a platform WrapperView, so its RootView is not the
+			// DecorView of the window.
 			Android.Views.View? decor = active.Window?.DecorView;
 
-			if (root is not null)
-			{
-				if (decor is not null && ReferenceEquals(root, decor))
-					return true;
+			if (decor is not null && IsInWindow(view, decor))
+				return true;
 
-				if (_overlayRoot is not null
-					&& _overlayRoot.TryGetTarget(out Android.Views.View? overlay)
-					&& ReferenceEquals(root, overlay))
-					return true;
+			// The page becomes active before the platform reports its activity as resumed (MainActivity.OnResume
+			// raises the colour change while Platform.CurrentActivity still names the page host that is being
+			// left). The window of the active page is therefore the second authority for the window in front.
+			if (Utils.Ui.AppColors.ActivePage?.Handler?.PlatformView is Android.Views.View activePageView
+				&& IsInWindow(view, activePageView))
+				return true;
 
-				return false;
-			}
+			if (_overlayRoot is not null
+				&& _overlayRoot.TryGetTarget(out Android.Views.View? overlay)
+				&& overlay is not null
+				&& IsInWindow(view, overlay))
+				return true;
 
 			Android.Content.Context? context = view.Context;
 
@@ -157,15 +216,35 @@ namespace WkcCommunicator.Controls
 			return context is null || ReferenceEquals(context, active);
 		}
 
+		private static bool IsInWindow(Android.Views.View view, Android.Views.View windowRoot)
+		{
+			Android.OS.IBinder? token = view.WindowToken;
+			Android.OS.IBinder? windowToken = windowRoot.WindowToken;
+
+			if (token is not null && windowToken is not null && token.Equals(windowToken))
+				return true;
+
+			for (Android.Views.View? current = view; current is not null; current = current.Parent as Android.Views.View)
+			{
+				if (ReferenceEquals(current, windowRoot))
+					return true;
+			}
+
+			return false;
+		}
+
 		private static void Apply(Android.Views.View view)
 		{
 			bool dark = Utils.Ui.AppColors.IsDarkMode;
 
 			switch (view)
 			{
+				case Google.Android.Material.Button.MaterialButton button:
+					ApplyButton(button, dark);
+					break;
 
-				case CompoundButton button:
-					ApplyCompoundButton(button, dark);
+				case CompoundButton compoundButton:
+					ApplyCompoundButton(compoundButton, dark);
 					break;
 
 				case EditText edit:
@@ -173,6 +252,61 @@ namespace WkcCommunicator.Controls
 					break;
 			}
 		}
+
+		/// <summary>
+		/// A button draws its ripple in a <see cref="RippleDrawable"/> (or in the foreground state layer of
+		/// <see cref="UnaccentedButton"/>), whose colours do not follow a scheme change by themselves. Write
+		/// the colours of the scheme on every change, like the other widgets of the app.
+		/// </summary>
+		private static void ApplyButton(Android.Views.View view, bool dark)
+		{
+			ButtonPaintState state = ButtonPaints.GetValue(view, static _ => new ButtonPaintState());
+
+			if (UnaccentedButtons.TryGetValue(view, out _))
+			{
+				int stateLayerColor = NeutralStateLayerColor(dark);
+
+				if (view.Foreground is GradientDrawable stateLayer
+					&& (!ReferenceEquals(state.StateLayer, stateLayer) || state.StateLayerColor != stateLayerColor))
+				{
+					stateLayer.SetColor(stateLayerColor);
+					state.StateLayer = stateLayer;
+					state.StateLayerColor = stateLayerColor;
+					view.Invalidate();
+				}
+
+				ApplyRippleColor(view, state, stateLayerColor);
+				return;
+			}
+
+			// A filled Material button ripples with the colour on its container (colorOnPrimary) at the
+			// pressed state layer opacity of Material 3.
+			ApplyRippleColor(view, state, WithAlpha(Utils.Ui.AppColors.OnPrimary(dark), 0.10f));
+		}
+
+		internal static void MarkUnaccentedButton(Android.Views.View view)
+		{
+			if (!UnaccentedButtons.TryGetValue(view, out _))
+				UnaccentedButtons.Add(view, new object());
+		}
+
+		private static void ApplyRippleColor(Android.Views.View view, ButtonPaintState state, int color)
+		{
+			if (view.Background is not RippleDrawable ripple)
+				return;
+
+			if (ReferenceEquals(state.Ripple, ripple) && state.RippleColor == color)
+				return;
+
+			ripple.SetColor(ColorStateList.ValueOf(new AColor(color)));
+			ripple.InvalidateSelf();
+			state.Ripple = ripple;
+			state.RippleColor = color;
+		}
+
+		/// <summary>The neutral state layer of the theme: on-surface at twelve percent.</summary>
+		internal static int NeutralStateLayerColor(bool dark) =>
+			WithAlpha(Utils.Ui.AppColors.OnSurface(dark), 32f / 255f);
 
 		/// <summary>The Material 3 outlined text field: box, text, hint, cursor, selection handles and highlight.</summary>
 		internal static void ApplyTextField(EditText edit, bool dark)
@@ -192,10 +326,36 @@ namespace WkcCommunicator.Controls
 			if (OperatingSystem.IsAndroidVersionAtLeast(29))
 			{
 				// The cursor and the two selection handles (the teardrop under the cursor is a handle of its own).
-				edit.TextCursorDrawable?.SetTint(primaryView);
-				edit.TextSelectHandle?.SetTint(primaryView);
-				edit.TextSelectHandleLeft?.SetTint(primaryView);
-				edit.TextSelectHandleRight?.SetTint(primaryView);
+				// These drawables can share their constant state with the theme resources: tint a private
+				// copy and assign it back, or the copy that the platform creates from the resource when
+				// the handle is shown keeps the colour of the theme the field was built with.
+				if (edit.TextCursorDrawable is { } cursorDrawable)
+				{
+					Drawable tinted = cursorDrawable.Mutate();
+					tinted.SetTint(primaryView);
+					edit.TextCursorDrawable = tinted;
+				}
+
+				if (edit.TextSelectHandle is { } selectHandle)
+				{
+					Drawable tinted = selectHandle.Mutate();
+					tinted.SetTint(primaryView);
+					edit.TextSelectHandle = tinted;
+				}
+
+				if (edit.TextSelectHandleLeft is { } selectHandleLeft)
+				{
+					Drawable tinted = selectHandleLeft.Mutate();
+					tinted.SetTint(primaryView);
+					edit.TextSelectHandleLeft = tinted;
+				}
+
+				if (edit.TextSelectHandleRight is { } selectHandleRight)
+				{
+					Drawable tinted = selectHandleRight.Mutate();
+					tinted.SetTint(primaryView);
+					edit.TextSelectHandleRight = tinted;
+				}
 			}
 
 			float density = edit.Resources?.DisplayMetrics?.Density ?? 1;

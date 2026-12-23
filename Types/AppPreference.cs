@@ -316,7 +316,7 @@ namespace WkcCommunicator.Types
 				field = value;
 				Commit(PreferenceArea.Update);
 			}
-		}
+		} = true;
 
 		public string? SkipUpdateVersion { get => field; set
 			{

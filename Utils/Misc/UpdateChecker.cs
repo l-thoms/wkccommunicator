@@ -62,7 +62,7 @@ public static class UpdateChecker
 		for (int i = 0; i < Math.Min(splitted.Length, 4); i++)
 		{
 			int numberRange = 0;
-			while (char.IsAsciiDigit(splitted[i][numberRange]))
+			while (numberRange < splitted[i].Length && char.IsAsciiDigit(splitted[i][numberRange]))
 				numberRange++;
 			if (numberRange != 0)
 				versionNumbers[i] = Convert.ToInt32(splitted[i].Substring(0, numberRange));

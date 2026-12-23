@@ -1,4 +1,5 @@
 using Microsoft.Maui.Handlers;
+using System.Runtime.CompilerServices;
 
 namespace WkcCommunicator.Controls;
 
@@ -28,6 +29,29 @@ public partial class UnaccentedButton : Button
 		// The state layer is the foreground: the layer the platform does not replace when it draws the background
 		// of the button again, and the one that stays visible while a long press keeps the highlight.
 		AttachStateLayer(platformView);
+
+		// Let the theme handler write the colour again on every scheme change. The colour of the foreground
+		// layer and of the ripple below cannot follow the palette by themselves.
+		ThemedHandlers.MarkUnaccentedButton(platformView);
+		ThemedHandlers.Track(platformView);
+#endif
+	}
+
+	protected override void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+	{
+		base.OnPropertyChanged(propertyName);
+
+#if ANDROID
+		// The state layer is a foreground drawable of its own: unlike the button background it is not
+		// shaped by the button handler, so a CornerRadius change (for example the SegmentedControl press
+		// animation) has to update its shape explicitly. FollowShape is otherwise only called on Pressed,
+		// which leaves the highlight at the radius the button had when the press began.
+		if (propertyName == nameof(CornerRadius)
+			&& Handler?.PlatformView is Android.Views.View platformView)
+		{
+			FollowShape(platformView);
+			platformView.Invalidate();
+		}
 #endif
 	}
 
@@ -115,13 +139,8 @@ public partial class UnaccentedButton : Button
 		_stateLayerAnimation = animator;
 	}
 
-	/// <summary>The state layer colour of the theme: white on a dark theme, black on a light one.</summary>
-	private static int StateLayerColor()
-	{
-		if (App.Current?.UserAppTheme == AppTheme.Dark)
-			return Android.Graphics.Color.Argb(32, 255, 255, 255);
-
-		return Android.Graphics.Color.Argb(32, 0, 0, 0);
-	}
+	/// <summary>The neutral state layer colour of the theme: the on-surface role at twelve percent.</summary>
+	private static int StateLayerColor() =>
+		ThemedHandlers.NeutralStateLayerColor(Utils.Ui.AppColors.IsDarkMode);
 #endif
 }

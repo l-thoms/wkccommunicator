@@ -80,9 +80,36 @@ namespace WkcCommunicator.Controls
 			}
 		}
 
-		/// <summary>The size of Material 3, whatever the layout of the parent asks for.</summary>
-		protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec) =>
-			SetMeasuredDimension((int)Math.Round((TrackWidth + 2) * _density), (int)Math.Round(TrackHeight * _density));
+		/// <summary>
+		/// The size of Material 3, but never below the minimum size of the MAUI view (MinimumHeightRequest
+		/// reaches this view through SetMinimumHeight). The extra height above the track is what the halo of
+		/// a press needs; the track itself stays 30 dp high and is centred in the view.
+		/// </summary>
+		protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
+		{
+			int desiredWidth = Math.Max(
+				(int)Math.Round((TrackWidth + 2) * _density),
+				MinimumWidth);
+			int desiredHeight = Math.Max(
+				(int)Math.Round(TrackHeight * _density),
+				MinimumHeight);
+
+			SetMeasuredDimension(
+				ResolveMeasure(desiredWidth, widthMeasureSpec),
+				ResolveMeasure(desiredHeight, heightMeasureSpec));
+		}
+
+		private static int ResolveMeasure(int desiredSize, int measureSpec)
+		{
+			int specSize = MeasureSpec.GetSize(measureSpec);
+
+			return MeasureSpec.GetMode(measureSpec) switch
+			{
+				MeasureSpecMode.Exactly => specSize,
+				MeasureSpecMode.AtMost => Math.Min(desiredSize, specSize),
+				_ => desiredSize,
+			};
+		}
 
 		protected override void OnDraw(Canvas? canvas)
 		{
@@ -100,12 +127,18 @@ namespace WkcCommunicator.Controls
 
 			float width = Width;
 			float height = Height;
-			float radius = height / 2;
+			float trackWidth = Math.Min(width, (TrackWidth + 2) * _density);
+			float trackLeft = (width - trackWidth) / 2;
+			float trackRight = trackLeft + trackWidth;
+			float trackHeight = Math.Min(height, TrackHeight * _density);
+			float trackTop = (height - trackHeight) / 2;
+			float trackBottom = trackTop + trackHeight;
+			float radius = trackHeight / 2;
 
 			// The track: the container colour when off, the primary colour when on, with the outline of the ring.
 			_paint.SetStyle(Android.Graphics.Paint.Style.Fill);
 			_paint.Color = Blend(surfaceContainer, primary, _progress);
-			canvas.DrawRoundRect(new Android.Graphics.RectF(0, 0, width, height), radius, radius, _paint);
+			canvas.DrawRoundRect(new Android.Graphics.RectF(trackLeft, trackTop, trackRight, trackBottom), radius, radius, _paint);
 
 			if (_progress < 1)
 			{
@@ -118,7 +151,7 @@ namespace WkcCommunicator.Controls
 				_paint.StrokeWidth = stroke;
 				_paint.Color = WithAlpha(outline, 1 - _progress);
 				canvas.DrawRoundRect(
-					new Android.Graphics.RectF(inset, inset, width - inset, height - inset),
+					new Android.Graphics.RectF(trackLeft + inset, trackTop + inset, trackRight - inset, trackBottom - inset),
 					radius - inset,
 					radius - inset,
 					_paint);
@@ -126,8 +159,8 @@ namespace WkcCommunicator.Controls
 
 			float thumbSize = (float)Math.Round((ThumbUncheckedSize + (ThumbCheckedSize - ThumbUncheckedSize) * _progress) * _density);
 			float thumbRadius = thumbSize / 2;
-			float left = radius;
-			float right = width - radius;
+			float left = trackLeft + radius;
+			float right = trackRight - radius;
 			float centerX = left + (right - left) * _progress;
 			float centerY = height / 2;
 
