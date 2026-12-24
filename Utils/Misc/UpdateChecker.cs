@@ -53,6 +53,9 @@ public static class UpdateChecker
 		}
 	}
 
+	private static string? TrimVersion(string? version) =>
+		version?.ToLower().Trim('v');
+
 	private static int[] VersionStringToArray(string versionString)
 	{
 		versionString = versionString.ToLower().Trim('v');
@@ -69,15 +72,24 @@ public static class UpdateChecker
 		return versionNumbers;
 	}
 
+	private static bool CompareTag(string? tag) =>
+		!string.Equals(TrimVersion(AppInfo.VersionString), TrimVersion(tag));
+
 	public static bool CompareAppVersion(string? version)
 	{
 		if (version == null) return false;
-		bool isPreview = AppInfo.VersionString.Contains('-');
 		var currentVersion = VersionStringToArray(AppInfo.VersionString);
 		var newVersion = VersionStringToArray(version);
-		for (int i = 0; i < Math.Min(currentVersion.Length, newVersion.Length); i++)
-			if (newVersion[i] > currentVersion[i] || isPreview && newVersion[i] >= currentVersion[i]) return true;
-		return false;
+		int maxVersionLength = Math.Max(currentVersion.Length, newVersion.Length);
+		int[] currentVersionFormatted = [.. currentVersion, .. Enumerable.Repeat(0, maxVersionLength - currentVersion.Length)];
+		int[] newVersionFormatted = [.. newVersion, .. Enumerable.Repeat(0, maxVersionLength - newVersion.Length)];
+		for (int i = 0; i < maxVersionLength; i++)
+		{
+			if (newVersionFormatted[i] > currentVersionFormatted[i]) return true;
+			else if (newVersionFormatted[i] < currentVersionFormatted[i]) return false;
+		}
+
+		return CompareTag(version);
 	}
 
 	private static bool IsCultureChildOf(CultureInfo parent, CultureInfo child)
@@ -132,9 +144,9 @@ public static class UpdateChecker
 			var releaseMessage = await client.GetStringAsync(ApiUrl);
 			if (JsonNode.Parse(releaseMessage) is not { } node)
 				return result;
-			if (node["name"] is not { } nodeName || nodeName.GetValueKind() != JsonValueKind.String)
+			if (node["tag_name"] is not { } nodeTag || nodeTag.GetValueKind() != JsonValueKind.String)
 				return result;
-			string versionString = nodeName.GetValue<string>();
+			string versionString = nodeTag.GetValue<string>();
 
 			result = true;
 			AppPreference.Current.LastCheckUpdateTime = DateTime.Now;

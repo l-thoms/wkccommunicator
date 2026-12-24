@@ -24,8 +24,8 @@ namespace WkcCommunicator.Controls
 	/// </summary>
 	public sealed class ThemedSwitchView : Android.Views.View
 	{
-		private const float TrackWidth = 52;
-		private const float TrackHeight = 30;
+		private const float TrackWidth = 50;
+		private const float TrackHeight = 32;
 		private const float ThumbCheckedSize = 24;
 		private const float ThumbUncheckedSize = 16;
 		private const float HaloSize = 40;

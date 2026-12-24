@@ -385,7 +385,7 @@
     <value>Update</value>
   </data>
   <data name="AboutPage_CheckForUpdates" xml:space="preserve">
-    <value>Check For Updates</value>
+    <value>Check for Updates</value>
   </data>
   <data name="AboutPage_Latest" xml:space="preserve">
     <value>The current version is already the latest</value>

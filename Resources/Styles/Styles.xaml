@@ -334,7 +334,7 @@
 			OnColor and ThumbColor are left alone here and the handler paints the track, the ring and the thumb.
 		-->
 		<Setter Property="MinimumHeightRequest" Value="40" />
-		<Setter Property="MinimumWidthRequest" Value="64" />
+		<Setter Property="MinimumWidthRequest" Value="60" />
 	</Style>
 
 	<Style TargetType="TimePicker">
