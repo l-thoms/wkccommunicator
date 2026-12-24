@@ -5,16 +5,16 @@
              xmlns:utils="clr-namespace:WkcCommunicator.Utils.Ui">
 	<Border MaximumWidthRequest="480" VerticalOptions="Center" Style="{DynamicResource BorderCollectionsOuter}" Padding="0">
 		<Grid RowDefinitions="Auto, Auto">
-			<Label Style="{DynamicResource LabelPopupTitle}" Text="{x:Static res:AppResources.AboutPage_ThirdParty}" Grid.Row="0"/>
-			<Grid RowSpacing="12" RowDefinitions="*, Auto" VerticalOptions="Center" Grid.Row="1">
+			<Label x:Name="TitleLabel" Style="{DynamicResource LabelPopupTitle}" Text="{x:Static res:AppResources.AboutPage_ThirdParty}" Grid.Row="0"/>
+			<Grid x:Name="BodyGrid" RowSpacing="12" RowDefinitions="*, Auto" VerticalOptions="Center" Grid.Row="1">
 
 				<Border Style="{DynamicResource BorderCollectionsInner}" Grid.Row="0" Margin="8, 0">
-					<ScrollView VerticalOptions="Center">
+					<ScrollView x:Name="ThirdPartyScroll" VerticalOptions="Center">
 						<VerticalStackLayout Spacing="2" x:Name="ThirdPartyStack"/>
 					</ScrollView>
 				</Border>
 
-				<controls:UnaccentedButton Style="{DynamicResource ButtonPopup}" HorizontalOptions="End"
+				<controls:UnaccentedButton x:Name="BackButton" Style="{DynamicResource ButtonPopup}" HorizontalOptions="End"
 				Text="{Static res:AppResources.Common_Back}" Clicked="BackButton_Clicked" Margin="0, 6, 24, 22" Grid.Row="1"/>
 			</Grid>
 		</Grid>
