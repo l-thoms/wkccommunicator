@@ -46,31 +46,19 @@ namespace WkcCommunicator
             // the icon set and the darkened tone are applied here as soon as such a window exists.
             SupportFragmentManager.RegisterFragmentLifecycleCallbacks(new DialogStatusBarCallbacks(this), false);
 
-            // Android 15 and later let the app draw behind the bar: there the band of the platform supplies its
-            // colours and the bar itself stays transparent. Older versions paint the bar in a single tone that
-            // the popup fades through the colour of the window (see NativePopupDialog), so no band is used.
-            if (OperatingSystem.IsAndroidVersionAtLeast(35))
-            {
-                Window?.SetStatusBarColor(AColor.Transparent);
-                Window?.DecorView?.Post(() => ApplyStatusBarBand());
-            }
-            else
-            {
-                // Older versions only reach the bar when the window lets its content run under it: the band is
-                // then what gives the rail its continuation, and the page is pushed back down by the height of
-                // that band (see ApplyStatusBarBand).
-                WindowCompat.SetDecorFitsSystemWindows(Window, false);
-                Window?.SetStatusBarColor(AColor.Transparent);
-                Window?.DecorView?.Post(() => ApplyStatusBarBand());
-            }
+            // Use one inset model in full-screen and multi-window modes. The content draws behind the transparent
+            // bar and RootPage receives the current window inset through StatusBarSpacer. Letting Android fit the
+            // content only in a small window makes the title bar alternate between two different top offsets when
+            // a split window is resized or moved between the top and bottom half.
+            WindowCompat.SetDecorFitsSystemWindows(Window, false);
+            Window?.SetStatusBarColor(AColor.Transparent);
+            Window?.DecorView?.Post(() => ApplyStatusBarBand());
         }
 
         // The band of the status bar, drawn by the platform on the window (see StatusBarBandView).
         private StatusBarBandView? _statusBand;
         private DecorSizeListener? _decorSize;
         private int _bandRailWidth = -1;
-
-        // Whether the window currently lets the system draw its own decoration (a small window does).
         private bool? _fitsSystemWindows;
 
         internal void ApplyStatusBarBand(float? dim = null)
@@ -82,50 +70,50 @@ namespace WkcCommunicator
             // still on screen: resetting it to 1 here made the status bar flash back to its undimmed tone.
             float factor = dim ?? 1f - NativePopupDialog.CurrentStatusBarDim;
 
-            bool small = IsInMultiWindowMode;
-
-            // A small (freeform) window is a window of its own: it has no bar of ours at the top, and the band
-            // of its own decoration (the drag handle of the system) is not part of the content bounds, so the
-            // system is left to reserve it. The full screen window is the opposite: the content reaches under
-            // the bar and the page is pushed back by the insets instead.
-            if (!OperatingSystem.IsAndroidVersionAtLeast(35) && _fitsSystemWindows != small)
+            // The band follows the insets of this window. In a split or freeform window the inset can be zero,
+            // which is valid and means that the system status bar is outside this window's content bounds.
+            // Android 15+ owns edge-to-edge unconditionally. The freeform fitting workaround is only for the
+            // pre-35 path where MIUI controls whether the decor reserves its window decoration.
+            bool freeform = !OperatingSystem.IsAndroidVersionAtLeast(35) && IsLikelyFreeformWindow(decor);
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35) && _fitsSystemWindows != freeform)
             {
-                WindowCompat.SetDecorFitsSystemWindows(Window, small);
+                // MIUI freeform windows reserve their caption/status area at the decor level. Keeping edge-to-edge
+                // there makes the shell title start inside that area, while split-screen windows need the shared
+                // inset model below. Switch only when the actual window shape changes.
+                WindowCompat.SetDecorFitsSystemWindows(Window, freeform);
+                _fitsSystemWindows = freeform;
+                ViewCompat.RequestApplyInsets(decor);
+                decor.RequestLayout();
 
-                // Going back to full screen: the layout of the window was built for the small window, so the page
-                // was never pushed below the bar. Asking for the insets again makes the platform place it there
-                // once more, exactly as it does for the first window of the activity. The page is never given a
-                // band of its own, so nothing can pile up on top of what the platform already reserves.
-                if (!small)
+                if (!freeform)
                 {
-                    ViewCompat.RequestApplyInsets(decor);
-                    decor.RequestLayout();
-
-                    // The flag takes effect on the next traversal on some versions, so the request is repeated
-                    // once the window had a chance to apply it.
-                    decor.Post(() => ViewCompat.RequestApplyInsets(decor));
+                    // The first traversal after leaving a freeform window can still expose the old zero inset.
+                    // Requesting it again after the decor has switched fitting modes prevents the title from
+                    // staying shifted until the user scrolls and causes another layout.
+                    decor.Post(() =>
+                    {
+                        ViewCompat.RequestApplyInsets(decor);
+                        ApplyStatusBarBand();
+                    });
                 }
-
-                _fitsSystemWindows = small;
             }
 
-            if (small)
+            if (freeform)
             {
-                if (!OperatingSystem.IsAndroidVersionAtLeast(35) && decor.ChildCount > 0 && decor.GetChildAt(0) is { } inside
-                    && (inside.PaddingTop != 0 || inside.PaddingBottom != 0))
-                    inside.SetPadding(inside.PaddingLeft, 0, inside.PaddingRight, 0);
+                // This is the behaviour that kept MIUI freeform windows aligned before the split-screen fix.
+                // The system owns the top decoration of a freeform window, so let it fit the decor and do not add
+                // a second MAUI spacer on top of that reserved area.
+                WindowCompat.SetDecorFitsSystemWindows(Window, true);
+                _fitsSystemWindows = true;
 
-                if (_statusBand is { } hiddenInSmall)
-                    hiddenInSmall.Visibility = Android.Views.ViewStates.Gone;
+                if (_statusBand is { } hiddenInFreeform)
+                    hiddenInFreeform.Visibility = Android.Views.ViewStates.Gone;
 
-                // A small window has no bar of its own: the page keeps the whole height for its content.
                 RootPage.Current?.SetStatusBarInset(0);
 
                 return;
             }
 
-            // The band of the bar follows the insets of the window: a freeform (small) window can have no bar at
-            // all, so the height that android.resource reports for the screen would be wrong there.
             int height = StatusBarInset(decor, out _);
 
             if (_decorSize is null)
@@ -138,6 +126,8 @@ namespace WkcCommunicator
             {
                 if (_statusBand is { } hidden)
                     hidden.Visibility = Android.Views.ViewStates.Gone;
+
+                RootPage.Current?.SetStatusBarInset(0);
 
                 return;
             }
@@ -189,12 +179,77 @@ namespace WkcCommunicator
             if (decor.RootWindowInsets is { } insets)
             {
                 navigationBar = insets.SystemWindowInsetBottom;
+                if (OperatingSystem.IsAndroidVersionAtLeast(30))
+                {
+                    int bars = Android.Views.WindowInsets.Type.StatusBars()
+                        | Android.Views.WindowInsets.Type.CaptionBar();
+                    return insets.GetInsets(bars).Top;
+                }
+
                 return insets.SystemWindowInsetTop;
             }
 
             // Before the first layout there are no insets yet: the resource is the best guess then.
             int identifier = Resources?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
             return identifier > 0 ? (Resources?.GetDimensionPixelSize(identifier) ?? 0) : 0;
+        }
+
+        private bool IsLikelyFreeformWindow(Android.Views.View decor)
+        {
+            // On MIUI the public window metrics can describe the scaled app surface instead of the freeform
+            // container. Configuration.ToString still carries the framework windowing mode and is the closest
+            // equivalent to the pre-split fix behaviour without relying on hidden Android APIs.
+            string configuration = Resources?.Configuration?.ToString() ?? string.Empty;
+            if (configuration.Contains("freeform", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (configuration.Contains("split-screen", StringComparison.OrdinalIgnoreCase)
+                || configuration.Contains("splitscreen", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (OperatingSystem.IsAndroidVersionAtLeast(30) && WindowManager is { } manager)
+            {
+                try
+                {
+                    var current = manager.CurrentWindowMetrics.Bounds;
+                    var maximum = manager.MaximumWindowMetrics.Bounds;
+                    if (maximum.Width() > 0 && maximum.Height() > 0
+                        && (current.Width() != maximum.Width() || current.Height() != maximum.Height()))
+                    {
+                        // Window metrics are based on the display, unlike DisplayMetrics on some MIUI builds,
+                        // which are rewritten to the current freeform window size.
+                        return current.Width() < maximum.Width() * 0.85f
+                            && current.Height() < maximum.Height() * 0.85f;
+                    }
+
+                    // MIUI may return the current freeform bounds for both metrics. The default display's real
+                    // metrics remain physical display bounds and provide a reliable fallback for that case.
+                    if (manager.DefaultDisplay is { } display)
+                    {
+                        var physical = new Android.Util.DisplayMetrics();
+                        display.GetRealMetrics(physical);
+                        if (physical.WidthPixels > 0 && physical.HeightPixels > 0)
+                            return decor.Width < physical.WidthPixels * 0.85f
+                                && decor.Height < physical.HeightPixels * 0.85f;
+                    }
+                }
+                catch
+                {
+                    // Fall back to the decor/display comparison on vendors that do not expose metrics reliably.
+                }
+            }
+
+            if (!IsInMultiWindowMode)
+                return false;
+
+            int displayWidth = Resources?.DisplayMetrics?.WidthPixels ?? 0;
+            int displayHeight = Resources?.DisplayMetrics?.HeightPixels ?? 0;
+            if (displayWidth <= 0 || displayHeight <= 0 || decor.Width <= 0 || decor.Height <= 0)
+                return false;
+
+            // Split-screen keeps one display dimension essentially full size. A freeform window is reduced in
+            // both dimensions. This avoids treating the lower split pane as a freeform window merely because its
+            // top status-bar inset is zero.
+            return decor.Width < displayWidth * 0.85f && decor.Height < displayHeight * 0.85f;
         }
 
         /// <summary>
@@ -288,6 +343,21 @@ namespace WkcCommunicator
             Window?.DecorView?.Post(() =>
             {
                 AppColors.RefreshForSystemTheme();
+                ApplyStatusBarBand();
+                RepaintWindowStatusBar();
+            });
+        }
+
+        public override void OnMultiWindowModeChanged(bool isInMultiWindowMode)
+        {
+            base.OnMultiWindowModeChanged(isInMultiWindowMode);
+
+            // The status-bar inset can change without a configuration change when a split window is moved
+            // between the top and bottom half. Re-read it after the next traversal so the title bar follows the
+            // actual bounds of this window.
+            Window?.DecorView?.Post(() =>
+            {
+                ViewCompat.RequestApplyInsets(Window.DecorView);
                 ApplyStatusBarBand();
                 RepaintWindowStatusBar();
             });

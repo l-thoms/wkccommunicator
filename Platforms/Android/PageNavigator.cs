@@ -8,6 +8,7 @@ using Android.Graphics.Drawables;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
+using AndroidX.Core.View;
 using Microsoft.Maui;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Platform;
@@ -90,7 +91,6 @@ namespace WkcCommunicator
 		ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.SmallestScreenSize | ConfigChanges.LayoutDirection)]
 	public sealed class PageHostActivity : MauiAppCompatActivity
 	{
-		private int _statusBarHeight;
 		private LinearLayout? _root;
 		private Google.Android.Material.AppBar.MaterialToolbar? _bar;
 		private Page? _page;
@@ -116,12 +116,14 @@ namespace WkcCommunicator
 			_page = page;
 			SyncPageThemeResource();
 			WkcCommunicator.Utils.Ui.AppColors.SetActivePage(page, page.Resources);
+			// Use the same edge-to-edge model as the main window. The toolbar receives the current status-bar inset
+			// through the root listener below, so a split window never combines Android's automatic inset with a
+			// resource-sized toolbar padding.
+			WindowCompat.SetDecorFitsSystemWindows(Window, false);
+			Window?.SetStatusBarColor(AColor.Transparent);
 
 			Android.Graphics.Color surface = WkcCommunicator.Utils.Ui.ThemePalette.Surface.ToPlatform();
 			Android.Graphics.Color title = WkcCommunicator.Utils.Ui.ThemePalette.TitleText.ToPlatform();
-			_statusBarHeight = StatusBarHeight;
-
-			Window?.SetStatusBarColor(surface);
 			if (Window is not null)
 				AndroidX.Core.View.WindowCompat.GetInsetsController(Window, Window.DecorView)!
 					.AppearanceLightStatusBars = !WkcCommunicator.Utils.Ui.AppColors.IsDarkMode;
@@ -140,8 +142,8 @@ namespace WkcCommunicator
 			bar.SetTitleTextColor(title.ToArgb());
 			bar.Title = page.Title;
 			bar.SetBackgroundColor(surface);
-			// The bar runs under the status bar, so its content is kept below it.
-			bar.SetPadding(0, _statusBarHeight, 0, 0);
+			// The bar runs under the status bar. Its top inset is supplied by the current window insets below.
+			bar.SetPadding(0, 0, 0, 0);
 			bar.SetNavigationOnClickListener(new ToolbarBack(this));
 			root.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
 
@@ -151,6 +153,8 @@ namespace WkcCommunicator
 			root.AddView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1f));
 
 			SetContentView(root);
+			ViewCompat.SetOnApplyWindowInsetsListener(root, new PageRootInsetsListener(bar));
+			ViewCompat.RequestApplyInsets(root);
 
 			WkcCommunicator.Utils.Ui.AppColors.Changed += OnColorsChanged;
 			if (Microsoft.Maui.Controls.Application.Current is { } application)
@@ -165,6 +169,9 @@ namespace WkcCommunicator
 			// again and is brought to the scheme target at once, without a fade.
 			if (_page is { } page)
 				WkcCommunicator.Utils.Ui.AppColors.SetActivePage(page, page.Resources);
+
+			if (_root is { } root)
+				ViewCompat.RequestApplyInsets(root);
 		}
 
 		public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
@@ -173,6 +180,8 @@ namespace WkcCommunicator
 
 			// Rotation changes the shape of the window while the page is in front. Repaint the chrome and, if a
 			// popup is still dimming the bar, restore its scrim and light icon set after the layout change.
+			if (_root is { } root)
+				ViewCompat.RequestApplyInsets(root);
 			RepaintChrome();
 			if (NativePopupDialog.CurrentStatusBarDim > 0f)
 				NativePopupDialog.RefreshStatusBar(this);
@@ -284,15 +293,19 @@ namespace WkcCommunicator
 			FinishHost();
 		}
 
-		private int Dp(int value) =>
-			(int)Math.Round(value * (Resources?.DisplayMetrics?.Density ?? 1f));
-
-		private int StatusBarHeight
+		private sealed class PageRootInsetsListener(Google.Android.Material.AppBar.MaterialToolbar toolbar) : Java.Lang.Object, IOnApplyWindowInsetsListener
 		{
-			get
+			public WindowInsetsCompat? OnApplyWindowInsets(AView? view, WindowInsetsCompat? insets)
 			{
-				int id = Resources?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
-				return id == 0 ? Dp(24) : Resources!.GetDimensionPixelSize(id);
+				if (insets is null)
+					return null;
+
+				int top = insets.GetInsets(
+					WindowInsetsCompat.Type.StatusBars() | WindowInsetsCompat.Type.CaptionBar()).Top;
+				if (toolbar.PaddingTop != top)
+					toolbar.SetPadding(toolbar.PaddingLeft, top, toolbar.PaddingRight, toolbar.PaddingBottom);
+
+				return insets;
 			}
 		}
 

@@ -384,12 +384,21 @@ namespace WkcCommunicator.Platforms.Android
 			}
 
 			int pixels = 0;
+			bool hasWindowInsets = false;
 
-			if (activity.Resources?.GetIdentifier("status_bar_height", "dimen", "android") is { } id && id != 0)
+			// A split or freeform window can legitimately have no status-bar inset even though the device resource
+			// still reports the full-screen bar height. Prefer the current window, and use the resource only before
+			// the first insets dispatch.
+			if (OperatingSystem.IsAndroidVersionAtLeast(30) && decor.RootWindowInsets is { } insets)
+			{
+				int bars = global::Android.Views.WindowInsets.Type.StatusBars()
+					| global::Android.Views.WindowInsets.Type.CaptionBar();
+				pixels = insets.GetInsets(bars).Top;
+				hasWindowInsets = true;
+			}
+
+			if (!hasWindowInsets && activity.Resources?.GetIdentifier("status_bar_height", "dimen", "android") is { } id && id != 0)
 				pixels = activity.Resources!.GetDimensionPixelSize(id);
-
-			if (pixels <= 0 && OperatingSystem.IsAndroidVersionAtLeast(30) && decor.RootWindowInsets is { } insets)
-				pixels = insets.GetInsets(global::Android.Views.WindowInsets.Type.StatusBars()).Top;
 
 			if (s_barScrim.LayoutParameters is { } parameters && parameters.Height != pixels)
 			{
