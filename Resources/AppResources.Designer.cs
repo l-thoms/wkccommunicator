@@ -151,6 +151,15 @@ namespace WkcCommunicator.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Please check again later.
+        /// </summary>
+        internal static string AboutPage_PleaseCheckAgainLater {
+            get {
+                return ResourceManager.GetString("AboutPage_PleaseCheckAgainLater", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Project Repository.
         /// </summary>
         internal static string AboutPage_ProjectRepository {
@@ -1236,6 +1245,15 @@ namespace WkcCommunicator.Resources {
         internal static string Table_UnnamedProperty {
             get {
                 return ResourceManager.GetString("Table_UnnamedProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Failed to fetch changelog.
+        /// </summary>
+        internal static string UpdateView_FailedToFetchChanglog {
+            get {
+                return ResourceManager.GetString("UpdateView_FailedToFetchChanglog", resourceCulture);
             }
         }
         

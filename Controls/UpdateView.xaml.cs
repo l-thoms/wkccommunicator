@@ -50,7 +50,14 @@ public partial class UpdateView : ContentView
 			_parentPage = parent;
 			_closed = false;
 			VersionLabel.Text = string.Format(AppResources.UpdateView_NewVersionAvailable, UpdateChecker.UpdatedVersion);
-			ContentLabel.Text = UpdateChecker.ChangeLog;
+			if (UpdateChecker.ChangeLog is { Length: > 0 })
+			{
+				ContentLabel.Text = UpdateChecker.ChangeLog;
+			}
+			else
+			{
+				ContentLabel.Text = AppResources.UpdateView_FailedToFetchChanglog;
+			}
 			if (!AppPreference.Current.AutoCheckUpdate)
 				RemindButton.IsVisible = SkipButton.IsVisible = false;
 			await App.ShowCommonPopupAsync(parent, this);

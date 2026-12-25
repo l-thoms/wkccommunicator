@@ -8,14 +8,12 @@
 			<Label Style="{DynamicResource LabelPopupTitle}" x:Name="VersionLabel"/>
 			<Label x:Name="ContentLabel" LineHeight="1.2"  Margin="24, 0"/>
 			<FlexLayout Wrap="Wrap" JustifyContent="End" HorizontalOptions="End" Margin="24, 12, 24, 18" AlignItems="End">
-				<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{DynamicResource ThemePrimary}"
-			Text="{Static res:AppResources.UpdateView_Skip}" x:Name="SkipButton" Clicked="SkipButton_Clicked" Padding="16, 0" Margin="0, 0, 0, 4"
-			MinimumHeightRequest="40" />
-				<controls:UnaccentedButton BackgroundColor="Transparent" TextColor="{DynamicResource ThemePrimary}"
-			Text="{Static res:AppResources.UpdateView_Remind}" x:Name="RemindButton" Clicked="RemindButton_Clicked" Padding="16, 0" Margin="0, 0, 0, 4"
-			MinimumHeightRequest="40" />
-				<Button MinimumHeightRequest="40" CornerRadius="48" Padding="24, 0" Margin="0,0,0,4"
-			Text="{Static res:AppResources.UpdateView_Update}" x:Name="UpdateButton" Clicked="UpdateButton_Clicked"/>
+				<controls:UnaccentedButton Style="{DynamicResource ButtonPopup}"
+				Text="{Static res:AppResources.UpdateView_Skip}" x:Name="SkipButton" Clicked="SkipButton_Clicked" Margin="0, 0, 0, 4"/>
+				<controls:UnaccentedButton Style="{DynamicResource ButtonPopup}"
+				Text="{Static res:AppResources.UpdateView_Remind}" x:Name="RemindButton" Clicked="RemindButton_Clicked" Margin="0, 0, 0, 4"/>
+				<Button Style="{DynamicResource ButtonPopupAccented}" Margin="2,0,0,4"
+				Text="{Static res:AppResources.UpdateView_Update}" x:Name="UpdateButton" Clicked="UpdateButton_Clicked"/>
 			</FlexLayout>
 		</VerticalStackLayout>
 	</ScrollView>

@@ -90,7 +90,7 @@ namespace WkcCommunicator
 			DeviceThemeFollow.EnsureAttached();
 
 			Select(0);
-			if (DateTime.Now - AppPreference.Current.SkipCheckUpdateTime > TimeSpan.FromDays(7))
+			if (DateTime.Now - AppPreference.Current.SkipCheckUpdateTime > TimeSpan.FromDays(7) && AppPreference.Current.AutoCheckUpdate)
 				CheckUpdate();
 		}
 

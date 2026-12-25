@@ -85,7 +85,6 @@ namespace WkcCommunicator
 	/// own look and is not covered by a bar of the platform.
 	/// </summary>
 	[Activity(
-		Label = "Page",
 		Theme = "@style/Maui.MainTheme.NoActionBar",
 		Exported = false,
 		ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.SmallestScreenSize | ConfigChanges.LayoutDirection)]

@@ -522,4 +522,10 @@
   <data name="Common_Back" xml:space="preserve">
     <value>返回</value>
   </data>
+  <data name="AboutPage_PleaseCheckAgainLater" xml:space="preserve">
+    <value>請稍候再檢查</value>
+  </data>
+  <data name="UpdateView_FailedToFetchChanglog" xml:space="preserve">
+    <value>獲取更新日誌失敗</value>
+  </data>
 </root>

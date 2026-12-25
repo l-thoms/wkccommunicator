@@ -522,4 +522,10 @@
   <data name="Common_Back" xml:space="preserve">
     <value>Back</value>
   </data>
+  <data name="AboutPage_PleaseCheckAgainLater" xml:space="preserve">
+    <value>Please check again later</value>
+  </data>
+  <data name="UpdateView_FailedToFetchChanglog" xml:space="preserve">
+    <value>Failed to fetch changelog</value>
+  </data>
 </root>

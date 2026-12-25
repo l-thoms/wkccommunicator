@@ -11,7 +11,7 @@
 			<Label Text="{x:Static res:AppResources.DeleteView_Warning}"/>
 			<HorizontalStackLayout HorizontalOptions="End">
 				<controls:UnaccentedButton Text="{x:Static res:AppResources.Common_Cancel}" Style="{DynamicResource ButtonPopup}" Clicked="CancelButton_Clicked"/>
-				<Button Text="{x:Static res:AppResources.DeleteView_Delete}" BackgroundColor="{DynamicResource ThemeError}" Style="{DynamicResource ButtonPopupAccented}" Clicked="DeleteButton_Clicked"/>
+				<Button Margin="4,0,0,0" Text="{x:Static res:AppResources.DeleteView_Delete}" BackgroundColor="{DynamicResource ThemeError}" Style="{DynamicResource ButtonPopupAccented}" Clicked="DeleteButton_Clicked"/>
 			</HorizontalStackLayout>
 		</VerticalStackLayout>
     </Grid>

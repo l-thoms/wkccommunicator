@@ -1,3 +1,4 @@
+using Android.Preferences;
 using CommunityToolkit.Maui.Alerts;
 using WkcCommunicator.Controls;
 using WkcCommunicator.Types;
@@ -14,19 +15,9 @@ public partial class AboutPage : ContentPage
 		LoadAbout();
 	}
 
-	private void LoadAbout()
+	private void UpdateAutoCheckDescription()
 	{
 		var preference = AppPreference.Current;
-
-		AutoCheckForUpdateSwitch.IsToggled = preference.AutoCheckUpdate;
-		AutoCheckForUpdateSwitch.Toggled += (_, _) =>
-		{
-			preference.SkipCheckUpdateTime = DateTime.MinValue;
-			preference.SkipUpdateVersion = null;
-			AutoCheckForUpdateDescriptionLabel.IsVisible = false;
-			preference.AutoCheckUpdate = AutoCheckForUpdateSwitch.IsToggled;
-		};
-
 		if (preference.AutoCheckUpdate)
 		{
 			string skipUpdateDescription = string.Empty;
@@ -45,7 +36,24 @@ public partial class AboutPage : ContentPage
 				AutoCheckForUpdateDescriptionLabel.IsVisible = true;
 				AutoCheckForUpdateDescriptionLabel.Text = skipUpdateDescription;
 			}
+			else AutoCheckForUpdateDescriptionLabel.IsVisible = false;
 		}
+	}
+
+	private void LoadAbout()
+	{
+		var preference = AppPreference.Current;
+
+		AutoCheckForUpdateSwitch.IsToggled = preference.AutoCheckUpdate;
+		AutoCheckForUpdateSwitch.Toggled += (_, _) =>
+		{
+			preference.SkipCheckUpdateTime = DateTime.MinValue;
+			preference.SkipUpdateVersion = null;
+			AutoCheckForUpdateDescriptionLabel.IsVisible = false;
+			preference.AutoCheckUpdate = AutoCheckForUpdateSwitch.IsToggled;
+		};
+
+		UpdateAutoCheckDescription();
 
 		if (UpdateChecker.CompareAppVersion(UpdateChecker.UpdatedVersion))
 			ShowUpdateVersion();
@@ -53,8 +61,12 @@ public partial class AboutPage : ContentPage
 
 	private void ShowUpdateVersion()
 	{
-		CheckForUpdatesImmediatelyLabel.Text = string.Format(AppResources.UpdateView_NewVersionAvailable, UpdateChecker.UpdatedVersion);
-		CheckForUpdatesImmediatelyLabel.IsVisible = true;
+		if (UpdateChecker.UpdatedVersion != null)
+		{
+			CheckForUpdatesImmediatelyLabel.Text = string.Format(AppResources.UpdateView_NewVersionAvailable, UpdateChecker.UpdatedVersion);
+			CheckForUpdatesImmediatelyLabel.IsVisible = true;
+		}
+		else CheckForUpdatesImmediatelyLabel.IsVisible = false;
 	}
 
 	private Page? FindParentPage(IElement? element)
@@ -67,31 +79,48 @@ public partial class AboutPage : ContentPage
 
 	private async void CheckForUpdatesImmediatelyButton_Clicked(object sender, EventArgs e)
 	{
+		using var source = new CancellationTokenSource();
 		if (_isUpdateVisible) return;
 		_isUpdateVisible = true;
-		await UpdateChecker.CheckAsync(true);
-		using var source = new CancellationTokenSource();
-		if (UpdateChecker.IsChecked)
+
+		try
 		{
-			if (UpdateChecker.UpdateAvailable)
+			if (!UpdateChecker.IsChecked && UpdateChecker.CheckWait())
 			{
-				if (FindParentPage(this) is { } parent)
+				await Toast.Make(AppResources.AboutPage_PleaseCheckAgainLater).Show(source.Token);
+				return;
+			}
+			await UpdateChecker.CheckAsync(true);
+			if (UpdateChecker.IsChecked)
+			{
+				if (UpdateChecker.UpdateAvailable && UpdateChecker.UpdatedVersion != null)
 				{
-					ShowUpdateVersion();
-					var updateView = new UpdateView();
-					await updateView.ShowAsync(parent);
+					if (FindParentPage(this) is { } parent)
+					{
+						ShowUpdateVersion();
+						var updateView = new UpdateView();
+						await updateView.ShowAsync(parent);
+						UpdateAutoCheckDescription();
+					}
+				}
+				else if (UpdateChecker.UpdatedVersion != null)
+				{
+					await Toast.Make(AppResources.AboutPage_Latest).Show(source.Token);
+				}
+				else
+				{
+					await Toast.Make(AppResources.AboutPage_PleaseCheckAgainLater).Show(source.Token);
 				}
 			}
 			else
 			{
-				await Toast.Make(AppResources.AboutPage_Latest).Show(source.Token);
+				await Toast.Make(AppResources.AboutPage_FailedToGetUpdates).Show(source.Token);
 			}
 		}
-		else
+		finally
 		{
-			await Toast.Make(AppResources.AboutPage_FailedToGetUpdates).Show(source.Token);
+			_isUpdateVisible = false;
 		}
-		_isUpdateVisible = false;
 	}
 
 	private async void ThisApplicationLicenseButton_Clicked(object sender, EventArgs e)

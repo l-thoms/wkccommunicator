@@ -126,13 +126,17 @@ public static class UpdateChecker
 		}
 	}
 
+	public static bool CheckWait() => DateTime.Now - AppPreference.Current.LastCheckUpdateTime <= TimeSpan.FromMinutes(1);
+
 	public static async Task<bool> CheckAsync(bool manualUpdate = false)
 	{
+		string? versionString = null;
+		bool skipped = false;
 		if (_isChecking)
 		{
 			return await _completionSource.Task;
 		}
-		if (DateTime.Now - AppPreference.Current.LastCheckUpdateTime < TimeSpan.FromMinutes(1))
+		if (CheckWait())
 			return IsChecked;
 
 		_isChecking = true;
@@ -146,14 +150,15 @@ public static class UpdateChecker
 				return result;
 			if (node["tag_name"] is not { } nodeTag || nodeTag.GetValueKind() != JsonValueKind.String)
 				return result;
-			string versionString = nodeTag.GetValue<string>();
+			versionString = nodeTag.GetValue<string>();
 
 			result = true;
+			skipped = versionString == AppPreference.Current.SkipUpdateVersion;
 			AppPreference.Current.LastCheckUpdateTime = DateTime.Now;
+			UpdatedVersion = skipped && !manualUpdate ? null : versionString;
 			if (CompareAppVersion(versionString))
 			{
-				UpdatedVersion = versionString;
-				UpdateAvailable = true;
+				UpdateAvailable = manualUpdate || !skipped;
 			}
 			else return result;
 
@@ -190,6 +195,6 @@ public static class UpdateChecker
 			IsChecked |= result;
 			_isChecking = false;
 		}
-		return (manualUpdate || UpdatedVersion != AppPreference.Current.SkipUpdateVersion) && result;
+		return (manualUpdate || !skipped) && result;
 	}
 }

@@ -31,12 +31,12 @@
 					<Label Text="{Binding Source={x:Reference BrightnessSlider}, Path=Value, StringFormat='{0:F0}'}" Grid.Row="3" Grid.Column="2"
 					VerticalOptions="Center" HorizontalOptions="End" HorizontalTextAlignment="End" Margin="4, 0"/>
 				</Grid>
-				<FlexLayout Wrap="Wrap" JustifyContent="End" HorizontalOptions="End" Margin="0, 12, 0, 0" AlignItems="End">
+				<HorizontalStackLayout HorizontalOptions="End" Margin="0, 12, 0, 4">
 					<controls:UnaccentedButton Style="{DynamicResource ButtonPopup}"
-					Text="{Static res:AppResources.Common_Cancel}" Clicked="CancelButton_Clicked" Margin="0, 0, 0, 4"/>
-					<Button Style="{DynamicResource ButtonPopupAccented}" Margin="0,0,0,4"
+					Text="{Static res:AppResources.Common_Cancel}" Clicked="CancelButton_Clicked"/>
+					<Button Style="{DynamicResource ButtonPopupAccented}" Margin="4,0,0,0"
 					Text="{Static res:AppResources.Common_Ok}" Clicked="OkButton_Clicked"/>
-				</FlexLayout>
+				</HorizontalStackLayout>
 			</VerticalStackLayout>
 		</VerticalStackLayout>
 	</ScrollView>
