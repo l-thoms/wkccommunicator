@@ -33,8 +33,6 @@ namespace WkcCommunicator.Controls
 		{
 			public RippleDrawable? Ripple;
 			public int RippleColor = -1;
-			public GradientDrawable? StateLayer;
-			public int StateLayerColor = -1;
 		}
 
 		/// <summary>
@@ -254,9 +252,9 @@ namespace WkcCommunicator.Controls
 		}
 
 		/// <summary>
-		/// A button draws its ripple in a <see cref="RippleDrawable"/> (or in the foreground state layer of
-		/// <see cref="UnaccentedButton"/>), whose colours do not follow a scheme change by themselves. Write
-		/// the colours of the scheme on every change, like the other widgets of the app.
+		/// A filled Material button draws its ripple in a <see cref="RippleDrawable"/>, and an
+		/// <see cref="UnaccentedButton"/> draws it with Jetpack Compose; neither colour follows a scheme change
+		/// by itself. Write the colours of the scheme on every change, like the other widgets of the app.
 		/// </summary>
 		private static void ApplyButton(Android.Views.View view, bool dark)
 		{
@@ -266,16 +264,11 @@ namespace WkcCommunicator.Controls
 			{
 				int stateLayerColor = NeutralStateLayerColor(dark);
 
-				if (view.Foreground is GradientDrawable stateLayer
-					&& (!ReferenceEquals(state.StateLayer, stateLayer) || state.StateLayerColor != stateLayerColor))
-				{
-					stateLayer.SetColor(stateLayerColor);
-					state.StateLayer = stateLayer;
-					state.StateLayerColor = stateLayerColor;
-					view.Invalidate();
-				}
-
-				ApplyRippleColor(view, state, stateLayerColor);
+				// The ripple is drawn by Jetpack Compose (see ComposeRipple). Update its colour producer even
+				// in the middle of the colour-scheme fade; keep the platform ripple's mask disabled in case a
+				// MAUI background update just rebuilt it.
+				ComposeRipple.SetColor(view, stateLayerColor);
+				ComposeRipple.SilencePlatformRipple(view);
 				return;
 			}
 
